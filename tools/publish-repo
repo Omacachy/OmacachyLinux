@@ -166,8 +166,9 @@ fi
 # pkgrel, as when tools/curate-stack skips a rebuild that does not fit
 # CachyOS) is listed again: its files are on the server, only the database
 # changes.
-listed_now=$( [[ -f $mirror/x86_64/omacachy.db.tar.zst ]] &&
-  tar -tf "$mirror/x86_64/omacachy.db.tar.zst" | sed -n 's|/$||p' | sort -u )
+listed_now=$( if [[ -f $mirror/x86_64/omacachy.db.tar.zst ]]; then
+  tar -tf "$mirror/x86_64/omacachy.db.tar.zst" | sed -n 's|/$||p' | sort -u
+fi )
 new=()
 relist=()
 for pkg in "$repo"/*.pkg.tar.zst; do
