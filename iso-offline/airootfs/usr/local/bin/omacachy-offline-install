@@ -736,11 +736,14 @@ EOF
 # encrypted root adds systemd's unlock (sd-encrypt, after the splash, which
 # asks for the password) and names the LUKS partition on the command line.
 write_boot_config() {
-  local machine_id cmdline splash=/usr/share/wallpapers/cachyos-wallpapers/limine-splash.png
+  local machine_id cmdline rootflags="subvol=/@" splash=/usr/share/wallpapers/cachyos-wallpapers/limine-splash.png
   machine_id=$(<"$TARGET/etc/machine-id")
-  cmdline="$KERNEL_PARAMS rootflags=subvol=/@ root=UUID=$ROOT_UUID"
   if [[ $encrypt == yes ]]; then
-    cmdline="rd.luks.name=$LUKS_UUID=$CRYPT_NAME $cmdline"
+    rootflags="$rootflags,x-systemd.device-timeout=0"
+  fi
+  cmdline="$KERNEL_PARAMS rootflags=$rootflags root=UUID=$ROOT_UUID"
+  if [[ $encrypt == yes ]]; then
+    cmdline="rd.luks.name=$LUKS_UUID=$CRYPT_NAME rd.luks.options=timeout=0 $cmdline"
     run sed -i '/^HOOKS=/ s/ filesystems/ sd-encrypt filesystems/' "$TARGET/etc/mkinitcpio.conf"
     grep -q '^HOOKS=.*sd-encrypt filesystems' "$TARGET/etc/mkinitcpio.conf" ||
       die "could not add sd-encrypt to the initramfs hooks"
