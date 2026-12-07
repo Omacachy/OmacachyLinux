@@ -1,0 +1,639 @@
+#!/usr/bin/env python3
+"""Run an unattended Calamares install of an Omacachy ISO in QEMU.
+
+Waits for Calamares to autostart in the live Hyprland session, then drives the wizard via QMP (tools/vm) and
+Tesseract OCR using Omacachy defaults (testuser / 12345678, en_US.UTF-8,
+Asia/Seoul, English US keyboard, Limine, Erase disk + Btrfs).
+
+Examples:
+  tools/vm-iso-install
+  tools/vm-iso-install --iso build/iso-out/omacachy-2026.11.24-x86_64.iso
+  tools/vm-iso-install --user alice --password secret --no-reboot
+  tools/vm-iso-install --verify-only
+
+Unless --no-reboot is given, it then ticks "Restart now" on the finish page
+and reboots with the ISO still attached, fails if that lands in the live ISO,
+logs in through SDDM and runs INSTALLED_CHECKS through the guest agent.
+"""
+
+import argparse
+import csv
+import io
+import pathlib
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
+
+
+def log(msg: str) -> None:
+    print(msg, flush=True)
+
+
+class InstallerError(RuntimeError):
+    pass
+
+
+def run_vm(root: pathlib.Path, *args: str) -> str:
+    res = subprocess.run(
+        [str(root / "tools" / "vm"), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return res.stdout.strip()
+
+
+def screenshot(root: pathlib.Path, path: pathlib.Path) -> None:
+    run_vm(root, "screenshot", str(path))
+
+
+def _tesseract_words(image_path: pathlib.Path, scale: int) -> list[tuple[str, int, int, int, int]]:
+    res = subprocess.run(
+        ["tesseract", str(image_path), "stdout", "--psm", "3", "tsv"],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    words: list[tuple[str, int, int, int, int]] = []
+    reader = csv.DictReader(io.StringIO(res.stdout), delimiter="\t")
+    for row in reader:
+        text = (row.get("text") or "").strip()
+        if not text:
+            continue
+        try:
+            left = int(row["left"])
+            top = int(row["top"])
+            width = int(row["width"])
+            height = int(row["height"])
+        except (KeyError, ValueError):
+            continue
+        words.append((text, left // scale, top // scale, width // scale, height // scale))
+    return words
+
+
+def ocr_words(image_path: pathlib.Path) -> tuple[list[tuple[str, int, int, int, int]], str]:
+    # Neither scale reads every Calamares page: 1:1 garbles small text
+    # ("Pymoutn"), a 2x upscale reads it cleanly but can skip a whole dialog.
+    # Both word lists are kept, the 2x one first; coordinates are screen pixels.
+    scaled = image_path.with_name(image_path.stem + "-2x.png")
+    subprocess.run(["magick", str(image_path), "-resize", "200%", str(scaled)], check=True)
+    words = _tesseract_words(scaled, 2) + _tesseract_words(image_path, 1)
+    joined = " ".join(w[0] for w in words)
+    return words, joined
+
+
+def normalize(token: str) -> str:
+    return re.sub(r"^[^\w]+|[^\w]+$", "", token).lower()
+
+
+def find_phrase(
+    words: list[tuple[str, int, int, int, int]],
+    phrase: str,
+    prefer: str = "first",
+) -> tuple[int, int] | None:
+    target = [normalize(t) for t in phrase.split() if normalize(t)]
+    if not target:
+        return None
+    norm_words = [normalize(w[0]) for w in words]
+    matches: list[tuple[int, int]] = []
+    n = len(target)
+    for i in range(len(norm_words) - n + 1):
+        if norm_words[i : i + n] == target:
+            span = words[i : i + n]
+            x1 = min(w[1] for w in span)
+            y1 = min(w[2] for w in span)
+            x2 = max(w[1] + w[3] for w in span)
+            y2 = max(w[2] + w[4] for w in span)
+            matches.append(((x1 + x2) // 2, (y1 + y2) // 2))
+    if not matches:
+        return None
+    return matches[-1] if prefer == "last" else matches[0]
+
+
+def wait_for(
+    root: pathlib.Path,
+    shot_path: pathlib.Path,
+    phrase: str,
+    timeout: int = 60,
+    interval: float = 3.0,
+) -> tuple[list[tuple[str, int, int, int, int]], str]:
+    deadline = time.monotonic() + timeout
+    last_text = ""
+    while time.monotonic() < deadline:
+        screenshot(root, shot_path)
+        words, text = ocr_words(shot_path)
+        last_text = text
+        if phrase.lower() in text.lower() or find_phrase(words, phrase) is not None:
+            return words, text
+        time.sleep(interval)
+    raise InstallerError(
+        f"Timed out after {timeout}s waiting for {phrase!r}. Last screenshot: {shot_path}\n"
+        f"OCR snippet: {last_text[:300]}"
+    )
+
+
+def click_phrase(
+    root: pathlib.Path,
+    words: list[tuple[str, int, int, int, int]],
+    phrase: str,
+    prefer: str = "first",
+    fallback: tuple[int, int] | None = None,
+) -> None:
+    pos = find_phrase(words, phrase, prefer=prefer)
+    if pos is None:
+        if fallback is None:
+            raise InstallerError(f"Could not locate {phrase!r} on screen")
+        pos = fallback
+    run_vm(root, "click", str(pos[0]), str(pos[1]))
+
+
+def click_next(
+    root: pathlib.Path,
+    words: list[tuple[str, int, int, int, int]],
+    shot: pathlib.Path | None = None,
+) -> None:
+    def find_next(wlist: list[tuple[str, int, int, int, int]]) -> tuple[int, int] | None:
+        for w in wlist:
+            if w[1] > 1200 and w[2] > 650 and normalize(w[0]) in ("next", "net", "nxt"):
+                return (w[1] + w[3] // 2, w[2] + w[4] // 2)
+        return None
+
+    pos = find_next(words)
+    if pos is None and shot is not None:
+        time.sleep(0.5)
+        screenshot(root, shot)
+        fresh_words, _ = ocr_words(shot)
+        pos = find_next(fresh_words)
+    if pos is not None:
+        run_vm(root, "click", str(pos[0]), str(pos[1]))
+    else:
+        run_vm(root, "key", "alt-n")
+
+
+# Run as the user on the installed system (their login shell, through the
+# guest agent); each prints VERDICT-PASS only when no live-ISO piece leaked
+# into the install and the omacachy pieces are in place. These run while the
+# user logs in; SESSION_CHECKS wait until the desktop is up.
+INSTALLED_CHECKS = (
+    "bash -c 'if [ ! -e /etc/sddm.conf.d/50-omacachy-live.conf ] && ! id liveuser"
+    " && pacman -Q omacachy omacachy-settings omacachy-fish && ! pacman -Qq | grep -q calamares"
+    " && systemctl -q is-enabled sddm && grep -q ^.omacachy. /etc/pacman.conf"
+    " && uname -r | grep -q cachyos && ! pacman -Qq | grep -qxE \"gparted|lftp|occt\""
+    " && [ ! -e /usr/share/applications/omacachy-install.desktop ]"
+    " && grep -q no_update_news /usr/share/sddm/hyprland.lua; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+    # SDDM asks for a password: no config names an autologin user.
+    "bash -c 'if ! cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null | grep -q \"^User=.\"; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+    # The hosted repo comes first, signatures are required, and the offline
+    # fallback holds a signed database.
+    "bash -c 'if pacman-conf -r omacachy | grep -m1 ^Server | grep -q pkgs.infra"
+    " && pacman-conf -r omacachy | grep -q DatabaseRequired && pacman -Q omacachy-keyring"
+    " && [ -f /var/cache/omacachy-repo/omacachy.db.sig ]; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+    # [omacachy] comes first, so Hyprland is the curated build
+    # (profiles/curated-stack.tsv), not CachyOS's.
+    "bash -c 'if pacman-conf --repo-list | head -1 | grep -qx omacachy"
+    " && pacman -Qi hyprland | grep -q \"^Packager.*Omarchy\"; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+    # The first sync, as `omarchy update` runs it: a database the ISO brought
+    # that is newer than the hosted one used to fail its signature check here.
+    "bash -c 'if echo {password} | sudo -S -p \"\" pacman -Sy >/dev/null 2>&1; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+)
+
+# What the first login does: they run once the desktop is up.
+SESSION_CHECKS = (
+    # Patch 0043: the shell's start-up reads must not sudo-install the AI engine.
+    # The sddm read proves the system journal is readable, so the absence is real.
+    "bash -c 'if journalctl -b -q -n1 -u sddm | grep -q . && ! pacman -Q omarchy-local-ai"
+    " && ! journalctl -b -q _COMM=sudo | grep -q omarchy-local-ai; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+    # Patch 0044: no agent folders in the home folder; the skills are linked
+    # into the sandbox project for Claude Code and the .agents convention.
+    "bash -c 'cd; if ! ls -d .agents .claude .codex .gemini .hermes .pi .config/opencode .config/AGENTS.md 2>/dev/null | grep -q ."
+    " && [ -e development/sandbox/omacachy/.claude/skills/omarchy-make-theme/SKILL.md ]"
+    " && [ -e development/sandbox/omacachy/.agents/skills/omarchy-make-theme/SKILL.md ]; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
+)
+
+
+def guest(root: pathlib.Path, command: str, timeout: int = 120) -> subprocess.CompletedProcess:
+    """Run a bash command as root in the guest, through the guest agent."""
+    return subprocess.run(
+        [str(root / "tools" / "vm"), "exec", "--timeout", str(timeout), command],
+        capture_output=True,
+        text=True,
+    )
+
+
+def guest_until(root: pathlib.Path, condition: str, timeout: int, what: str, shot: pathlib.Path) -> None:
+    res = guest(root, f"timeout {timeout} bash -c 'until {condition}; do sleep 0.2; done'", timeout + 10)
+    if res.returncode != 0:
+        screenshot(root, shot)
+        raise InstallerError(f"No {what} after {timeout}s. See {shot}")
+
+
+def greeter_username(shot: pathlib.Path) -> str:
+    """The username box of the Omarchy SDDM theme, read on its own: full-screen
+    OCR of the greeter reads the logo and loses the box."""
+    box = subprocess.run(
+        ["magick", str(shot), "-crop", "260x36+852+604", "+repage", "-resize", "300%", "-negate", "-threshold", "50%", "png:-"],
+        check=True,
+        capture_output=True,
+    ).stdout
+    res = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "7"], input=box, capture_output=True, check=True)
+    return res.stdout.decode().strip().rstrip("|")
+
+
+def skip_boot_menus(root: pathlib.Path, timeout: int = 180) -> None:
+    """Press Enter until the guest agent answers: that starts the boot menu's
+    default entry (GRUB's, Limine's) instead of waiting out its timeout. Keys
+    that reach the booting system's console are ignored."""
+    agent = subprocess.Popen([str(root / "tools" / "vm"), "agent", "--wait", str(timeout)], stdout=subprocess.DEVNULL)
+    while agent.poll() is None:
+        run_vm(root, "key", "ret")
+        time.sleep(0.25)
+    if agent.returncode != 0:
+        raise InstallerError(f"The guest agent never answered (qemu-guest-agent missing?) after {timeout}s")
+
+
+def unlock_disk(root: pathlib.Path, shot: pathlib.Path, password: str, timeout: int = 120) -> None:
+    """Type the password at the splash's LUKS prompt. No Enter before it:
+    each would count as a wrong password."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        screenshot(root, shot)
+        _, text = ocr_words(shot)
+        if re.search(r"passphrase|password", text, re.I):
+            run_vm(root, "type", "--delay", "0.1", password)
+            run_vm(root, "key", "ret")
+            return
+        time.sleep(1)
+    raise InstallerError(f"No password prompt for the encrypted disk after {timeout}s. See {shot}")
+
+
+def verify_installed(
+    root: pathlib.Path, shot: pathlib.Path, user: str, password: str, extra_checks: tuple[str, ...] = (),
+    unlock: bool = False,
+) -> None:
+    if unlock:
+        log("==> Unlocking the encrypted disk")
+        unlock_disk(root, shot, password)
+    log("==> Waiting for the SDDM greeter")
+    skip_boot_menus(root)
+    if guest(root, "[ ! -d /run/archiso ]").returncode != 0:
+        raise InstallerError("Rebooted into the live ISO, not the installed system")
+    # Ready when the greeter's own Hyprland has its window mapped and taking
+    # input: about 2 s after the greeter process starts, keys still get lost.
+    greeter_ready = (
+        'u=$(id -u sddm); s=$(ls /run/user/$u/hypr/ 2>/dev/null | head -1); [ -n "$s" ]'
+        " && runuser -u sddm -- env XDG_RUNTIME_DIR=/run/user/$u HYPRLAND_INSTANCE_SIGNATURE=$s"
+        ' hyprctl -j activewindow 2>/dev/null | grep -q "acceptsInput.: true"'
+    )
+    guest_until(root, greeter_ready, 120, "SDDM greeter taking input", shot)
+
+    system = [c.replace("{password}", password) for c in (*INSTALLED_CHECKS, *extra_checks)]
+    start_checks(root, user, system, "system")
+
+    log("==> Logging in through SDDM")
+    # The greeter asks for the username, then the password (patch 0047).
+    # Hyprland drops typed keys sent faster than about 0.2 s apart, and a
+    # greeter that only just took focus can still drop the first ones
+    # ("estuser"), so the name is read back and typed over until it is whole.
+    for attempt in range(6):
+        run_vm(root, "key", "ctrl-a")
+        run_vm(root, "type", "--delay", "0.2", user)
+        time.sleep(0.3)
+        screenshot(root, shot)
+        if greeter_username(shot) == user:
+            if attempt:
+                log(f"    the greeter took the username on try {attempt + 1}")
+            break
+    else:
+        raise InstallerError(f"The greeter never took the username. See {shot}")
+    run_vm(root, "key", "ret")
+    time.sleep(1)
+    run_vm(root, "type", "--delay", "0.3", password)
+    run_vm(root, "key", "ret")
+    guest_until(root, f"pgrep -u {user} -x Hyprland >/dev/null", 60, f"Hyprland session for {user}", shot)
+    wait_notification(root, shot, "Keybindings", timeout=120)
+
+    session = [c.replace("{password}", password) for c in SESSION_CHECKS]
+    start_checks(root, user, session, "session")
+    log(f"==> Checking the installed system ({len(system) + len(session)} checks)")
+    failed = finish_checks(root, system, "system") + finish_checks(root, session, "session", len(system))
+    if failed:
+        raise InstallerError(f"{failed} installed-system checks failed")
+
+
+def wait_notification(root: pathlib.Path, shot: pathlib.Path, word: str, timeout: int) -> None:
+    """Wait for a desktop notification card (top right) that holds WORD,
+    reading only that corner: full-screen OCR takes seconds a shot."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        screenshot(root, shot)
+        corner = subprocess.run(
+            ["magick", str(shot), "-crop", "400x120+1520+20", "+repage", "-resize", "200%", "png:-"],
+            check=True,
+            capture_output=True,
+        ).stdout
+        res = subprocess.run(["tesseract", "stdin", "stdout", "--psm", "6"], input=corner, capture_output=True)
+        if word.lower() in res.stdout.decode(errors="replace").lower():
+            return
+        time.sleep(0.3)
+    raise InstallerError(f"No {word!r} notification after {timeout}s. See {shot}")
+
+
+def start_checks(root: pathlib.Path, user: str, checks: list[str], name: str) -> None:
+    """Start CHECKS in the guest, all at once and in the background, each in
+    the user's login shell. Each writes its index, time and output (one line)
+    to /run/omacachy-checks-NAME; the last line is @@END."""
+    out = f"/run/omacachy-checks-{name}"
+    jobs = "".join(
+        f"( s=${{EPOCHREALTIME/./}}; out=$(runuser -l {user} -c {shlex.quote(c)} 2>&1); e=${{EPOCHREALTIME/./}};"
+        f" printf '@@%d %d %s\\n' {i} $(( (e - s) / 1000 )) \"$(echo \"$out\" | tr '\\n' ' ')\" ) &\n"
+        for i, c in enumerate(checks)
+    )
+    # The hosted-repo check needs the network, which may still be coming up.
+    script = "command -v nm-online >/dev/null && nm-online -q -t 60\n" + jobs + "wait\necho @@END\n"
+    res = guest(root, f"rm -f {out}; setsid bash -c {shlex.quote(script)} >{out} 2>&1 </dev/null &")
+    if res.returncode != 0:
+        raise InstallerError(f"Could not start the {name} checks: {res.stderr}")
+
+
+def finish_checks(root: pathlib.Path, checks: list[str], name: str, first: int = 0) -> int:
+    """Wait for start_checks(NAME) to end; log each check, return how many failed."""
+    out = f"/run/omacachy-checks-{name}"
+    res = guest(root, f"timeout 180 bash -c 'until grep -qx @@END {out}; do sleep 0.2; done'; cat {out}", 200)
+    results = {
+        int(m.group(1)): (m.group(2), m.group(3)) for m in re.finditer(r"^@@(\d+) (\S+) (.*)$", res.stdout, re.M)
+    }
+    failed = 0
+    for i, c in enumerate(checks):
+        took, text = results.get(i, ("-", "(no output)"))
+        ok = "VERDICT-PASS" in text
+        failed += not ok
+        log(f"    {'PASS' if ok else 'FAIL'}  check {first + i + 1} ({took} ms)" + ("" if ok else f": {c}\n          {text[:400]}"))
+    return failed
+
+
+def find_newest_iso(root: pathlib.Path) -> pathlib.Path:
+    isos = sorted((root / "build" / "iso-out").glob("omacachy-*.iso"), key=lambda p: p.stat().st_mtime)
+    if not isos:
+        raise InstallerError("No ISO found in build/iso-out/; pass --iso PATH or run sudo tools/build-iso")
+    return isos[-1]
+
+
+def main(argv: list[str]) -> int:
+    root = pathlib.Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        description="Unattended Calamares install of an Omacachy ISO in QEMU.",
+        epilog=(
+            "Examples:\n"
+            "  tools/vm-iso-install\n"
+            "  tools/vm-iso-install --iso build/iso-out/omacachy-2026.11.24-x86_64.iso\n"
+            "  tools/vm-iso-install --user alice --password secret --no-reboot"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("--iso", help="Path to Omacachy ISO (default: newest in build/iso-out/)")
+    parser.add_argument("--user", default="testuser", help="Username and full name (default: testuser)")
+    parser.add_argument("--password", default="12345678", help="User and root password (default: 12345678)")
+    parser.add_argument("--hostname", default="omacachy-vm", help="Computer name (default: omacachy-vm)")
+    parser.add_argument("--locale", default="en_US.UTF-8", help="Numbers/dates locale (default: en_US.UTF-8)")
+    parser.add_argument("--snapshot", default="iso-v2-installed", help="Snapshot name after install (empty disables)")
+    parser.add_argument("--keep-disk", action="store_true", help="Do not delete vm/disk.raw before booting")
+    parser.add_argument("--attach", action="store_true", help="Attach to an already-open Calamares Welcome window")
+    parser.add_argument("--no-reboot", action="store_true", help="Do not boot and check the installed disk after snapshotting")
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Skip the install: restore --snapshot, boot it and run the installed-system check",
+    )
+    args = parser.parse_args(argv)
+
+    if args.verify_only:
+        if not args.snapshot:
+            sys.exit("Error: --verify-only needs --snapshot")
+        run_vm(root, "stop")
+        run_vm(root, "restore", args.snapshot)
+        log(f"==> Booting snapshot {args.snapshot!r}")
+        run_vm(root, "run")
+        verify_installed(root, root / "vm" / "iso-auto-last.png", args.user, args.password)
+        log("==> Done.")
+        return 0
+
+    if shutil.which("tesseract") is None:
+        sys.exit("Error: tesseract is required on PATH")
+
+    iso_path = pathlib.Path(args.iso) if args.iso else find_newest_iso(root)
+    if not iso_path.is_file():
+        sys.exit(f"Error: ISO not found: {iso_path}")
+
+    vm_dir = root / "vm"
+    shot = vm_dir / "iso-auto-last.png"
+
+    if not args.attach:
+        log(f"==> Booting {iso_path.name} in QEMU")
+        run_vm(root, "stop")
+        if not args.keep_disk:
+            (vm_dir / "disk.raw").unlink(missing_ok=True)
+            (vm_dir / "OVMF_VARS.4m.fd").unlink(missing_ok=True)
+        run_vm(root, "install", str(iso_path))
+
+        log("==> Waiting for the live Hyprland session to autostart Calamares")
+
+    log("==> Waiting for Calamares Welcome")
+    deadline = time.monotonic() + 300
+    while time.monotonic() < deadline:
+        screenshot(root, shot)
+        words, text = ocr_words(shot)
+        lower = text.lower()
+        if sum(1 for k in ("bootloader", "partitions", "packages") if k in lower) >= 2:
+            break
+        time.sleep(3.0)
+    else:
+        raise InstallerError(f"Timed out after 300s waiting for Calamares Welcome. See {shot}")
+    if "welcome to the" not in text.lower():
+        log("==> Switching installer language to American English")
+        run_vm(root, "click", "960", "614")
+        time.sleep(0.4)
+        run_vm(root, "type", "American English")
+        time.sleep(0.4)
+        run_vm(root, "key", "ret")
+        time.sleep(1.0)
+        words, _ = wait_for(root, shot, "Welcome to the", timeout=15, interval=1.5)
+    click_next(root, words)
+
+    log("==> Location")
+    words, text = wait_for(root, shot, "The system language will be set to", timeout=60, interval=2.0)
+    # OCR runs twice per shot (see ocr_words), so count phrases, not words.
+    if find_phrase(words, "dates locale will be set to American") is None:
+        change_boxes = [
+            ((w[1] + w[1] + w[3]) // 2, (w[2] + w[2] + w[4]) // 2)
+            for w in words
+            if normalize(w[0]) == "change" and w[1] > 1700
+        ]
+        # The lower button is the numbers-and-dates one; OCR sometimes reads it
+        # as "Qharge", so fall back to its fixed place.
+        cx, cy = max(change_boxes, key=lambda p: p[1]) if len(change_boxes) >= 2 else (1855, 977)
+        run_vm(root, "click", str(cx), str(cy))
+        wait_for(root, shot, "UTF-8", timeout=45, interval=1.5)
+        # The list selects by type-ahead; keys sent back to back get dropped or
+        # split the search, which left the timezone's locale (ko_KR) selected.
+        run_vm(root, "type", "--delay", "0.15", args.locale)
+        time.sleep(0.5)
+        run_vm(root, "key", "ret")
+        time.sleep(1.5)
+        screenshot(root, shot)
+        words, _ = ocr_words(shot)
+        if find_phrase(words, "dates locale will be set to American") is None:
+            raise InstallerError(f"Numbers/dates locale didn't change to {args.locale}. See {shot}")
+    click_next(root, words)
+
+    log("==> Keyboard")
+    words, _ = wait_for(root, shot, "Keyboard model", timeout=30, interval=1.5)
+    if find_phrase(words, "Default") is not None:
+        click_phrase(root, words, "Default")
+        time.sleep(0.3)
+    click_next(root, words, shot)
+
+    log("==> Bootloader (Limine)")
+    words, _ = wait_for(root, shot, "Limine", timeout=30, interval=1.5)
+    click_next(root, words)
+
+    log("==> Partitions (Erase disk + Btrfs)")
+    words, _ = wait_for(root, shot, "Erase disk", timeout=60, interval=1.5)
+    erase_pos = None
+    for w in words:
+        if "erase" in w[0].lower():
+            erase_pos = (w[1] + w[3] // 2, w[2] + w[4] // 2)
+            break
+    if erase_pos is None:
+        raise InstallerError(f"Could not locate Erase disk option. See {shot}")
+    run_vm(root, "click", str(erase_pos[0]), str(erase_pos[1]))
+    time.sleep(1.0)
+    screenshot(root, shot)
+    words, _ = ocr_words(shot)
+    click_next(root, words, shot)
+
+    log("==> Packages (Omacachy group is hidden and always installed)")
+    words, text = wait_for(root, shot, "Additional packages", timeout=60, interval=2.0)
+    lower = text.lower()
+    if not any(g in lower for g in ("plymouth", "printing", "accessibility")):
+        raise InstallerError(f"Packages page shows none of the optional groups. See {shot}")
+    if "omacachy" in lower:
+        raise InstallerError(f"Packages page shows the Omacachy group, which should be hidden. See {shot}")
+    click_next(root, words)
+
+    log("==> Users")
+    words, _ = wait_for(root, shot, "Choose a password", timeout=30, interval=1.5)
+    anchor = find_phrase(words, "your name") or find_phrase(words, "Choose a password") or (540, 315)
+    run_vm(root, "click", str(anchor[0] + 40), str(anchor[1] + 35))
+    time.sleep(0.3)
+    run_vm(root, "key", "ctrl-a")
+    run_vm(root, "type", args.user)
+    run_vm(root, "key", "tab")
+    run_vm(root, "key", "tab")
+    run_vm(root, "key", "ctrl-a")
+    run_vm(root, "type", args.hostname)
+    run_vm(root, "key", "tab")
+    for attempt in range(3):
+        if attempt > 0:
+            run_vm(root, "key", "shift-tab")
+            time.sleep(0.2)
+        run_vm(root, "key", "ctrl-a", "backspace")
+        time.sleep(0.1)
+        run_vm(root, "type", args.password)
+        time.sleep(0.2)
+        run_vm(root, "key", "tab")
+        time.sleep(0.2)
+        run_vm(root, "key", "ctrl-a", "backspace")
+        time.sleep(0.1)
+        run_vm(root, "type", args.password)
+        time.sleep(0.5)
+        screenshot(root, shot)
+        words, text = ocr_words(shot)
+        if "match" not in text.lower() and "too short" not in text.lower():
+            break
+    click_next(root, words, shot)
+
+    log("==> Summary -> Install")
+    wait_for(root, shot, "overview", timeout=30, interval=1.5)
+    time.sleep(0.5)
+    screenshot(root, shot)
+    words, _ = ocr_words(shot)
+    install_pos = None
+    for w in words:
+        # The button row only: the sidebar below also has an "Install" step.
+        if w[1] > 1200 and 990 < w[2] < 1035 and normalize(w[0]) == "install":
+            install_pos = (w[1] + w[3] // 2, w[2] + w[4] // 2)
+    if install_pos is not None:
+        run_vm(root, "click", str(install_pos[0]), str(install_pos[1]))
+    else:
+        run_vm(root, "key", "alt-i")
+    words, _ = wait_for(root, shot, "Install now", timeout=15, interval=1.0)
+    click_phrase(root, words, "Install now")
+
+    log("==> Installing (polling every 15s)")
+    deadline = time.monotonic() + 1800
+    last_pct = None
+    while time.monotonic() < deadline:
+        time.sleep(15)
+        screenshot(root, shot)
+        _, text = ocr_words(shot)
+        lower = text.lower()
+        if "installation failed" in lower:
+            raise InstallerError(f"Calamares reported Installation Failed. See {shot}")
+        if "all done" in lower:
+            log("==> Installation finished!")
+            break
+        pct_match = re.findall(r"\b(\d{1,3})%", text)
+        pct = pct_match[-1] if pct_match else None
+        if pct and pct != last_pct:
+            log(f"    progress: {pct}%")
+            last_pct = pct
+    else:
+        raise InstallerError(f"Installation timed out after 30 minutes. See {shot}")
+
+    if args.no_reboot:
+        run_vm(root, "stop")
+        if args.snapshot:
+            log(f"==> Saving snapshot {args.snapshot!r}")
+            run_vm(root, "snapshot", args.snapshot)
+    else:
+        # Restart from the finish page with the ISO still attached, as a person
+        # would, so the check covers which system that reboot lands in.
+        log("==> Restarting from the finish page")
+        words, _ = ocr_words(shot)
+        restart = find_phrase(words, "Restart now")
+        if restart is None:
+            raise InstallerError(f"No 'Restart now' checkbox on the finish page. See {shot}")
+        run_vm(root, "click", str(restart[0]), str(restart[1]))  # the label toggles the box
+        time.sleep(1)
+        screenshot(root, shot)
+        words, _ = ocr_words(shot)
+        done = next(((w[1] + w[3] // 2, w[2] + w[4] // 2) for w in words
+                     if w[1] > 1200 and 990 < w[2] < 1035 and normalize(w[0]) == "done"), None)
+        if done is None:
+            # OCR often misses the button: its "D" is underlined as a mnemonic.
+            done = (1866, 1017)
+        run_vm(root, "click", str(done[0]), str(done[1]))
+        try:
+            verify_installed(root, shot, args.user, args.password)
+        finally:
+            # Save the fresh install even when a check fails (a dropped key
+            # can fail one), so --verify-only reruns the checks on this install
+            # instead of restoring an older one over it.
+            run_vm(root, "stop")
+            if args.snapshot:
+                log(f"==> Saving snapshot {args.snapshot!r}")
+                run_vm(root, "snapshot", args.snapshot)
+
+    log("==> Done.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except InstallerError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(1)

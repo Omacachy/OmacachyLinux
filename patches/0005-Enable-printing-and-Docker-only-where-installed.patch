@@ -1,0 +1,52 @@
+From d63fe56f926f7b51822675fd3de05f6996bd861c Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 15:20:48 +0900
+Subject: [PATCH 05/46] Enable printing and Docker only where installed
+
+omacachy ships neither CUPS nor Docker by default. Enabling a unit that
+is not installed fails the install step, which runs under bash -e, so
+enable each only when its unit file exists. Apple Studio/XDR display
+brightness likewise needs asdcontrol; without it, fall through to DDC.
+---
+ bin/omarchy-brightness-display    | 2 +-
+ install/config/enable-services.sh | 8 ++++++--
+ 2 files changed, 7 insertions(+), 3 deletions(-)
+
+diff --git a/bin/omarchy-brightness-display b/bin/omarchy-brightness-display
+index 5a3e534e2..7fdf76aa2 100755
+--- a/bin/omarchy-brightness-display
++++ b/bin/omarchy-brightness-display
+@@ -36,7 +36,7 @@ monitor_is_internal() {
+ }
+ 
+ use_apple_display() {
+-  omarchy-hyprland-monitor-focused-apple "$monitor"
++  omarchy-cmd-present asdcontrol && omarchy-hyprland-monitor-focused-apple "$monitor"
+ }
+ 
+ use_ddc_display() {
+diff --git a/install/config/enable-services.sh b/install/config/enable-services.sh
+index f37dd4c8f..cbb70c9f2 100644
+--- a/install/config/enable-services.sh
++++ b/install/config/enable-services.sh
+@@ -4,11 +4,15 @@
+ # thrashing take the whole session down; [Install] pulls in systemd-oomd.socket
+ # via Also=. omarchy-shutdown-ramfs.timer builds /run/initramfs in the
+ # background after boot so shutdown skips mkinitcpio.
++# Printing and Docker are optional here, so enable them only where installed.
++for unit in cups.service docker.socket; do
++  if [[ -e /usr/lib/systemd/system/$unit ]]; then
++    systemctl enable "$unit"
++  fi
++done
+ systemctl enable \
+-  cups.service \
+   avahi-daemon.service \
+   linux-modules-cleanup.service \
+-  docker.socket \
+   systemd-resolved.service \
+   NetworkManager.service \
+   power-profiles-daemon.service \
+-- 
+2.56.1
+

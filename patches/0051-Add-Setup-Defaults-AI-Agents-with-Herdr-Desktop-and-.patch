@@ -1,0 +1,256 @@
+From e293aa53d64cea966f882f206bc3cfc30f94b9d0 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Fri, 27 Nov 2026 14:57:31 +0900
+Subject: [PATCH] Add Setup > Defaults > AI Agents with Herdr Desktop and Herdr
+ CLI
+
+---
+ bin/omarchy-agent                  | 34 ++++++++++++
+ bin/omarchy-default-agent          | 26 ++++++---
+ default/i18n/en/menu.json          | 85 ++++++++++++++++++++++++++++++
+ default/omarchy/omarchy-menu.jsonc | 28 ++++++++++
+ 4 files changed, 165 insertions(+), 8 deletions(-)
+
+diff --git a/bin/omarchy-agent b/bin/omarchy-agent
+index bf9ea54..99ce194 100755
+--- a/bin/omarchy-agent
++++ b/bin/omarchy-agent
+@@ -114,6 +114,40 @@ if [[ -z $agent ]]; then
+   exit 1
+ fi
+ 
++if [[ $agent == "herdr-app" ]]; then
++  herdr_bin="$HOME/.local/bin/herdr-app"
++  [[ -x $herdr_bin ]] || herdr_bin="$HOME/.local/share/herdr-app/herdr-app"
++  if [[ ! -x $herdr_bin ]]; then
++    echo "Herdr Desktop is not installed. Choose an installed agent with: omarchy default agent <name>" >&2
++    exit 1
++  fi
++  if [[ -n ${prompt:-} ]]; then
++    printf '%s' "$prompt" | wl-copy
++    omarchy-notification-send -g 󰅇 "$(omarchy-i18n agents.promptOnClipboard "Herdr Desktop")" \
++      "$(omarchy-i18n agents.promptOnClipboardBody)"
++  fi
++  if [[ $inline == "true" ]]; then
++    exec "$herdr_bin"
++  else
++    exec omarchy-launch-or-focus herdr-app "uwsm-app -- $herdr_bin"
++  fi
++elif [[ $agent == "herdr" ]]; then
++  if omarchy-cmd-missing herdr; then
++    echo "Herdr CLI is not installed. Choose an installed agent with: omarchy default agent <name>" >&2
++    exit 1
++  fi
++  if [[ -n ${prompt:-} ]]; then
++    printf '%s' "$prompt" | wl-copy
++    omarchy-notification-send -g 󰅇 "$(omarchy-i18n agents.promptOnClipboard "Herdr CLI")" \
++      "$(omarchy-i18n agents.promptOnClipboardBody)"
++  fi
++  if [[ $inline == "true" ]]; then
++    exec herdr
++  else
++    exec omarchy-launch-terminal-herdr
++  fi
++fi
++
+ # OpenClaw's launcher sets OpenClaw up when the package became the seed before
+ # this user's OpenClaw moved, so with the package a missing command is its to fix.
+ if omarchy-cmd-missing "$agent" && ! { [[ $agent == "openclaw" ]] && omarchy-pkg-present openclaw; }; then
+diff --git a/bin/omarchy-default-agent b/bin/omarchy-default-agent
+index 082ae4a..41b9d57 100755
+--- a/bin/omarchy-default-agent
++++ b/bin/omarchy-default-agent
+@@ -1,7 +1,7 @@
+ #!/bin/bash
+ 
+ # omarchy:summary=Set and launch the default coding agent
+-# omarchy:args=[local|pi|omp|opencode|ori|claude|codex|grok|openclaw|agy|hermes|copilot|crush|cursor-agent|muse|kimi|qwen|dsh|mcode|kiro-cli|freebuff|kilo|devin|amp|commandcode]
++# omarchy:args=[local|pi|omp|opencode|ori|claude|codex|grok|openclaw|agy|hermes|copilot|crush|cursor-agent|muse|kimi|qwen|dsh|mcode|kiro-cli|freebuff|kilo|devin|amp|commandcode|herdr-app|herdr]
+ # omarchy:examples=omarchy default agent | omarchy default agent codex | omarchy default agent local | omarchy default agent local qwen3.8-27b-gufo
+ 
+ installing=false
+@@ -83,8 +83,10 @@ devin | devin-cli)
+   ;;
+ amp | ampcode) agent="amp"; name="Amp" ;;
+ commandcode | command-code | cmdc) agent="commandcode"; name="Command Code"; agent_package="npm:command-code" ;;
++herdr-app | herdr-desktop) agent="herdr-app"; name="Herdr Desktop" ;;
++herdr | herdr-cli | herdr-tui) agent="herdr"; name="Herdr CLI" ;;
+ *)
+-  echo "Usage: omarchy-default-agent <local|pi|omp|opencode|ori|claude|codex|grok|openclaw|agy|hermes|copilot|crush|cursor-agent|muse|kimi|qwen|dsh|mcode|kiro-cli|freebuff|kilo|devin|amp|commandcode>"
++  echo "Usage: omarchy-default-agent <local|pi|omp|opencode|ori|claude|codex|grok|openclaw|agy|hermes|copilot|crush|cursor-agent|muse|kimi|qwen|dsh|mcode|kiro-cli|freebuff|kilo|devin|amp|commandcode|herdr-app|herdr>"
+   exit 1
+   ;;
+ esac
+@@ -100,7 +102,13 @@ agent_tool=${agent_tool:-$agent_package}
+ # UI updates. Each has its own installer with the same --check/--now contract
+ # mise-backed agents get from mise; see omarchy-install-hermes-cli and
+ # omarchy-install-openclaw-cli.
+-if [[ -n ${agent_installer:-} ]]; then
++if [[ $agent == "herdr-app" ]]; then
++  agent_present() { [[ -x $HOME/.local/bin/herdr-app || -x $HOME/.local/share/herdr-app/herdr-app ]]; }
++  agent_install() { agent_present || omarchy-install-ai-herdr; }
++elif [[ $agent == "herdr" ]]; then
++  agent_present() { omarchy-cmd-present herdr; }
++  agent_install() { agent_present || omarchy-install-app 'Herdr' herdr; }
++elif [[ -n ${agent_installer:-} ]]; then
+   # Not omarchy-cmd-present: a command on PATH says nothing about whether the
+   # install behind it finished or runs the sessions omarchy-agent starts.
+   # Treating it as installed would skip the floating terminal and run a
+@@ -186,12 +194,14 @@ elif [[ $agent == "local" ]]; then
+   rm -f "$local_model_file"
+ fi
+ 
+-# An installed harness gets a launcher of its own beside Agent, as signing in
+-# to a subscription adds one.
+-omarchy-agent-launcher "$agent" || true
++if [[ $agent != "herdr-app" && $agent != "herdr" ]]; then
++  # An installed harness gets a launcher of its own beside Agent, as signing in
++  # to a subscription adds one.
++  omarchy-agent-launcher "$agent" || true
+ 
+-# The harness reads the shared ~/.agents/AGENTS.md from its first session.
+-omarchy-agent-instructions "$agent" >/dev/null || true
++  # The harness reads the shared ~/.agents/AGENTS.md from its first session.
++  omarchy-agent-instructions "$agent" >/dev/null || true
++fi
+ 
+ # Omarchy's defaults for the harness, set up only once it is picked.
+ case "$agent" in
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 7807104..3c0f6d2 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -1108,6 +1108,91 @@
+   "setup.default.editor.micro": {
+     "label": "Micro"
+   },
++  "setup.default.agent": {
++    "label": "AI Agents",
++    "title": "Default AI Agent"
++  },
++  "setup.default.agent.herdr-app": {
++    "label": "Herdr Desktop"
++  },
++  "setup.default.agent.herdr": {
++    "label": "Herdr CLI"
++  },
++  "setup.default.agent.agy": {
++    "label": "Antigravity CLI"
++  },
++  "setup.default.agent.claude": {
++    "label": "Claude Code"
++  },
++  "setup.default.agent.codex": {
++    "label": "Codex"
++  },
++  "setup.default.agent.opencode": {
++    "label": "OpenCode"
++  },
++  "setup.default.agent.pi": {
++    "label": "Pi"
++  },
++  "setup.default.agent.omp": {
++    "label": "Oh My Pi"
++  },
++  "setup.default.agent.ori": {
++    "label": "Ori"
++  },
++  "setup.default.agent.grok": {
++    "label": "Grok"
++  },
++  "setup.default.agent.openclaw": {
++    "label": "OpenClaw"
++  },
++  "setup.default.agent.hermes": {
++    "label": "Hermes"
++  },
++  "setup.default.agent.copilot": {
++    "label": "GitHub Copilot"
++  },
++  "setup.default.agent.crush": {
++    "label": "Crush"
++  },
++  "setup.default.agent.cursor-agent": {
++    "label": "Cursor CLI"
++  },
++  "setup.default.agent.muse": {
++    "label": "Muse Code"
++  },
++  "setup.default.agent.kimi": {
++    "label": "Kimi"
++  },
++  "setup.default.agent.qwen": {
++    "label": "Qwen Code"
++  },
++  "setup.default.agent.dsh": {
++    "label": "DeepSeek Harness"
++  },
++  "setup.default.agent.mcode": {
++    "label": "MiniMax Code"
++  },
++  "setup.default.agent.kiro-cli": {
++    "label": "Kiro CLI"
++  },
++  "setup.default.agent.freebuff": {
++    "label": "Freebuff"
++  },
++  "setup.default.agent.kilo": {
++    "label": "Kilo"
++  },
++  "setup.default.agent.devin": {
++    "label": "Devin CLI"
++  },
++  "setup.default.agent.amp": {
++    "label": "Amp"
++  },
++  "setup.default.agent.commandcode": {
++    "label": "Command Code"
++  },
++  "setup.default.agent.local": {
++    "label": "Local Model"
++  },
+   "install.package.kernel": {
+     "label": "CachyOS Kernel Manager"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 42c3fc4..4e74447 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -207,6 +207,34 @@
+   "setup.default.editor.plain": {"icon":"","label":"Plain","checked":"[[ \"$(omarchy-default-editor)\" == \"plain\" ]]","action":"omarchy-default-editor plain"},
+   "setup.default.editor.neovim": {"icon":"","label":"Neovim","checked":"[[ \"$(omarchy-default-editor)\" == \"nvim\" ]]","action":"omarchy-default-editor nvim"},
+   "setup.default.editor.micro": {"icon":"","label":"Micro","checked":"[[ \"$(omarchy-default-editor)\" == \"micro\" ]]","action":"omarchy-default-editor micro"},
++  "setup.default.agent": {"icon":"󱚤","label":"AI Agents","title":"Default AI Agent"},
++  "setup.default.agent.herdr-app": {"icon":"","label":"Herdr Desktop","when":"omarchy-default-agent --installed herdr-app","checked":"[[ \"$(omarchy-default-agent)\" == \"herdr-app\" ]]","action":"omarchy-default-agent --select herdr-app"},
++  "setup.default.agent.herdr": {"icon":"","label":"Herdr CLI","when":"omarchy-default-agent --installed herdr","checked":"[[ \"$(omarchy-default-agent)\" == \"herdr\" ]]","action":"omarchy-default-agent --select herdr"},
++  "setup.default.agent.agy": {"icon":"","iconFont":"omarchy","label":"Antigravity CLI","when":"omarchy-default-agent --installed agy","checked":"[[ \"$(omarchy-default-agent)\" == \"agy\" ]]","action":"omarchy-default-agent --select agy"},
++  "setup.default.agent.claude": {"icon":"󱚤","label":"Claude Code","when":"omarchy-default-agent --installed claude","checked":"[[ \"$(omarchy-default-agent)\" == \"claude\" ]]","action":"omarchy-default-agent --select claude"},
++  "setup.default.agent.codex": {"icon":"󱚤","label":"Codex","when":"omarchy-default-agent --installed codex","checked":"[[ \"$(omarchy-default-agent)\" == \"codex\" ]]","action":"omarchy-default-agent --select codex"},
++  "setup.default.agent.opencode": {"icon":"󱚤","label":"OpenCode","when":"omarchy-default-agent --installed opencode","checked":"[[ \"$(omarchy-default-agent)\" == \"opencode\" ]]","action":"omarchy-default-agent --select opencode"},
++  "setup.default.agent.pi": {"icon":"󱚤","label":"Pi","when":"omarchy-default-agent --installed pi","checked":"[[ \"$(omarchy-default-agent)\" == \"pi\" ]]","action":"omarchy-default-agent --select pi"},
++  "setup.default.agent.omp": {"icon":"󱚤","label":"Oh My Pi","when":"omarchy-default-agent --installed omp","checked":"[[ \"$(omarchy-default-agent)\" == \"omp\" ]]","action":"omarchy-default-agent --select omp"},
++  "setup.default.agent.ori": {"icon":"󱚤","label":"Ori","when":"omarchy-default-agent --installed ori","checked":"[[ \"$(omarchy-default-agent)\" == \"ori\" ]]","action":"omarchy-default-agent --select ori"},
++  "setup.default.agent.grok": {"icon":"󱚤","label":"Grok","when":"omarchy-default-agent --installed grok","checked":"[[ \"$(omarchy-default-agent)\" == \"grok\" ]]","action":"omarchy-default-agent --select grok"},
++  "setup.default.agent.openclaw": {"icon":"󱚤","label":"OpenClaw","when":"omarchy-default-agent --installed openclaw","checked":"[[ \"$(omarchy-default-agent)\" == \"openclaw\" ]]","action":"omarchy-default-agent --select openclaw"},
++  "setup.default.agent.hermes": {"icon":"󱚤","label":"Hermes","when":"omarchy-default-agent --installed hermes","checked":"[[ \"$(omarchy-default-agent)\" == \"hermes\" ]]","action":"omarchy-default-agent --select hermes"},
++  "setup.default.agent.copilot": {"icon":"󱚤","label":"GitHub Copilot","when":"omarchy-default-agent --installed copilot","checked":"[[ \"$(omarchy-default-agent)\" == \"copilot\" ]]","action":"omarchy-default-agent --select copilot"},
++  "setup.default.agent.crush": {"icon":"󱚤","label":"Crush","when":"omarchy-default-agent --installed crush","checked":"[[ \"$(omarchy-default-agent)\" == \"crush\" ]]","action":"omarchy-default-agent --select crush"},
++  "setup.default.agent.cursor-agent": {"icon":"󱚤","label":"Cursor CLI","when":"omarchy-default-agent --installed cursor-agent","checked":"[[ \"$(omarchy-default-agent)\" == \"cursor-agent\" ]]","action":"omarchy-default-agent --select cursor-agent"},
++  "setup.default.agent.muse": {"icon":"󱚤","label":"Muse Code","when":"omarchy-default-agent --installed muse","checked":"[[ \"$(omarchy-default-agent)\" == \"muse\" ]]","action":"omarchy-default-agent --select muse"},
++  "setup.default.agent.kimi": {"icon":"󱚤","label":"Kimi","when":"omarchy-default-agent --installed kimi","checked":"[[ \"$(omarchy-default-agent)\" == \"kimi\" ]]","action":"omarchy-default-agent --select kimi"},
++  "setup.default.agent.qwen": {"icon":"󱚤","label":"Qwen Code","when":"omarchy-default-agent --installed qwen","checked":"[[ \"$(omarchy-default-agent)\" == \"qwen\" ]]","action":"omarchy-default-agent --select qwen"},
++  "setup.default.agent.dsh": {"icon":"󱚤","label":"DeepSeek Harness","when":"omarchy-default-agent --installed dsh","checked":"[[ \"$(omarchy-default-agent)\" == \"dsh\" ]]","action":"omarchy-default-agent --select dsh"},
++  "setup.default.agent.mcode": {"icon":"󱚤","label":"MiniMax Code","when":"omarchy-default-agent --installed mcode","checked":"[[ \"$(omarchy-default-agent)\" == \"mcode\" ]]","action":"omarchy-default-agent --select mcode"},
++  "setup.default.agent.kiro-cli": {"icon":"󱚤","label":"Kiro CLI","when":"omarchy-default-agent --installed kiro-cli","checked":"[[ \"$(omarchy-default-agent)\" == \"kiro-cli\" ]]","action":"omarchy-default-agent --select kiro-cli"},
++  "setup.default.agent.freebuff": {"icon":"󱚤","label":"Freebuff","when":"omarchy-default-agent --installed freebuff","checked":"[[ \"$(omarchy-default-agent)\" == \"freebuff\" ]]","action":"omarchy-default-agent --select freebuff"},
++  "setup.default.agent.kilo": {"icon":"󱚤","label":"Kilo","when":"omarchy-default-agent --installed kilo","checked":"[[ \"$(omarchy-default-agent)\" == \"kilo\" ]]","action":"omarchy-default-agent --select kilo"},
++  "setup.default.agent.devin": {"icon":"󱚤","label":"Devin CLI","when":"omarchy-default-agent --installed devin","checked":"[[ \"$(omarchy-default-agent)\" == \"devin\" ]]","action":"omarchy-default-agent --select devin"},
++  "setup.default.agent.amp": {"icon":"󱚤","label":"Amp","when":"omarchy-default-agent --installed amp","checked":"[[ \"$(omarchy-default-agent)\" == \"amp\" ]]","action":"omarchy-default-agent --select amp"},
++  "setup.default.agent.commandcode": {"icon":"󱚤","label":"Command Code","when":"omarchy-default-agent --installed commandcode","checked":"[[ \"$(omarchy-default-agent)\" == \"commandcode\" ]]","action":"omarchy-default-agent --select commandcode"},
++  "setup.default.agent.local": {"icon":"󱚤","label":"Local Model","when":"omarchy-default-agent --installed local","checked":"[[ \"$(omarchy-default-agent)\" == \"local\" ]]","action":"omarchy-default-agent --select local"},
+   "setup.plugin": {"icon":"󰐱","label":"Plugins","aliases":["plugin","plugins"]},
+   "setup.plugin.enable": {"icon":"󰄬","label":"Enable Plugin","action":"omarchy-menu-plugin enable"},
+   "setup.plugin.disable": {"icon":"󰅖","label":"Disable Plugin","action":"omarchy-menu-plugin disable"},
+-- 
+2.56.1
+

@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+user="${1:-}"
+skip_skel=0
+[[ "${2:-}" == "--skip-skel" ]] && skip_skel=1
+if [[ -z "$user" || "$user" == "root" ]]; then
+    echo "omacachy-post-install: invalid user '$user'" >&2
+    exit 1
+fi
+
+if [[ ! -e /etc/omarchy/desktop-only ]]; then
+    echo "omacachy-post-install: /etc/omarchy/desktop-only is missing: omacachy-settings was not installed" >&2
+    exit 1
+fi
+
+home_dir=$(getent passwd "$user" | cut -d: -f6)
+if [[ -z "$home_dir" || ! -d "$home_dir" ]]; then
+    echo "omacachy-post-install: home directory missing for '$user'" >&2
+    exit 1
+fi
+
+# Seed /etc/skel without overwriting files Calamares or earlier steps created.
+if (( ! skip_skel )); then
+    cp -rn /etc/skel/. "$home_dir/"
+    chown -R "$user:$user" "$home_dir"
+fi
+
+# pacstrap installs netctl by default; Omarchy/NetworkManager owns networking.
+if pacman -Q netctl &>/dev/null; then
+    pacman -Rns --noconfirm netctl || true
+fi
+
+# Updates come from the hosted repo. The bundled copy stays as the second
+# Server: when offline pacman reads it, kept current by omacachy-keyring's
+# hook, so updates of every other repo still work.
+if ! grep -q '^Server = https://github.com/Omacachy/OmacachyLinux/releases/download/repo-' /etc/pacman.conf; then
+    sed -i '/^\[omacachy\]$/,/^\[/ s|^Server = file:///var/cache/omacachy-repo$|Server = https://github.com/Omacachy/OmacachyLinux/releases/download/repo-$arch\n&|' /etc/pacman.conf
+fi
+grep -q '^Server = https://github.com/Omacachy/OmacachyLinux/releases/download/repo-' /etc/pacman.conf || {
+    echo "omacachy-post-install: couldn't add the hosted [omacachy] Server" >&2
+    exit 1
+}
+if ! pacman-key --list-keys 8A95FEECA87FA55935B3DA007F530C173158D6EB &>/dev/null; then
+    pacman-key --populate omacachy
+fi
+/usr/lib/omacachy/omacachy-repo-fallback
+# The synced [omacachy] database came from the ISO, and is newer than the
+# hosted one when the ISO was built before its packages were published. pacman
+# keeps a local database newer than the server's but still downloads the
+# server's signature, and that mismatched pair fails every update. Without a
+# local copy the first sync downloads a database and its signature together,
+# from the hosted repo or, off the LAN, from the fallback copied above.
+rm -f /var/lib/pacman/sync/omacachy.db /var/lib/pacman/sync/omacachy.db.sig
+
+/usr/bin/omacachy-apply-desktop --user "$user"
+runuser -u "$user" -- env HOME="$home_dir" /usr/bin/omacachy-setup-fish

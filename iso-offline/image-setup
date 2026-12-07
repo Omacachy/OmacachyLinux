@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# Run inside the image (arch-chroot) by tools/build-iso --offline after pacstrap:
+# the parts of a Calamares install that are the same on every machine. The
+# per-machine rest (users, hostname, drivers, initramfs, boot loader) is
+# omacachy-offline-install's.
+
+set -euo pipefail
+
+# Calamares initcpiocfg's hooks for an unencrypted Btrfs root with Plymouth.
+sed -i -E 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf block keyboard sd-vconsole plymouth filesystems)/' \
+  /etc/mkinitcpio.conf
+grep -qx 'HOOKS=(base systemd autodetect microcode modconf block keyboard sd-vconsole plymouth filesystems)' /etc/mkinitcpio.conf
+
+# bootloader-post-setup (vendor/cachyos-calamares/src/scripts) for Limine.
+if [[ -e /etc/limine-snapper-sync.conf ]]; then
+  sed -i 's/TARGET_OS_NAME=".*"/TARGET_OS_NAME="CachyOS"/' /etc/limine-snapper-sync.conf
+  printf 'HOOKS+=(sd-btrfs-overlayfs)\n' >/etc/mkinitcpio.conf.d/10-limine-snapper-sync.conf
+fi
+
+# Omacachy's black boot splash (omacachy-settings), chosen now so the
+# initramfs the installer builds carries it and omacachy-apply-desktop has
+# nothing to rebuild.
+plymouth-set-default-theme omacachy-black
+
+# Calamares localecfg's result: en_US everywhere.
+sed -i -E 's/^#(en_US\.UTF-8 UTF-8)/\1/' /etc/locale.gen
+locale-gen
+{
+  echo LANG=en_US.UTF-8
+  for var in ADDRESS IDENTIFICATION MEASUREMENT MONETARY NAME NUMERIC PAPER TELEPHONE TIME; do
+    echo "LC_$var=en_US.UTF-8"
+  done
+} >/etc/locale.conf
+
+# Services a Calamares install has enabled (services-systemd.conf and the
+# shellprocess steps). scx_loader comes from omacachy-apply-desktop; sddm is
+# enabled here so the first boot lands directly on the login screen.
+units=(
+  NetworkManager.service bluetooth.service sshd.service sddm.service
+  systemd-timesyncd.service systemd-resolved.service systemd-oomd.service
+  ananicy-cpp.service ufw.service limine-snapper-sync.service
+  fstrim.timer snapper-cleanup.timer cachyos-rate-mirrors.timer
+  cachyos-iw-set-regdomain.path
+)
+for unit in "${units[@]}"; do
+  if systemctl list-unit-files --no-legend "$unit" | grep -q .; then
+    systemctl enable "$unit"
+  else
+    echo "image-setup: $unit not installed, not enabled" >&2
+  fi
+done
+
+# enable-ufw, without touching the build host's netfilter: deny incoming,
+# allow outgoing (ufw's defaults), enabled on boot.
+sed -i 's/^ENABLED=.*/ENABLED=yes/' /etc/ufw/ufw.conf
+
+# Arch's packaged mirrorlist has every Server commented out. Calamares copies
+# the live system's ranked list; the image gets Arch's CDN mirrors, which work
+# from anywhere until cachyos-rate-mirrors.timer ranks them on the machine.
+if ! grep -q '^Server' /etc/pacman.d/mirrorlist; then
+  cat >>/etc/pacman.d/mirrorlist <<'EOF'
+
+# Omacachy offline image: worldwide CDN until cachyos-rate-mirrors ranks mirrors here.
+Server = https://geo.mirror.pkgbuild.com/$repo/os/$arch
+Server = https://fastly.mirror.pkgbuild.com/$repo/os/$arch
+EOF
+fi
+# Every repo pacman.conf names must have a server, or the first update fails.
+while read -r list; do
+  grep -q '^Server' "$list" || { echo "image-setup: $list has no Server" >&2; exit 1; }
+done < <(sed -n 's/^Include *= *//p' /etc/pacman.conf | sort -u)
+
+# Nothing that identifies one machine, or the build host, stays in the image.
+: >/etc/machine-id
+rm -f /var/lib/dbus/machine-id /etc/ssh/ssh_host_*
+rm -rf /etc/pacman.d/gnupg
+rm -f /var/lib/pacman/sync/omacachy.db /var/lib/pacman/sync/omacachy.db.sig
+find /var/cache/pacman/pkg -mindepth 1 -delete
+find /var/log -type f -delete
+find /tmp /var/tmp -mindepth 1 -delete
+
+# Kernel and initramfs files built for the build host: the installer builds
+# them for the target. Package-owned files (microcode) stay.
+while IFS= read -r -d '' file; do
+  pacman -Qqo "$file" &>/dev/null || rm -rf "$file"
+done < <(find /boot -mindepth 1 -maxdepth 1 -print0)
+
+# Default keymap so the generic initramfs builds cleanly; first-boot setup
+# overwrites vconsole.conf with the owner's keyboard layout before rebuilding.
+[[ -s /etc/vconsole.conf ]] || printf 'KEYMAP=us\n' >/etc/vconsole.conf
+
+# Prebuild generic initramfs images (no autodetect, with sd-encrypt which is a
+# no-op unless rd.luks.name= is on the cmdline) so the offline installer can
+# boot any UEFI target without running mkinitcpio during install. First boot
+# rebuilds slim autodetect images for the target hardware.
+generic_conf=/tmp/mkinitcpio-generic.conf
+cat >"$generic_conf" <<'EOF'
+HOOKS=(base systemd microcode modconf block keyboard sd-vconsole plymouth sd-encrypt filesystems sd-btrfs-overlayfs)
+EOF
+mkdir -p /usr/share/omacachy-offline/generic-initramfs
+for kver in /usr/lib/modules/*/; do
+  kver=$(basename "$kver")
+  [[ -f /usr/lib/modules/$kver/vmlinuz ]] || continue
+  mkinitcpio --config "$generic_conf" --kernel "$kver" --no-cmdline \
+    --generate "/usr/share/omacachy-offline/generic-initramfs/$kver"
+done
+rm -f "$generic_conf"

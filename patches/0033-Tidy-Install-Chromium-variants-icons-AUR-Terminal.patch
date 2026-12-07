@@ -1,0 +1,1314 @@
+From 04f4f357afc2fd8819b7a13876756d0fe103c442 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 23:07:50 +0900
+Subject: [PATCH 33/46] Tidy Install: Chromium variants, icons, AUR, Terminal
+
+Chromium and Ungoogled Chromium each dim only when they are installed
+themselves, and picking one offers to replace the other, keeping the
+profile. The Chromium rows get the icon they lacked, and Chrome its own.
+The AUR picker moves into Install > Package beside Repositories, which
+was labelled Arch & AUR but only lists repository packages. Terminal
+moves above Web App.
+---
+ bin/omarchy-install-browser        | 17 +++++++++++++----
+ default/i18n/ar/menu.json          |  6 +++---
+ default/i18n/bg/menu.json          |  6 +++---
+ default/i18n/bn/menu.json          |  6 +++---
+ default/i18n/ca/menu.json          |  6 +++---
+ default/i18n/cs/menu.json          |  6 +++---
+ default/i18n/da/menu.json          |  6 +++---
+ default/i18n/de/menu.json          |  6 +++---
+ default/i18n/el/menu.json          |  6 +++---
+ default/i18n/en/menu.json          |  8 ++++----
+ default/i18n/es-MX/menu.json       |  6 +++---
+ default/i18n/et/menu.json          |  6 +++---
+ default/i18n/fa/menu.json          |  6 +++---
+ default/i18n/fi/menu.json          |  6 +++---
+ default/i18n/fil/menu.json         |  6 +++---
+ default/i18n/fr/menu.json          |  6 +++---
+ default/i18n/ga/menu.json          |  6 +++---
+ default/i18n/he/menu.json          |  6 +++---
+ default/i18n/hi/menu.json          |  6 +++---
+ default/i18n/hr/menu.json          |  6 +++---
+ default/i18n/hu/menu.json          |  6 +++---
+ default/i18n/id/menu.json          |  6 +++---
+ default/i18n/is/menu.json          |  6 +++---
+ default/i18n/it/menu.json          |  6 +++---
+ default/i18n/ja/menu.json          |  6 +++---
+ default/i18n/ko/menu.json          |  6 +++---
+ default/i18n/lt/menu.json          |  6 +++---
+ default/i18n/lv/menu.json          |  6 +++---
+ default/i18n/ms/menu.json          |  6 +++---
+ default/i18n/nl/menu.json          |  6 +++---
+ default/i18n/no/menu.json          |  6 +++---
+ default/i18n/pl/menu.json          |  6 +++---
+ default/i18n/pt-BR/menu.json       |  6 +++---
+ default/i18n/pt/menu.json          |  6 +++---
+ default/i18n/ro/menu.json          |  6 +++---
+ default/i18n/ru/menu.json          |  6 +++---
+ default/i18n/si/menu.json          |  6 +++---
+ default/i18n/sk/menu.json          |  6 +++---
+ default/i18n/sl/menu.json          |  6 +++---
+ default/i18n/sr/menu.json          |  6 +++---
+ default/i18n/sv/menu.json          |  6 +++---
+ default/i18n/sw/menu.json          |  6 +++---
+ default/i18n/ta/menu.json          |  6 +++---
+ default/i18n/th/menu.json          |  6 +++---
+ default/i18n/tr/menu.json          |  6 +++---
+ default/i18n/uk/menu.json          |  6 +++---
+ default/i18n/ur/menu.json          |  6 +++---
+ default/i18n/uz/menu.json          |  6 +++---
+ default/i18n/vi/menu.json          |  6 +++---
+ default/i18n/zh-CN/menu.json       |  6 +++---
+ default/i18n/zh-TW/menu.json       |  6 +++---
+ default/omarchy/omarchy-menu.jsonc | 16 ++++++++--------
+ 52 files changed, 172 insertions(+), 163 deletions(-)
+
+diff --git a/bin/omarchy-install-browser b/bin/omarchy-install-browser
+index 98bcf3b03..99f7475cb 100755
+--- a/bin/omarchy-install-browser
++++ b/bin/omarchy-install-browser
+@@ -38,6 +38,17 @@ copy_chromium_flags() {
+   omarchy-install-camera
+ }
+ 
++# Chromium and Ungoogled Chromium are the same browser to the desktop (one
++# launcher, flags file, desktop entry and profile) and conflict as packages,
++# so installing one replaces the other, with the profile left as it is.
++replace_chromium_variant() {
++  local installed=$1 installed_name=$2 wanted_name=$3
++  omarchy-pkg-present "$installed" || return 0
++  echo "$installed_name is installed. $wanted_name replaces it, keeping your profile, bookmarks and settings."
++  gum confirm --affirmative "$(omarchy-i18n common.yes)" --negative "$(omarchy-i18n common.no)" "Replace $installed_name with $wanted_name?" || exit 1
++  omarchy-pkg-drop "$installed"
++}
++
+ setup_firefox_wayland() {
+   mkdir -p ~/.config/environment.d
+   echo "MOZ_ENABLE_WAYLAND=1" > ~/.config/environment.d/omarchy-firefox-wayland.conf
+@@ -45,6 +56,7 @@ setup_firefox_wayland() {
+ 
+ case $1 in
+ chromium)
++  replace_chromium_variant ungoogled-chromium-bin "Ungoogled Chromium" "Chromium"
+   echo "Installing Chromium..."
+   omarchy-pkg-add chromium
+ 
+@@ -57,10 +69,7 @@ chromium)
+ ungoogled-chromium)
+   # It is packaged as chromium (same launcher, flags file, desktop entry and
+   # profile), so everything set up for Chromium applies, and the two conflict.
+-  if omarchy-pkg-present chromium; then
+-    echo "Chromium is installed, and Ungoogled Chromium would replace it. Remove it first with: omarchy pkg drop chromium" >&2
+-    exit 1
+-  fi
++  replace_chromium_variant chromium "Chromium" "Ungoogled Chromium"
+   echo "Installing Ungoogled Chromium..."
+   omarchy-pkg-add ungoogled-chromium-bin
+ 
+diff --git a/default/i18n/ar/menu.json b/default/i18n/ar/menu.json
+index 8d9b90e9b..57bea0f89 100644
+--- a/default/i18n/ar/menu.json
++++ b/default/i18n/ar/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "المثبتة مسبقًا"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/bg/menu.json b/default/i18n/bg/menu.json
+index 7206b718f..b63392280 100644
+--- a/default/i18n/bg/menu.json
++++ b/default/i18n/bg/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Предварителни"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/bn/menu.json b/default/i18n/bn/menu.json
+index 6958a38c8..16eb23768 100644
+--- a/default/i18n/bn/menu.json
++++ b/default/i18n/bn/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "প্রিইনস্টল"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ca/menu.json b/default/i18n/ca/menu.json
+index 63d792df3..0b617b31d 100644
+--- a/default/i18n/ca/menu.json
++++ b/default/i18n/ca/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Preinstal·lats"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/cs/menu.json b/default/i18n/cs/menu.json
+index b02b87400..496d2cfcf 100644
+--- a/default/i18n/cs/menu.json
++++ b/default/i18n/cs/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Předinstalované"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/da/menu.json b/default/i18n/da/menu.json
+index 4ea405b8d..b80806c3c 100644
+--- a/default/i18n/da/menu.json
++++ b/default/i18n/da/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Forudinstallerede"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/de/menu.json b/default/i18n/de/menu.json
+index 9f69b440e..e0aa203c2 100644
+--- a/default/i18n/de/menu.json
++++ b/default/i18n/de/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Vorinstallierte"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/el/menu.json b/default/i18n/el/menu.json
+index 64364a801..4f907e91a 100644
+--- a/default/i18n/el/menu.json
++++ b/default/i18n/el/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Προεγκατεστημένα"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index a9b97bdb9..5b831a760 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -681,9 +681,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Preinstalls"
+   },
+@@ -1054,7 +1051,7 @@
+     "label": "Trackpad"
+   },
+   "install.package.omarchy": {
+-    "label": "Arch & AUR"
++    "label": "Repositories"
+   },
+   "install.package.cachyos": {
+     "label": "CachyOS Package Installer"
+@@ -1157,5 +1154,8 @@
+   },
+   "install.gaming.protonplus": {
+     "label": "ProtonPlus"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/es-MX/menu.json b/default/i18n/es-MX/menu.json
+index acec6a8a9..254edfd7c 100644
+--- a/default/i18n/es-MX/menu.json
++++ b/default/i18n/es-MX/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Preinstalados"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/et/menu.json b/default/i18n/et/menu.json
+index d485f21f2..6ca028116 100644
+--- a/default/i18n/et/menu.json
++++ b/default/i18n/et/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Eelpaigaldatud"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/fa/menu.json b/default/i18n/fa/menu.json
+index 76fe7b4a3..0ed2c7c38 100644
+--- a/default/i18n/fa/menu.json
++++ b/default/i18n/fa/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "پیش‌نصب‌ها"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/fi/menu.json b/default/i18n/fi/menu.json
+index 8dfe89f6e..3b41bc365 100644
+--- a/default/i18n/fi/menu.json
++++ b/default/i18n/fi/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Esiasennukset"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/fil/menu.json b/default/i18n/fil/menu.json
+index 6163377e9..23b25e843 100644
+--- a/default/i18n/fil/menu.json
++++ b/default/i18n/fil/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Mga Preinstall"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/fr/menu.json b/default/i18n/fr/menu.json
+index 6a94e6da2..0ce308370 100644
+--- a/default/i18n/fr/menu.json
++++ b/default/i18n/fr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Préinstallés"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ga/menu.json b/default/i18n/ga/menu.json
+index ba52e2be9..131c640b3 100644
+--- a/default/i18n/ga/menu.json
++++ b/default/i18n/ga/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Réamhshuiteálacha"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/he/menu.json b/default/i18n/he/menu.json
+index dc4bde280..920ba4d85 100644
+--- a/default/i18n/he/menu.json
++++ b/default/i18n/he/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "התקנות מראש"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/hi/menu.json b/default/i18n/hi/menu.json
+index b6bc706ed..59c437944 100644
+--- a/default/i18n/hi/menu.json
++++ b/default/i18n/hi/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "पूर्व-इंस्टॉल"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/hr/menu.json b/default/i18n/hr/menu.json
+index 803cb3339..9a06ffaaa 100644
+--- a/default/i18n/hr/menu.json
++++ b/default/i18n/hr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Predinstalacije"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/hu/menu.json b/default/i18n/hu/menu.json
+index 259889069..ce02fef4f 100644
+--- a/default/i18n/hu/menu.json
++++ b/default/i18n/hu/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Előtelepítettek"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/id/menu.json b/default/i18n/id/menu.json
+index ec440d317..73b2e8f00 100644
+--- a/default/i18n/id/menu.json
++++ b/default/i18n/id/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Pra-pasang"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/is/menu.json b/default/i18n/is/menu.json
+index 58488aaa1..c78f110ec 100644
+--- a/default/i18n/is/menu.json
++++ b/default/i18n/is/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Foruppsett"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/it/menu.json b/default/i18n/it/menu.json
+index 234b0a93f..fee3e5847 100644
+--- a/default/i18n/it/menu.json
++++ b/default/i18n/it/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Preinstallati"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ja/menu.json b/default/i18n/ja/menu.json
+index 7512d32d7..00015cb81 100644
+--- a/default/i18n/ja/menu.json
++++ b/default/i18n/ja/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "プリインストール"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ko/menu.json b/default/i18n/ko/menu.json
+index 5e6a594a9..ac1666d34 100644
+--- a/default/i18n/ko/menu.json
++++ b/default/i18n/ko/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "사전 설치"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/lt/menu.json b/default/i18n/lt/menu.json
+index 78f248fd2..9480b11db 100644
+--- a/default/i18n/lt/menu.json
++++ b/default/i18n/lt/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Išankstiniai"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/lv/menu.json b/default/i18n/lv/menu.json
+index 320a1a2f2..8c8ff1df4 100644
+--- a/default/i18n/lv/menu.json
++++ b/default/i18n/lv/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Iepriekš instalētie"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ms/menu.json b/default/i18n/ms/menu.json
+index 8b70ca0fe..63c824e63 100644
+--- a/default/i18n/ms/menu.json
++++ b/default/i18n/ms/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Prapasang"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/nl/menu.json b/default/i18n/nl/menu.json
+index 61bb4027a..2553f7e7a 100644
+--- a/default/i18n/nl/menu.json
++++ b/default/i18n/nl/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Voorinstallaties"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/no/menu.json b/default/i18n/no/menu.json
+index e8474583a..0aa991c06 100644
+--- a/default/i18n/no/menu.json
++++ b/default/i18n/no/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Forhåndsinstallerte"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/pl/menu.json b/default/i18n/pl/menu.json
+index 09b54f20d..7ab970bc8 100644
+--- a/default/i18n/pl/menu.json
++++ b/default/i18n/pl/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Preinstalowane"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/pt-BR/menu.json b/default/i18n/pt-BR/menu.json
+index ebcfe5320..a57b9ab7c 100644
+--- a/default/i18n/pt-BR/menu.json
++++ b/default/i18n/pt-BR/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Pré-instalados"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/pt/menu.json b/default/i18n/pt/menu.json
+index 0d8961959..930325f77 100644
+--- a/default/i18n/pt/menu.json
++++ b/default/i18n/pt/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Pré-instaladas"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ro/menu.json b/default/i18n/ro/menu.json
+index e7d41a12a..50321f935 100644
+--- a/default/i18n/ro/menu.json
++++ b/default/i18n/ro/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Preinstalate"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ru/menu.json b/default/i18n/ru/menu.json
+index 67958a5ab..8bf5b2a48 100644
+--- a/default/i18n/ru/menu.json
++++ b/default/i18n/ru/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Предустановленные"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/si/menu.json b/default/i18n/si/menu.json
+index 42aeaae57..4825f9f3f 100644
+--- a/default/i18n/si/menu.json
++++ b/default/i18n/si/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "පෙර ස්ථාපිත"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/sk/menu.json b/default/i18n/sk/menu.json
+index 887182ae3..cd3d1b427 100644
+--- a/default/i18n/sk/menu.json
++++ b/default/i18n/sk/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Predinštalované"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/sl/menu.json b/default/i18n/sl/menu.json
+index b64c2cfb4..e67623629 100644
+--- a/default/i18n/sl/menu.json
++++ b/default/i18n/sl/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Prednameščeno"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/sr/menu.json b/default/i18n/sr/menu.json
+index bad309625..7285f691f 100644
+--- a/default/i18n/sr/menu.json
++++ b/default/i18n/sr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Унапред инсталирано"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/sv/menu.json b/default/i18n/sv/menu.json
+index 5f40424d7..51a67393c 100644
+--- a/default/i18n/sv/menu.json
++++ b/default/i18n/sv/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Förinstaller"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/sw/menu.json b/default/i18n/sw/menu.json
+index 1ec78a457..fdfe3410d 100644
+--- a/default/i18n/sw/menu.json
++++ b/default/i18n/sw/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Zilizosakinishwa awali"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ta/menu.json b/default/i18n/ta/menu.json
+index dabe4b96f..db45fb265 100644
+--- a/default/i18n/ta/menu.json
++++ b/default/i18n/ta/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "முன்நிறுவல்கள்"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/th/menu.json b/default/i18n/th/menu.json
+index 4bd0f53a9..b06e804e9 100644
+--- a/default/i18n/th/menu.json
++++ b/default/i18n/th/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "แอปติดตั้งล่วงหน้า"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/tr/menu.json b/default/i18n/tr/menu.json
+index 4b0c134b0..bf9f71344 100644
+--- a/default/i18n/tr/menu.json
++++ b/default/i18n/tr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Önceden Kurulu"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/uk/menu.json b/default/i18n/uk/menu.json
+index ffdc7e25c..294352a4c 100644
+--- a/default/i18n/uk/menu.json
++++ b/default/i18n/uk/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Попередньо встановлені"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/ur/menu.json b/default/i18n/ur/menu.json
+index 871ed5e7c..48b3adb6b 100644
+--- a/default/i18n/ur/menu.json
++++ b/default/i18n/ur/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "پہلے سے انسٹال"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/uz/menu.json b/default/i18n/uz/menu.json
+index a13c645c1..2ef899b2b 100644
+--- a/default/i18n/uz/menu.json
++++ b/default/i18n/uz/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Oldindan oʻrnatilganlar"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/vi/menu.json b/default/i18n/vi/menu.json
+index 9c6ed6953..f0ca33a01 100644
+--- a/default/i18n/vi/menu.json
++++ b/default/i18n/vi/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "Cài sẵn"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/zh-CN/menu.json b/default/i18n/zh-CN/menu.json
+index 20cf92e89..35fffa42f 100644
+--- a/default/i18n/zh-CN/menu.json
++++ b/default/i18n/zh-CN/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "预装应用"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/i18n/zh-TW/menu.json b/default/i18n/zh-TW/menu.json
+index 613dcbbdd..d3c133f45 100644
+--- a/default/i18n/zh-TW/menu.json
++++ b/default/i18n/zh-TW/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.aur": {
+-    "label": "AUR"
+-  },
+   "install.preinstalls": {
+     "label": "預先安裝"
+   },
+@@ -1046,5 +1043,8 @@
+   },
+   "setup.network.dns.alidns": {
+     "label": "AliDNS"
++  },
++  "install.package.aur": {
++    "label": "AUR"
+   }
+ }
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index c3e1fca12..5023497ef 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -246,7 +246,8 @@
+ 
+   // Install
+   "install.package": {"icon":"󰣇","label":"Package"},
+-  "install.package.omarchy": {"icon":"󰣇","label":"Arch & AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-install"},
++  "install.package.omarchy": {"icon":"󰣇","label":"Repositories","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-install"},
++  "install.package.aur": {"icon":"󰣇","label":"AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-aur-install"},
+   "install.package.cachyos": {"icon":"󰣇","label":"CachyOS Package Installer","action":"setsid uwsm-app -- cachyos-pi"},
+   "install.package.kernel": {"icon":"󰣇","label":"CachyOS Kernel Manager","action":"setsid uwsm-app -- cachyos-kernel-manager"},
+   "install.package.shelly": {"icon":"󰣇","label":"Shelly","action":"setsid uwsm-app -- shelly-ui"},
+@@ -266,14 +267,13 @@
+   "install.style.font.iosevka": {"icon":"","label":"Iosevka","action":"omarchy-install-font Iosevka ttf-iosevka-nerd 'Iosevka Nerd Font Mono'"},
+   "install.gaming": {"icon":"","label":"Gaming"},
+   "install.browser": {"icon":"","label":"Browser"},
+-  "install.webapp": {"icon":"","label":"Web App","action":"omarchy-launch-floating-terminal-with-presentation omarchy-webapp-install"},
+   "install.terminal": {"icon":"","label":"Terminal"},
++  "install.webapp": {"icon":"","label":"Web App","action":"omarchy-launch-floating-terminal-with-presentation omarchy-webapp-install"},
+   "install.tui": {"icon":"","label":"TUI","action":"omarchy-launch-floating-terminal-with-presentation omarchy-tui-install"},
+-  "install.aur": {"icon":"󰣇","label":"AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-aur-install"},
+   "install.preinstalls": {"icon":"󰏓","label":"Preinstalls","disabled":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-preinstalls"},
+-  "install.browser.chromium": {"icon":"","label":"Chromium","disabled":"omarchy-pkg-present chromium || omarchy-pkg-present ungoogled-chromium-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chromium'"},
+-  "install.browser.ungoogled-chromium": {"icon":"","label":"Ungoogled Chromium","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present chromium || omarchy-pkg-present ungoogled-chromium-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser ungoogled-chromium'"},
+-  "install.browser.chrome": {"icon":"","label":"Chrome","disabled":"omarchy-pkg-present google-chrome","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chrome'"},
++  "install.browser.chromium": {"icon":"","label":"Chromium","disabled":"omarchy-pkg-present chromium","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chromium'"},
++  "install.browser.ungoogled-chromium": {"icon":"","label":"Ungoogled Chromium","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present ungoogled-chromium-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser ungoogled-chromium'"},
++  "install.browser.chrome": {"icon":"󰊯","label":"Chrome","disabled":"omarchy-pkg-present google-chrome","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chrome'"},
+   "install.browser.edge": {"icon":"󰇩","label":"Edge","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present microsoft-edge-stable-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser edge'"},
+   "install.browser.brave": {"icon":"","label":"Brave","disabled":"omarchy-pkg-present brave-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser brave'"},
+   "install.browser.brave-origin": {"icon":"","label":"Brave Origin","disabled":"omarchy-pkg-present brave-origin-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser brave-origin'"},
+@@ -335,8 +335,8 @@
+   "remove.security.sshd": {"icon":"󰣀","label":"SSHD","when":"systemctl is-enabled --quiet sshd","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-sshd"},
+   "remove.security.sudoless-docker": {"icon":"󰡨","label":"Sudoless Docker","when":"! omarchy-sudo-docker --configured","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-sudoless-docker"},
+   "remove.ai.hermes": {"icon":"","iconFont":"omarchy","label":"Hermes Desktop","when":"omarchy-pkg-present hermes-desktop","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-ai-hermes"},
+-  "remove.browser.chromium": {"icon":"","label":"Chromium","when":"omarchy-pkg-present chromium","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser chromium'"},
+-  "remove.browser.chrome": {"icon":"","label":"Chrome","when":"omarchy-pkg-present google-chrome","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser chrome'"},
++  "remove.browser.chromium": {"icon":"","label":"Chromium","when":"omarchy-pkg-present chromium","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser chromium'"},
++  "remove.browser.chrome": {"icon":"󰊯","label":"Chrome","when":"omarchy-pkg-present google-chrome","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser chrome'"},
+   "remove.browser.edge": {"icon":"󰇩","label":"Edge","when":"omarchy-pkg-present microsoft-edge-stable-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser edge'"},
+   "remove.browser.brave": {"icon":"","label":"Brave","when":"omarchy-pkg-present brave-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser brave'"},
+   "remove.browser.brave-origin": {"icon":"","label":"Brave Origin","when":"omarchy-pkg-present brave-origin-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-browser brave-origin'"},
+-- 
+2.56.1
+

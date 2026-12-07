@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Generate Calamares netinstall.yaml for the Omacachy ISO.
+
+Reads iso/upstream-netinstall.yaml, filters out unwanted desktop/CachyOS
+packages using profiles/cachyos-remove.packages, and appends the Omacachy
+desktop group from profiles/omarchy-packages.tsv.
+
+With --core-packages it prints only the Omacachy package set, one per line
+(the live ISO installs the same set as the installed system). With
+--selected-packages it prints every package Calamares installs by default
+(selected groups and subgroups), one per line (the offline ISO's image).
+
+Examples:
+  tools/make-netinstall-yaml
+  tools/make-netinstall-yaml --core-packages
+  tools/make-netinstall-yaml --selected-packages
+  tools/make-netinstall-yaml -o build/iso-profile/airootfs/etc/calamares/modules/netinstall.yaml
+"""
+
+import argparse
+import pathlib
+import re
+import sys
+
+KEEP_GROUPS = {
+    "CachyOS required (hidden)",
+    "CachyOS Packages",
+    "Base-devel + Common packages",
+    "Printing-Support",
+    "Accessibility Tools",
+    "Plymouth",
+}
+
+EXTRA_OMACACHY_PKGS = [
+    "strata",
+    "tealdeer",
+    "power-profiles-daemon",
+    "omacachy",
+    "omacachy-settings",
+    "omacachy-fish",
+    "omacachy-keyring",
+]
+
+TOP_GROUP_RE = re.compile(r"^- name:\s*(.+?)\s*$")
+SUBGROUP_RE = re.compile(r"^(\s+)- name:\s*(.+?)\s*$")
+PKG_LINE_RE = re.compile(r"^(\s*)-\s+([^\s#]+)(?:\s*(?:#.*)?)?$")
+
+
+def unquote(val: str) -> str:
+    val = val.strip()
+    if len(val) >= 2 and val[0] == val[-1] and val[0] in ('"', "'"):
+        return val[1:-1]
+    return val
+
+
+def load_remove_packages(path: pathlib.Path) -> set[str]:
+    pkgs: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            pkgs.add(line)
+    return pkgs
+
+
+def load_omacachy_core_packages(path: pathlib.Path) -> list[str]:
+    pkgs: list[str] = []
+    seen: set[str] = set()
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        cols = raw.split("\t")
+        if len(cols) >= 2 and cols[1].strip() == "core":
+            pkg = cols[0].strip()
+            if pkg == "nvim":
+                pkg = "neovim"
+            if pkg and pkg not in seen:
+                seen.add(pkg)
+                pkgs.append(pkg)
+    for pkg in EXTRA_OMACACHY_PKGS:
+        if pkg not in seen:
+            seen.add(pkg)
+            pkgs.append(pkg)
+    return pkgs
+
+
+def split_top_groups(lines: list[str]) -> list[tuple[str, list[str]]]:
+    groups: list[tuple[str, list[str]]] = []
+    cur_name: str | None = None
+    cur_lines: list[str] = []
+    for line in lines:
+        m = TOP_GROUP_RE.match(line)
+        if m:
+            if cur_name is not None:
+                groups.append((cur_name, cur_lines))
+            cur_name = unquote(m.group(1))
+            cur_lines = [line]
+        elif cur_name is not None:
+            cur_lines.append(line)
+    if cur_name is not None:
+        groups.append((cur_name, cur_lines))
+    return groups
+
+
+def filter_group_lines(group_lines: list[str], remove_pkgs: set[str]) -> list[str]:
+    subgroups_idx = None
+    for idx, line in enumerate(group_lines):
+        if re.match(r"^\s+subgroups:\s*$", line):
+            subgroups_idx = idx
+            break
+
+    if subgroups_idx is None:
+        out: list[str] = []
+        in_packages = False
+        pkg_indent = None
+        for line in group_lines:
+            if re.match(r"^\s+packages:\s*$", line):
+                in_packages = True
+                pkg_indent = None
+                out.append(line)
+                continue
+            if in_packages:
+                m = PKG_LINE_RE.match(line)
+                if m:
+                    indent = len(m.group(1))
+                    if pkg_indent is None:
+                        pkg_indent = indent
+                    if indent == pkg_indent:
+                        if m.group(2) in remove_pkgs:
+                            continue
+                        out.append(line)
+                        continue
+                if line.strip() and not line.lstrip().startswith("#"):
+                    in_packages = False
+            out.append(line)
+        return out
+
+    header = group_lines[: subgroups_idx + 1]
+    body = group_lines[subgroups_idx + 1 :]
+
+    sub_indent = None
+    for line in body:
+        m = SUBGROUP_RE.match(line)
+        if m:
+            sub_indent = m.group(1)
+            break
+
+    if sub_indent is None:
+        return group_lines
+
+    subgroups: list[list[str]] = []
+    cur_sub: list[str] = []
+    sub_prefix_re = re.compile(rf"^{re.escape(sub_indent)}- name:\s*")
+    for line in body:
+        if sub_prefix_re.match(line):
+            if cur_sub:
+                subgroups.append(cur_sub)
+            cur_sub = [line]
+        else:
+            cur_sub.append(line)
+    if cur_sub:
+        subgroups.append(cur_sub)
+
+    kept_subs: list[str] = []
+    for sub in subgroups:
+        filtered_sub: list[str] = []
+        pkg_count = 0
+        in_packages = False
+        pkg_indent = None
+        for line in sub:
+            if re.match(r"^\s+packages:\s*$", line):
+                in_packages = True
+                pkg_indent = None
+                filtered_sub.append(line)
+                continue
+            if in_packages:
+                m = PKG_LINE_RE.match(line)
+                if m:
+                    indent = len(m.group(1))
+                    if pkg_indent is None:
+                        pkg_indent = indent
+                    if indent == pkg_indent:
+                        if m.group(2) in remove_pkgs:
+                            continue
+                        pkg_count += 1
+                        filtered_sub.append(line)
+                        continue
+                if line.strip() and not line.lstrip().startswith("#"):
+                    in_packages = False
+            filtered_sub.append(line)
+        if pkg_count > 0:
+            kept_subs.extend(filtered_sub)
+
+    return header + kept_subs
+
+
+def render_omacachy_group(pkgs: list[str]) -> str:
+    lines = [
+        '- name: "Omacachy"',
+        '  description: "Omarchy Hyprland desktop on CachyOS"',
+        "  hidden: true",
+        "  selected: true",
+        "  critical: true",
+        "  packages:",
+    ]
+    lines.extend(f"    - {pkg}" for pkg in pkgs)
+    return "\n".join(lines) + "\n"
+
+
+def selected_packages(rendered: str) -> list[str]:
+    """Packages Calamares installs with netinstall's default selection: those
+    of selected groups, minus subgroups marked selected: false."""
+    pkgs: list[str] = []
+    seen: set[str] = set()
+    selected: dict[int, bool] = {}
+    for line in rendered.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        indent = len(line) - len(line.lstrip())
+        if re.match(r"^\s*- name:", line):
+            selected = {k: v for k, v in selected.items() if k < indent}
+            selected[indent] = selected.get(max(selected, default=-1), True) if selected else True
+            continue
+        m = re.match(r"^\s*selected:\s*(true|false)\s*$", line)
+        if m:
+            owner = max(k for k in selected if k < indent)
+            parent = [v for k, v in selected.items() if k < owner]
+            selected[owner] = m.group(1) == "true" and all(parent)
+            continue
+        m = PKG_LINE_RE.match(line)
+        if m and selected and all(v for k, v in selected.items() if k < indent):
+            pkg = m.group(2)
+            if pkg not in seen:
+                seen.add(pkg)
+                pkgs.append(pkg)
+    return pkgs
+
+
+def main(argv: list[str]) -> int:
+    root = pathlib.Path(__file__).resolve().parent.parent
+    parser = argparse.ArgumentParser(
+        description="Generate Calamares netinstall.yaml for Omacachy.",
+        epilog="Examples:\n  tools/make-netinstall-yaml\n  tools/make-netinstall-yaml -o build/iso-profile/airootfs/etc/calamares/modules/netinstall.yaml",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    parser.add_argument("-o", "--output", help="Write output to file instead of stdout")
+    parser.add_argument(
+        "--upstream",
+        default=str(root / "iso" / "upstream-netinstall.yaml"),
+        help="Path to upstream netinstall.yaml",
+    )
+    parser.add_argument(
+        "--core-packages",
+        action="store_true",
+        help="Print the Omacachy package set, one per line, and exit",
+    )
+    parser.add_argument(
+        "--selected-packages",
+        action="store_true",
+        help="Print every package Calamares installs by default, one per line, and exit",
+    )
+    args = parser.parse_args(argv)
+
+    if args.core_packages:
+        pkgs = load_omacachy_core_packages(root / "profiles" / "omarchy-packages.tsv")
+        sys.stdout.write("".join(f"{pkg}\n" for pkg in pkgs))
+        return 0
+
+    upstream_path = pathlib.Path(args.upstream)
+    if not upstream_path.is_file():
+        sys.exit(f"Error: upstream netinstall.yaml not found at {upstream_path}")
+
+    remove_pkgs = load_remove_packages(root / "profiles" / "cachyos-remove.packages")
+    omacachy_pkgs = load_omacachy_core_packages(root / "profiles" / "omarchy-packages.tsv")
+
+    upstream_lines = upstream_path.read_text(encoding="utf-8").splitlines()
+    kept_blocks: list[str] = []
+    for name, group_lines in split_top_groups(upstream_lines):
+        if name in KEEP_GROUPS:
+            filtered = filter_group_lines(group_lines, remove_pkgs)
+            kept_blocks.append("\n".join(filtered).rstrip() + "\n")
+
+    kept_blocks.append(render_omacachy_group(omacachy_pkgs))
+    result = "".join(kept_blocks)
+
+    if args.selected_packages:
+        sys.stdout.write("".join(f"{pkg}\n" for pkg in selected_packages(result)))
+        return 0
+
+    if args.output:
+        out_path = pathlib.Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(result, encoding="utf-8")
+    else:
+        sys.stdout.write(result)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

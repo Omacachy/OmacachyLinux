@@ -1,0 +1,82 @@
+From 118124a7e330bd19abf84713f67df6a9a653e6a4 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Wed, 25 Nov 2026 12:06:04 +0900
+Subject: [PATCH 46/46] Skip host-owned migrations on desktop-only installs
+
+Some upstream migrations change what CachyOS owns (shutdown initramfs, zram
+and reclaim tuning, session.slice limits) or install packages omacachy leaves
+out (Papers, Podman). Three of them wait (exit 75) for files omacachy-settings
+does not ship, which would hold back every later migration. On desktop-only
+installs omarchy-migrate marks the ones listed in
+default/omarchy/desktop-only-skipped-migrations done without running them, and
+--pending leaves them out.
+---
+ bin/omarchy-migrate                             | 16 +++++++++++++++-
+ default/omarchy/desktop-only-skipped-migrations | 14 ++++++++++++++
+ 2 files changed, 29 insertions(+), 1 deletion(-)
+ create mode 100644 default/omarchy/desktop-only-skipped-migrations
+
+diff --git a/bin/omarchy-migrate b/bin/omarchy-migrate
+index 9e36030a6..c92b2d891 100755
+--- a/bin/omarchy-migrate
++++ b/bin/omarchy-migrate
+@@ -32,6 +32,14 @@ OMARCHY_PATH="${OMARCHY_PATH:-/usr/share/omarchy}"
+ STATE_DIR="${OMARCHY_MIGRATION_STATE:-$HOME/.local/state/omarchy/migrations}"
+ MIGRATIONS_DIR="$OMARCHY_PATH/migrations"
+ 
++# A desktop-only install leaves some migrations to the host distribution: they
++# are marked done without running (default/omarchy/desktop-only-skipped-migrations).
++skipped=()
++if omarchy-desktop-only 2>/dev/null; then
++  mapfile -t skipped < <(grep -vE '^[[:space:]]*(#|$)' "$OMARCHY_PATH/default/omarchy/desktop-only-skipped-migrations" 2>/dev/null)
++fi
++is_skipped() { [[ " ${skipped[*]} " == *" $1 "* ]]; }
++
+ migration_entries() {
+   [[ -d $MIGRATIONS_DIR ]] || return 0
+ 
+@@ -49,7 +57,7 @@ pending_migrations() {
+ 
+   while IFS=$'\t' read -r name file marker; do
+     [[ -n $name ]] || continue
+-    if [[ ! -f $marker ]]; then
++    if [[ ! -f $marker ]] && ! is_skipped "$name"; then
+       printf '%s\n' "$name"
+     fi
+   done < <(migration_entries)
+@@ -89,6 +97,12 @@ deferred=0
+ while IFS=$'\t' read -r name file marker <&3; do
+   [[ -n $name ]] || continue
+ 
++  if [[ ! -f $marker ]] && is_skipped "$name"; then
++    mkdir -p "$(dirname "$marker")"
++    touch "$marker"
++    continue
++  fi
++
+   if [[ ! -f $marker ]]; then
+     echo -e "\e[32m\n$(omarchy-i18n update.migration "${name%.sh}")\e[0m"
+     status=0
+diff --git a/default/omarchy/desktop-only-skipped-migrations b/default/omarchy/desktop-only-skipped-migrations
+new file mode 100644
+index 000000000..16e599a5e
+--- /dev/null
++++ b/default/omarchy/desktop-only-skipped-migrations
+@@ -0,0 +1,14 @@
++# Migrations a desktop-only install (omacachy on CachyOS) marks done without
++# running: each changes something the host distribution owns, or installs a
++# package omacachy leaves out. One file name per line.
++
++# Papers is not shipped; CachyOS installs xdg-user-dirs itself.
++1794472964.sh
++# Podman and crun arrive with the first local model, not as base packages.
++1795354646.sh
++# Shutdown initramfs, zram and reclaim tuning, and session.slice resource
++# limits are CachyOS's (BOUNDARY.md). omacachy-settings ships none of the files
++# these wait for, so they would hold back every later migration.
++1795441583.sh
++1795509904.sh
++1795538865.sh
+-- 
+2.56.1
+

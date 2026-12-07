@@ -1,0 +1,121 @@
+#!/bin/bash
+
+# Set up the Omarchy desktop on a CachyOS system: the allow-listed root steps
+# from BOUNDARY.md, SDDM, then Omarchy's per-user setup for one user. Unlike
+# omarchy-apply-system it leaves boot, kernels, snapshots, pacman, sysctl,
+# networking and hardware to CachyOS. Safe to rerun.
+
+set -euo pipefail
+
+usage() {
+  echo "Usage: omacachy-apply-desktop --user <name>"
+}
+
+user=""
+while (($#)); do
+  case "$1" in
+    --user) user=${2:-}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+  esac
+done
+
+if (( EUID != 0 )); then
+  echo "omacachy-apply-desktop must run as root (sudo)." >&2
+  exit 1
+fi
+if [[ -z $user || $user == root ]] || ! getent passwd "$user" >/dev/null; then
+  echo "--user must name an existing non-root user." >&2
+  exit 1
+fi
+if [[ ! -e /etc/omarchy/desktop-only ]]; then
+  echo "/etc/omarchy/desktop-only is missing: is omacachy-settings installed?" >&2
+  exit 1
+fi
+
+export OMARCHY_PATH=/usr/share/omarchy
+export OMARCHY_INSTALL=$OMARCHY_PATH/install
+export OMARCHY_INSTALL_USER=$user
+export OMARCHY_FIRST_INSTALL=1
+export OMARCHY_INSTALL_LOG_FILE=/var/log/omacachy-desktop.log
+export PATH="$OMARCHY_PATH/bin:$PATH"
+
+source "$OMARCHY_INSTALL/helpers/logging.sh"
+start_install_log
+
+# Root steps a desktop session needs (BOUNDARY.md section 2).
+run_logged "$OMARCHY_INSTALL/config/theme-system.sh"
+run_logged "$OMARCHY_INSTALL/config/browser-policy.sh"
+run_logged "$OMARCHY_INSTALL/config/lockscreen-pam.sh"
+run_logged "$OMARCHY_INSTALL/config/ssh-command-path.sh"
+run_logged "$OMARCHY_INSTALL/config/region.sh"
+
+stop_install_log
+
+# SDDM with the Omarchy theme, password login. Another display manager
+# would compete for the seat, so name it rather than guessing.
+for dm in gdm lightdm lxdm ly plasmalogin greetd; do
+  if systemctl is-enabled "$dm.service" &>/dev/null; then
+    echo "Note: $dm is enabled too. Disable it to use SDDM: systemctl disable $dm" >&2
+  fi
+done
+systemctl enable sddm.service
+
+# The Omarchy SDDM theme has no username field; it logs in as userModel.lastUser
+# from /var/lib/sddm/state.conf. Seed it so the first login works.
+if [[ ! -f /var/lib/sddm/state.conf ]]; then
+  install -d -m 0750 -o sddm -g sddm /var/lib/sddm
+  printf '[Last]\nUser=%s\nSession=/usr/share/wayland-sessions/omarchy.desktop\n' "$user" \
+    >/var/lib/sddm/state.conf
+  chown sddm:sddm /var/lib/sddm/state.conf
+  chmod 0644 /var/lib/sddm/state.conf
+fi
+
+# Default sched-ext scheduler when CachyOS's scx_loader is installed and the
+# user has not already configured one via scx-manager.
+if [[ -f /usr/lib/systemd/system/scx_loader.service && ! -f /etc/scx_loader.toml ]]; then
+  printf 'default_sched = "scx_lavd"\ndefault_mode = "Auto"\n' >/etc/scx_loader.toml
+  chmod 0644 /etc/scx_loader.toml
+  systemctl enable scx_loader.service
+fi
+
+# Omacachy's black boot splash, unless a Plymouth theme was chosen
+# (plymouthd.conf names one). The initramfs carries the splash, so it is
+# rebuilt here when this changed it; the offline image selects it at build
+# time, before its initramfs exists.
+if [[ -f /usr/share/plymouth/themes/omacachy-black/omacachy-black.plymouth ]] &&
+  ! grep -qE '^[[:space:]]*Theme[[:space:]]*=' /etc/plymouth/plymouthd.conf 2>/dev/null; then
+  plymouth-set-default-theme omacachy-black
+  if compgen -G '/usr/lib/modules/*/vmlinuz' >/dev/null; then
+    if command -v limine-mkinitcpio >/dev/null; then
+      limine-mkinitcpio </dev/null
+    else
+      mkinitcpio -P </dev/null
+    fi
+  fi
+fi
+
+# The background each default theme opens on, where omacachy prefers one to
+# the theme's first. Omarchy remembers a background per theme as a path into
+# the user's current theme, so it is seeded here, before the first theme set,
+# and never over a choice the user already has.
+home_dir=$(getent passwd "$user" | cut -d: -f6)
+declare -A default_backgrounds=([retro-82]=6-abstract-pyramids.webp)
+region=$(omarchy-region 2>/dev/null) || region=global
+default_theme=$(<"$OMARCHY_PATH/default/regions/$region/theme")
+theme_slug=$(tr '[:upper:] ' '[:lower:]-' <<<"$default_theme")
+background=${default_backgrounds[$theme_slug]:-}
+state="$home_dir/.local/state/omarchy/theme-backgrounds/$theme_slug"
+if [[ -n $background && -f $OMARCHY_PATH/themes/$theme_slug/backgrounds/$background && ! -e $state ]]; then
+  runuser -u "$user" -- install -D -m 644 /dev/null "$state"
+  printf '%s\n' "$home_dir/.local/state/omarchy/current/theme/backgrounds/$background" |
+    runuser -u "$user" -- tee "$state" >/dev/null
+fi
+
+# Omarchy's per-user setup. --first-install also marks the shipped migrations
+# done for this user, as a fresh Omarchy install does.
+
+runuser -u "$user" -- env HOME="$home_dir" OMARCHY_PATH="$OMARCHY_PATH" PATH="$PATH" \
+  omarchy-provision-user --first-install
+
+echo "Omarchy desktop set up for $user. Reboot, then log in to the Omarchy session in SDDM."

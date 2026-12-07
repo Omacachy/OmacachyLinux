@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Redirect standard error to standard output since calamares doesn't
+# capture stderr
+exec 2>&1
+
+pacman-key --init
+# The bundled [omacachy] database is signed: trust its key (omacachy-keyring,
+# installed in the live system) before the first -Sy, or pacman tries to fetch
+# the key from a keyserver and the step times out.
+pacman-key --populate omacachy
+
+# Update cachyos-keyring first since archlinux-keyring is taken from cachyos
+# repo. Also try to make multiple attempts in case of failures due to unsynced
+# mirrors.
+for ((i=0; i<5; i++)); do pacman -Sy --noconfirm --needed cachyos-keyring && break; done
+for ((i=0; i<5; i++)); do pacman -Sy --noconfirm --needed archlinux-keyring && break; done
+
+pacman-key --populate
+
+omarchy_key=40DFB630FF42BCFFB047046CF0134EE680CAC571
+for ((i=0; i<5; i++)); do
+    pacman-key --recv-keys "$omarchy_key" && pacman-key --lsign-key "$omarchy_key" && break
+done

@@ -1,0 +1,75 @@
+From 615b077fc9010e3ac76bef03071eceefb89cf026 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 14:33:28 +0900
+Subject: [PATCH 01/46] Route every Files launch through omarchy-launch-files
+
+The file manager was named in five places. Funnel the direct calls
+through omarchy-launch-files so swapping the file manager is a
+one-file change.
+---
+ bin/omarchy-install-gaming-retroarch     | 2 +-
+ bin/omarchy-launch-files                 | 5 +++--
+ bin/omarchy-launch-files-cwd             | 2 +-
+ bin/omarchy-theme-bg-install             | 2 +-
+ shell/plugins/panels/dropbox/Service.qml | 2 +-
+ 5 files changed, 7 insertions(+), 6 deletions(-)
+
+diff --git a/bin/omarchy-install-gaming-retroarch b/bin/omarchy-install-gaming-retroarch
+index 6823735a3..d16c48d6b 100755
+--- a/bin/omarchy-install-gaming-retroarch
++++ b/bin/omarchy-install-gaming-retroarch
+@@ -82,4 +82,4 @@ set_cfg content_show_video "false"
+ echo ""
+ echo "Put your roms and bios files in ~/Games. Then start RetroArch from the app launcher (Super + Space)."
+ 
+-setsid folio "$HOME/Games" >/dev/null 2>&1 &
++omarchy-launch-files "$HOME/Games" >/dev/null 2>&1 &
+diff --git a/bin/omarchy-launch-files b/bin/omarchy-launch-files
+index 203fd1ad5..839015625 100755
+--- a/bin/omarchy-launch-files
++++ b/bin/omarchy-launch-files
+@@ -1,5 +1,6 @@
+ #!/bin/bash
+ 
+-# omarchy:summary=Launch Files
++# omarchy:summary=Launch Files, optionally at a folder or with a file selected
++# omarchy:args=[path]
+ 
+-exec setsid uwsm-app -- folio
++exec setsid uwsm-app -- folio "$@"
+diff --git a/bin/omarchy-launch-files-cwd b/bin/omarchy-launch-files-cwd
+index feb09a0cd..de2d89344 100755
+--- a/bin/omarchy-launch-files-cwd
++++ b/bin/omarchy-launch-files-cwd
+@@ -2,4 +2,4 @@
+ 
+ # omarchy:summary=Launch Files in the active terminal's current directory
+ 
+-exec setsid uwsm-app -- folio "$(omarchy-cmd-terminal-cwd)"
++exec omarchy-launch-files "$(omarchy-cmd-terminal-cwd)"
+diff --git a/bin/omarchy-theme-bg-install b/bin/omarchy-theme-bg-install
+index fbf364053..79715ad82 100755
+--- a/bin/omarchy-theme-bg-install
++++ b/bin/omarchy-theme-bg-install
+@@ -6,4 +6,4 @@ CURRENT_THEME_NAME=$(cat "$HOME/.local/state/omarchy/current/theme.name")
+ THEME_USER_BACKGROUNDS="$HOME/.config/omarchy/backgrounds/$CURRENT_THEME_NAME"
+ 
+ mkdir -p "$THEME_USER_BACKGROUNDS"
+-folio "$THEME_USER_BACKGROUNDS"
++omarchy-launch-files "$THEME_USER_BACKGROUNDS"
+diff --git a/shell/plugins/panels/dropbox/Service.qml b/shell/plugins/panels/dropbox/Service.qml
+index 86896ccf8..d1fea463f 100644
+--- a/shell/plugins/panels/dropbox/Service.qml
++++ b/shell/plugins/panels/dropbox/Service.qml
+@@ -145,7 +145,7 @@ Item {
+   function openFile(file) {
+     if (!file || !file.path) return
+     // Files opens a file's folder with the file selected.
+-    Quickshell.execDetached(["uwsm-app", "--", "folio", String(file.path)])
++    Quickshell.execDetached(["omarchy-launch-files", String(file.path)])
+   }
+ 
+   function fileUri(path) {
+-- 
+2.56.1
+

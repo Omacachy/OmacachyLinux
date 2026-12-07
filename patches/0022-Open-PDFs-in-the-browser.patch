@@ -1,0 +1,39 @@
+From 5dd784c8b279095e5bbf941daf8748baf08e646c Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 21:42:56 +0900
+Subject: [PATCH 22/46] Open PDFs in the browser
+
+omacachy ships no Papers, so PDFs open through the Browser launcher,
+which now declares application/pdf and hands the file to the default
+browser.
+---
+ applications/omarchy-browser.desktop | 2 +-
+ default/applications/mimeapps.list   | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/applications/omarchy-browser.desktop b/applications/omarchy-browser.desktop
+index 99265fb1c..3a0ae8a5d 100644
+--- a/applications/omarchy-browser.desktop
++++ b/applications/omarchy-browser.desktop
+@@ -7,4 +7,4 @@ Icon=omarchy-browser
+ Terminal=false
+ Type=Application
+ Categories=Network;WebBrowser;
+-MimeType=x-scheme-handler/http;x-scheme-handler/https;
++MimeType=x-scheme-handler/http;x-scheme-handler/https;application/pdf;
+diff --git a/default/applications/mimeapps.list b/default/applications/mimeapps.list
+index 9d73f081f..9abf8438c 100644
+--- a/default/applications/mimeapps.list
++++ b/default/applications/mimeapps.list
+@@ -20,7 +20,7 @@ image/heic=omaview.desktop
+ image/avif=omaview.desktop
+ image/jxl=omaview.desktop
+ 
+-application/pdf=org.gnome.Papers.desktop
++application/pdf=omarchy-browser.desktop
+ 
+ x-scheme-handler/http=google-chrome.desktop
+ x-scheme-handler/https=google-chrome.desktop
+-- 
+2.56.1
+

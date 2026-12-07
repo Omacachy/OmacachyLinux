@@ -1,0 +1,18 @@
+post_upgrade() {
+	if usr/bin/pacman-key -l >/dev/null 2>&1; then
+		usr/bin/pacman-key --populate omacachy
+	else
+		echo " >>> Run \`pacman-key --init\` to set up your pacman keyring."
+		echo " >>> Then run \`pacman-key --populate omacachy\` to install the Omacachy keyring."
+	fi
+	usr/lib/omacachy/omacachy-repo-fallback
+	# pacman read its configuration before this ran, so the new order takes
+	# effect from the next pacman run (the next update moves Hyprland over).
+	usr/lib/omacachy/omacachy-repo-first || true
+}
+
+post_install() {
+	if [ -x usr/bin/pacman-key ]; then
+		post_upgrade
+	fi
+}

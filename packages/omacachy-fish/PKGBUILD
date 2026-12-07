@@ -1,0 +1,40 @@
+# Maintainer: omacachy
+# Omarchy's fish setup (omarchy-fish 1.5.0) merged with CachyOS's
+# (cachyos-fish-config 16), fixed for Omarchy 4: see README.md.
+pkgname=omacachy-fish
+pkgver=1.4.1
+pkgrel=2
+pkgdesc="Fish shell configuration for omacachy: Omarchy's tools and functions with CachyOS conveniences"
+arch=('any')
+url='https://github.com/omacom-io/omarchy-fish'
+license=('MIT')
+depends=('fish' 'eza' 'mise' 'zoxide' 'starship' 'fzf' 'fd' 'bat' 'expac' 'tealdeer' 'fish-autopair' 'chafa')
+optdepends=('fisher: fish plugin manager'
+            'libnotify: done.fish notifications for long-running commands')
+provides=('omarchy-fish' 'cachyos-fish-config')
+conflicts=('omarchy-fish' 'cachyos-fish-config')
+replaces=('omarchy-fish' 'cachyos-fish-config')
+source=("fzf.fish-v10.3.tar.gz::https://github.com/PatrickF1/fzf.fish/archive/refs/tags/v10.3.tar.gz")
+sha256sums=('a0d56e974b8d5144c3262dcf87630c8886407d28a2f9e626e46bc18199fe6f97')
+
+package() {
+  local here="$startdir"
+  local vendor="$pkgdir/usr/share/fish"
+  install -dm755 "$vendor/vendor_conf.d" "$vendor/vendor_functions.d" "$vendor/vendor_completions.d"
+
+  cp "$srcdir/fzf.fish-10.3/conf.d/"*.fish "$vendor/vendor_conf.d/"
+  cp "$srcdir/fzf.fish-10.3/functions/"*.fish "$vendor/vendor_functions.d/"
+  cp "$srcdir/fzf.fish-10.3/completions/"*.fish "$vendor/vendor_completions.d/"
+
+  shopt -s dotglob
+  install -m644 "$here"/conf.d/*.fish "$vendor/vendor_conf.d/"
+  install -m644 "$here"/functions/*.fish "$vendor/vendor_functions.d/"
+  install -m644 "$here"/completions/*.fish "$vendor/vendor_completions.d/"
+  shopt -u dotglob
+
+  install -Dm644 "$here/templates/bashrc" "$pkgdir/usr/share/$pkgname/templates/bashrc"
+  install -Dm755 "$here/bin/omacachy-setup-fish" "$pkgdir/usr/bin/omacachy-setup-fish"
+  install -Dm644 "$here/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 "$here/licenses/LICENSE.omarchy-fish" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.omarchy-fish"
+  install -Dm644 "$srcdir/fzf.fish-10.3/LICENSE.md" "$pkgdir/usr/share/licenses/$pkgname/LICENSE.fzf.fish"
+}

@@ -1,0 +1,51 @@
+From f17c8834c1e570b2a3556c7d154fb0180493f78f Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Tue, 24 Nov 2026 20:16:46 +0900
+Subject: [PATCH 43/46] Install the local models engine only when a model is
+ set up or paired
+
+The local models panel runs omarchy-models refresh, network and memory at every shell start, and omarchy-agent asks for its status. Since patch 0004 each of those called omarchy-pkg-add omarchy-local-ai on a machine without the engine, which ran sudo pacman with no terminal at every login. Only use and pair (and list, typed in a terminal) install it now: sudo in a terminal, polkit from the panel. Every other subcommand exits 1 with a hint.
+---
+ bin/omarchy-models | 25 +++++++++++++++++++++++--
+ 1 file changed, 23 insertions(+), 2 deletions(-)
+
+diff --git a/bin/omarchy-models b/bin/omarchy-models
+index 2db87f3fc..31081de7f 100755
+--- a/bin/omarchy-models
++++ b/bin/omarchy-models
+@@ -25,9 +25,30 @@
+ # toolkit writes on install and again at every boot.
+ run=(omarchy-local-ai "$@")
+ 
+-# Not preinstalled here: the engine and its recipes arrive on first use.
++# Not preinstalled here: the engine and its recipes arrive when someone first
++# sets up, pairs or links a model, or lists the recipes in a terminal. The shell reads
++# status, network and memory in the background at every start, and an agent
++# asks for status as it launches: those must never install anything, so with
++# no engine there is nothing to read and they stop here. A terminal installs
++# through sudo; the panel has none, so polkit asks for the password instead.
+ if omarchy-cmd-missing omarchy-local-ai; then
+-  omarchy-pkg-add omarchy-local-ai || exit 1
++  if [[ -t 0 && ${1:-} =~ ^(use|pair|link|list)$ ]]; then
++    omarchy-pkg-add omarchy-local-ai || exit 1
++  elif [[ ${1:-} == "use" || ${1:-} == "pair" ]]; then
++    echo "Installing omarchy-local-ai"
++    pkexec /usr/bin/pacman -S --noconfirm --needed -- omarchy-local-ai
++    status=$?
++    if (( status == 126 )); then
++      echo "Error: Authentication was cancelled"
++      exit 126
++    elif (( status != 0 )) || omarchy-cmd-missing omarchy-local-ai; then
++      echo "Error: Couldn't install omarchy-local-ai"
++      exit 1
++    fi
++  else
++    echo "Local models aren't set up. Run: omarchy models use best text" >&2
++    exit 1
++  fi
+ fi
+ 
+ if [[ ${1:-} == "use" ]]; then
+-- 
+2.56.1
+

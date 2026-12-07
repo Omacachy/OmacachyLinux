@@ -1,0 +1,60 @@
+From 509b43f2d5614fefcf2c244d20c1168ec5965a20 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 22:01:16 +0900
+Subject: [PATCH 24/46] Show the Agents panel once an agent is installed
+
+AI agents are opt-in, so the menu's Agent entry and Super+Ctrl+X wait for
+the first harness, whose install adds the general Agent launcher. The
+launcher install reloads Hyprland so the shortcut appears right away.
+---
+ bin/omarchy-agent-launcher          | 2 ++
+ default/hypr/bindings/utilities.lua | 4 +++-
+ default/hypr/helpers.lua            | 6 ++++++
+ 3 files changed, 11 insertions(+), 1 deletion(-)
+
+diff --git a/bin/omarchy-agent-launcher b/bin/omarchy-agent-launcher
+index 64c76456f..04106a04f 100755
+--- a/bin/omarchy-agent-launcher
++++ b/bin/omarchy-agent-launcher
+@@ -22,4 +22,6 @@ if [[ $agent =~ ^[a-z0-9-]+$ && -f $OMARCHY_PATH/default/applications/$entry ]];
+   # The general Agent launcher is not preinstalled; the first harness brings it.
+   install -m 644 "$OMARCHY_PATH/default/applications/omarchy-agent.desktop" "$applications/omarchy-agent.desktop" || exit 1
+   update-desktop-database "$applications" 2>/dev/null || true
++  # The Agents shortcut is bound once an agent is installed.
++  omarchy-restart-hyprctl
+ fi
+diff --git a/default/hypr/bindings/utilities.lua b/default/hypr/bindings/utilities.lua
+index 0edf2103b..ac70b322b 100644
+--- a/default/hypr/bindings/utilities.lua
++++ b/default/hypr/bindings/utilities.lua
+@@ -127,7 +127,9 @@ o.bind("SUPER + CTRL + ALT + D", "Calendar", { panel = "omarchy.clock" })
+ o.bind("SUPER + CTRL + ALT + E", "World clock", { panel = "omarchy.elsewhen" })
+ o.bind("SUPER + CTRL + N", "Network", { panel = "omarchy.network" })
+ o.bind("SUPER + CTRL + P", "Power", { panel = "omarchy.power" })
+-o.bind("SUPER + CTRL + X", "Agents", { panel = "omarchy.agents" })
++if o.agent_installed() then
++  o.bind("SUPER + CTRL + X", "Agents", { panel = "omarchy.agents" })
++end
+ o.bind("SUPER + SHIFT + T", "Activity", { tui = "btop" })
+ 
+ -- The letters above name a panel; the numbers count them. 1 is the leftmost
+diff --git a/default/hypr/helpers.lua b/default/hypr/helpers.lua
+index 162a934ce..8acf6164e 100644
+--- a/default/hypr/helpers.lua
++++ b/default/hypr/helpers.lua
+@@ -153,6 +153,12 @@ function o.preinstalled_bindings_enabled()
+ end
+ 
+ -- The region this machine was installed for (docs/regions.md).
++-- AI agents are opt-in. Installing the first harness adds the general Agent
++-- launcher (omarchy-agent-launcher), which is the sign one is installed.
++function o.agent_installed()
++  return file_exists((os.getenv("HOME") or "") .. "/.local/share/applications/omarchy-agent.desktop")
++end
++
+ function o.region()
+   local path = os.getenv("OMARCHY_REGION_FILE")
+   if not path or path == "" then
+-- 
+2.56.1
+

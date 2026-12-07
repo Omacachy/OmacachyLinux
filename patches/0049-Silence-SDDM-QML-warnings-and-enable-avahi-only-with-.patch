@@ -1,0 +1,60 @@
+From 7d3741b67b57a833983dd3bb26be2baa5dc5c8a9 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Fri, 27 Nov 2026 14:35:43 +0900
+Subject: [PATCH] Silence SDDM QML warnings and enable avahi only with CUPS
+
+---
+ default/sddm/omarchy/Main.qml     |  4 ++--
+ install/config/enable-services.sh | 13 +++++++------
+ 2 files changed, 9 insertions(+), 8 deletions(-)
+
+diff --git a/default/sddm/omarchy/Main.qml b/default/sddm/omarchy/Main.qml
+index 33ca934..b80ab65 100644
+--- a/default/sddm/omarchy/Main.qml
++++ b/default/sddm/omarchy/Main.qml
+@@ -105,7 +105,7 @@ Rectangle {
+ 
+             onTextChanged: root.loginFailed = false
+ 
+-            Keys.onPressed: {
++            Keys.onPressed: (event) => {
+               if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                 if (username.text.trim() !== "")
+                   password.forceActiveFocus()
+@@ -174,7 +174,7 @@ Rectangle {
+ 
+             onTextChanged: root.loginFailed = false
+ 
+-            Keys.onPressed: {
++            Keys.onPressed: (event) => {
+               if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                 root.submit()
+                 event.accepted = true
+diff --git a/install/config/enable-services.sh b/install/config/enable-services.sh
+index cbb70c9..f52c5d4 100644
+--- a/install/config/enable-services.sh
++++ b/install/config/enable-services.sh
+@@ -5,13 +5,14 @@
+ # via Also=. omarchy-shutdown-ramfs.timer builds /run/initramfs in the
+ # background after boot so shutdown skips mkinitcpio.
+ # Printing and Docker are optional here, so enable them only where installed.
+-for unit in cups.service docker.socket; do
+-  if [[ -e /usr/lib/systemd/system/$unit ]]; then
+-    systemctl enable "$unit"
+-  fi
+-done
++# Avahi is only needed for printer discovery; systemd-resolved handles mDNS.
++if [[ -e /usr/lib/systemd/system/cups.service ]]; then
++  systemctl enable cups.service avahi-daemon.service
++fi
++if [[ -e /usr/lib/systemd/system/docker.socket ]]; then
++  systemctl enable docker.socket
++fi
+ systemctl enable \
+-  avahi-daemon.service \
+   linux-modules-cleanup.service \
+   systemd-resolved.service \
+   NetworkManager.service \
+-- 
+2.56.1
+

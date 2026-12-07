@@ -1,0 +1,2534 @@
+From 9c563ccebd73416239d77bc392283f8042b55903 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 22:57:45 +0900
+Subject: [PATCH 32/46] Build Install > Gaming on CachyOS's gaming stack
+
+Steam and Xbox Controllers stay. Added from CachyOS's repositories: the
+official Epic Games Launcher, Faugus Launcher, the CachyOS gaming
+essentials (cachyos-gaming-meta: Proton-CachyOS, Wine-CachyOS,
+umu-launcher, winetricks, protontricks), Gamescope, MangoHud with
+GOverlay, and ProtonPlus. RetroArch, Minecraft, GeForce NOW, Xbox Cloud
+Gaming, Moonlight, Battle.net, Lutris, Heroic and the RetroArch game
+launcher are no longer offered.
+---
+ bin/omarchy-install-gaming-cachyos | 13 +++++++++
+ default/i18n/ar/menu.json          | 27 ------------------
+ default/i18n/bg/menu.json          | 27 ------------------
+ default/i18n/bn/menu.json          | 27 ------------------
+ default/i18n/ca/menu.json          | 27 ------------------
+ default/i18n/cs/menu.json          | 27 ------------------
+ default/i18n/da/menu.json          | 27 ------------------
+ default/i18n/de/menu.json          | 27 ------------------
+ default/i18n/el/menu.json          | 27 ------------------
+ default/i18n/en/menu.json          | 45 ++++++++++++------------------
+ default/i18n/es-MX/menu.json       | 27 ------------------
+ default/i18n/et/menu.json          | 27 ------------------
+ default/i18n/fa/menu.json          | 27 ------------------
+ default/i18n/fi/menu.json          | 27 ------------------
+ default/i18n/fil/menu.json         | 27 ------------------
+ default/i18n/fr/menu.json          | 27 ------------------
+ default/i18n/ga/menu.json          | 27 ------------------
+ default/i18n/he/menu.json          | 27 ------------------
+ default/i18n/hi/menu.json          | 27 ------------------
+ default/i18n/hr/menu.json          | 27 ------------------
+ default/i18n/hu/menu.json          | 27 ------------------
+ default/i18n/id/menu.json          | 27 ------------------
+ default/i18n/is/menu.json          | 27 ------------------
+ default/i18n/it/menu.json          | 27 ------------------
+ default/i18n/ja/menu.json          | 27 ------------------
+ default/i18n/ko/menu.json          | 27 ------------------
+ default/i18n/lt/menu.json          | 27 ------------------
+ default/i18n/lv/menu.json          | 27 ------------------
+ default/i18n/ms/menu.json          | 27 ------------------
+ default/i18n/nl/menu.json          | 27 ------------------
+ default/i18n/no/menu.json          | 27 ------------------
+ default/i18n/pl/menu.json          | 27 ------------------
+ default/i18n/pt-BR/menu.json       | 27 ------------------
+ default/i18n/pt/menu.json          | 27 ------------------
+ default/i18n/ro/menu.json          | 27 ------------------
+ default/i18n/ru/menu.json          | 27 ------------------
+ default/i18n/si/menu.json          | 27 ------------------
+ default/i18n/sk/menu.json          | 27 ------------------
+ default/i18n/sl/menu.json          | 27 ------------------
+ default/i18n/sr/menu.json          | 27 ------------------
+ default/i18n/sv/menu.json          | 27 ------------------
+ default/i18n/sw/menu.json          | 27 ------------------
+ default/i18n/ta/menu.json          | 27 ------------------
+ default/i18n/th/menu.json          | 27 ------------------
+ default/i18n/tr/menu.json          | 27 ------------------
+ default/i18n/uk/menu.json          | 27 ------------------
+ default/i18n/ur/menu.json          | 27 ------------------
+ default/i18n/uz/menu.json          | 27 ------------------
+ default/i18n/vi/menu.json          | 27 ------------------
+ default/i18n/zh-CN/menu.json       | 27 ------------------
+ default/i18n/zh-TW/menu.json       | 27 ------------------
+ default/omarchy/omarchy-menu.jsonc | 15 ++++------
+ 52 files changed, 37 insertions(+), 1359 deletions(-)
+ create mode 100755 bin/omarchy-install-gaming-cachyos
+
+diff --git a/bin/omarchy-install-gaming-cachyos b/bin/omarchy-install-gaming-cachyos
+new file mode 100755
+index 000000000..70c062d26
+--- /dev/null
++++ b/bin/omarchy-install-gaming-cachyos
+@@ -0,0 +1,13 @@
++#!/bin/bash
++
++# omarchy:summary=Install CachyOS's gaming compatibility stack: Proton-CachyOS, Wine-CachyOS, umu-launcher, winetricks and protontricks
++# omarchy:hidden=true
++
++set -e
++
++echo "Installing the CachyOS gaming essentials..."
++# 32-bit graphics drivers first, as for Steam: most Windows games need them.
++omarchy-install-gaming-gpu-lib32
++omarchy-pkg-add cachyos-gaming-meta
++echo
++echo "Proton-CachyOS is now available in Steam under Properties > Compatibility."
+diff --git a/default/i18n/ar/menu.json b/default/i18n/ar/menu.json
+index 366e8087e..8d9b90e9b 100644
+--- a/default/i18n/ar/menu.json
++++ b/default/i18n/ar/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "وحدات تحكم Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "مشغّل ألعاب RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/bg/menu.json b/default/i18n/bg/menu.json
+index 5a296a448..7206b718f 100644
+--- a/default/i18n/bg/menu.json
++++ b/default/i18n/bg/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox контролери"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch стартер"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/bn/menu.json b/default/i18n/bn/menu.json
+index 2ca2867a3..6958a38c8 100644
+--- a/default/i18n/bn/menu.json
++++ b/default/i18n/bn/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox কন্ট্রোলার"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch গেম লঞ্চার"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ca/menu.json b/default/i18n/ca/menu.json
+index 6d95b49cc..63d792df3 100644
+--- a/default/i18n/ca/menu.json
++++ b/default/i18n/ca/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Comandaments Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Llançador RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/cs/menu.json b/default/i18n/cs/menu.json
+index 1e508b67c..b02b87400 100644
+--- a/default/i18n/cs/menu.json
++++ b/default/i18n/cs/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Ovladače Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Spouštěč her RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/da/menu.json b/default/i18n/da/menu.json
+index f07f27fac..4ea405b8d 100644
+--- a/default/i18n/da/menu.json
++++ b/default/i18n/da/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-controllere"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-spilstarter"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/de/menu.json b/default/i18n/de/menu.json
+index 99076ba8c..9f69b440e 100644
+--- a/default/i18n/de/menu.json
++++ b/default/i18n/de/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-Controller"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-Spielstarter"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/el/menu.json b/default/i18n/el/menu.json
+index 42596e5b2..64364a801 100644
+--- a/default/i18n/el/menu.json
++++ b/default/i18n/el/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Χειριστήρια Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Εκκινητής παιχνιδιών RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 7d4beee03..a9b97bdb9 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -729,36 +729,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox Controllers"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch Game Launcher"
+-  },
+   "install.development.docker": {
+     "label": "Docker"
+   },
+@@ -1166,5 +1139,23 @@
+   },
+   "install.editor.micro": {
+     "label": "Micro"
++  },
++  "install.gaming.epic": {
++    "label": "Epic Games Launcher"
++  },
++  "install.gaming.faugus": {
++    "label": "Faugus Launcher"
++  },
++  "install.gaming.cachyos": {
++    "label": "CachyOS Gaming Essentials"
++  },
++  "install.gaming.gamescope": {
++    "label": "Gamescope"
++  },
++  "install.gaming.mangohud": {
++    "label": "MangoHud & GOverlay"
++  },
++  "install.gaming.protonplus": {
++    "label": "ProtonPlus"
+   }
+ }
+diff --git a/default/i18n/es-MX/menu.json b/default/i18n/es-MX/menu.json
+index df1107143..acec6a8a9 100644
+--- a/default/i18n/es-MX/menu.json
++++ b/default/i18n/es-MX/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Controles Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Lanzador de juegos RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/et/menu.json b/default/i18n/et/menu.json
+index a3959d3cb..d485f21f2 100644
+--- a/default/i18n/et/menu.json
++++ b/default/i18n/et/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xboxi kontrollerid"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch mängukäivitaja"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/fa/menu.json b/default/i18n/fa/menu.json
+index 02ac97a32..76fe7b4a3 100644
+--- a/default/i18n/fa/menu.json
++++ b/default/i18n/fa/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "کنترلرهای Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "لانچر بازی RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/fi/menu.json b/default/i18n/fi/menu.json
+index 8e6ec95d0..8dfe89f6e 100644
+--- a/default/i18n/fi/menu.json
++++ b/default/i18n/fi/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-ohjaimet"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-pelikäynnistin"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/fil/menu.json b/default/i18n/fil/menu.json
+index 1732ccaa3..6163377e9 100644
+--- a/default/i18n/fil/menu.json
++++ b/default/i18n/fil/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Mga Controller ng Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Launcher ng RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/fr/menu.json b/default/i18n/fr/menu.json
+index faf1f8bc2..6a94e6da2 100644
+--- a/default/i18n/fr/menu.json
++++ b/default/i18n/fr/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Manettes Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Lanceur de jeux RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ga/menu.json b/default/i18n/ga/menu.json
+index 3194a28b4..ba52e2be9 100644
+--- a/default/i18n/ga/menu.json
++++ b/default/i18n/ga/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Rialaitheoirí Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Tosaitheoir cluichí RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/he/menu.json b/default/i18n/he/menu.json
+index 907c006e1..dc4bde280 100644
+--- a/default/i18n/he/menu.json
++++ b/default/i18n/he/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "בקרי Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "משגר משחקי RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/hi/menu.json b/default/i18n/hi/menu.json
+index cac98bfc6..b6bc706ed 100644
+--- a/default/i18n/hi/menu.json
++++ b/default/i18n/hi/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox नियंत्रक"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch गेम लॉन्चर"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/hr/menu.json b/default/i18n/hr/menu.json
+index fbbbfbaa2..803cb3339 100644
+--- a/default/i18n/hr/menu.json
++++ b/default/i18n/hr/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox upravljači"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch Game Launcher"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/hu/menu.json b/default/i18n/hu/menu.json
+index 4a4a5084f..259889069 100644
+--- a/default/i18n/hu/menu.json
++++ b/default/i18n/hu/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox kontrollerek"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch játékindító"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/id/menu.json b/default/i18n/id/menu.json
+index 560e79665..ec440d317 100644
+--- a/default/i18n/id/menu.json
++++ b/default/i18n/id/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Kontroler Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Peluncur Game RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/is/menu.json b/default/i18n/is/menu.json
+index bf67377f6..58488aaa1 100644
+--- a/default/i18n/is/menu.json
++++ b/default/i18n/is/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-stýringar"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-leikjaræsi"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/it/menu.json b/default/i18n/it/menu.json
+index 26075add0..234b0a93f 100644
+--- a/default/i18n/it/menu.json
++++ b/default/i18n/it/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Controller Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Avvio giochi RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ja/menu.json b/default/i18n/ja/menu.json
+index 1505bdde1..7512d32d7 100644
+--- a/default/i18n/ja/menu.json
++++ b/default/i18n/ja/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox Controllers"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch Game Launcher"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ko/menu.json b/default/i18n/ko/menu.json
+index cd4847d34..5e6a594a9 100644
+--- a/default/i18n/ko/menu.json
++++ b/default/i18n/ko/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox 컨트롤러"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch 게임 런처"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/lt/menu.json b/default/i18n/lt/menu.json
+index 1b0720d22..78f248fd2 100644
+--- a/default/i18n/lt/menu.json
++++ b/default/i18n/lt/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox valdikliai"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch žaidimų paleidyklė"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/lv/menu.json b/default/i18n/lv/menu.json
+index 8f0415d56..320a1a2f2 100644
+--- a/default/i18n/lv/menu.json
++++ b/default/i18n/lv/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox kontrolleri"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch spēļu palaidējs"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ms/menu.json b/default/i18n/ms/menu.json
+index ca2637cb0..8b70ca0fe 100644
+--- a/default/i18n/ms/menu.json
++++ b/default/i18n/ms/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Alat Kawalan Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Pelancar Permainan RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/nl/menu.json b/default/i18n/nl/menu.json
+index f259b4fb0..61bb4027a 100644
+--- a/default/i18n/nl/menu.json
++++ b/default/i18n/nl/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-controllers"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-spelstarter"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/no/menu.json b/default/i18n/no/menu.json
+index fbb1c275d..e8474583a 100644
+--- a/default/i18n/no/menu.json
++++ b/default/i18n/no/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-kontrollere"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-spillstarter"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/pl/menu.json b/default/i18n/pl/menu.json
+index 7ba030c5b..09b54f20d 100644
+--- a/default/i18n/pl/menu.json
++++ b/default/i18n/pl/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Kontrolery Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Launcher RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/pt-BR/menu.json b/default/i18n/pt-BR/menu.json
+index 7f6c8e476..ebcfe5320 100644
+--- a/default/i18n/pt-BR/menu.json
++++ b/default/i18n/pt-BR/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Controles Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Iniciador de jogos RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/pt/menu.json b/default/i18n/pt/menu.json
+index 3513f1682..0d8961959 100644
+--- a/default/i18n/pt/menu.json
++++ b/default/i18n/pt/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Comandos Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Lançador RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ro/menu.json b/default/i18n/ro/menu.json
+index 5affc58d3..e7d41a12a 100644
+--- a/default/i18n/ro/menu.json
++++ b/default/i18n/ro/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Controlere Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Lansator jocuri RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ru/menu.json b/default/i18n/ru/menu.json
+index 2a2ba9457..67958a5ab 100644
+--- a/default/i18n/ru/menu.json
++++ b/default/i18n/ru/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Контроллеры Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Запуск игр RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/si/menu.json b/default/i18n/si/menu.json
+index a0043b116..42aeaae57 100644
+--- a/default/i18n/si/menu.json
++++ b/default/i18n/si/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox පාලක"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch ක්‍රීඩා දියත්කය"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/sk/menu.json b/default/i18n/sk/menu.json
+index 64acb854f..887182ae3 100644
+--- a/default/i18n/sk/menu.json
++++ b/default/i18n/sk/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Ovládače Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Spúšťač hier RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/sl/menu.json b/default/i18n/sl/menu.json
+index 7e78b7c46..b64c2cfb4 100644
+--- a/default/i18n/sl/menu.json
++++ b/default/i18n/sl/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Krmilniki Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Zaganjalnik iger RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/sr/menu.json b/default/i18n/sr/menu.json
+index d78d41122..bad309625 100644
+--- a/default/i18n/sr/menu.json
++++ b/default/i18n/sr/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox контролери"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch покретач игара"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/sv/menu.json b/default/i18n/sv/menu.json
+index ef91a9036..5f40424d7 100644
+--- a/default/i18n/sv/menu.json
++++ b/default/i18n/sv/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox-kontroller"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch-spelstartare"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/sw/menu.json b/default/i18n/sw/menu.json
+index 082a3bfa4..1ec78a457 100644
+--- a/default/i18n/sw/menu.json
++++ b/default/i18n/sw/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Vidhibiti vya Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Kizinduzi cha michezo cha RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ta/menu.json b/default/i18n/ta/menu.json
+index a05890ff9..dabe4b96f 100644
+--- a/default/i18n/ta/menu.json
++++ b/default/i18n/ta/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox கட்டுப்படுத்திகள்"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch விளையாட்டு தொடக்கி"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/th/menu.json b/default/i18n/th/menu.json
+index 45c4661b0..4bd0f53a9 100644
+--- a/default/i18n/th/menu.json
++++ b/default/i18n/th/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox Controllers"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch Game Launcher"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/tr/menu.json b/default/i18n/tr/menu.json
+index 905349ab7..4b0c134b0 100644
+--- a/default/i18n/tr/menu.json
++++ b/default/i18n/tr/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox Kontrolcüleri"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch Oyun Başlatıcı"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/uk/menu.json b/default/i18n/uk/menu.json
+index 465d47fc7..ffdc7e25c 100644
+--- a/default/i18n/uk/menu.json
++++ b/default/i18n/uk/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Контролери Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Лаунчер ігор RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/ur/menu.json b/default/i18n/ur/menu.json
+index 8f1ac7e78..871ed5e7c 100644
+--- a/default/i18n/ur/menu.json
++++ b/default/i18n/ur/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox کنٹرولرز"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch گیم لانچر"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/uz/menu.json b/default/i18n/uz/menu.json
+index 3a6d5b35f..a13c645c1 100644
+--- a/default/i18n/uz/menu.json
++++ b/default/i18n/uz/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox boshqaruvchilari"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch oʻyin ishga tushirgichi"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/vi/menu.json b/default/i18n/vi/menu.json
+index 061123ec4..9c6ed6953 100644
+--- a/default/i18n/vi/menu.json
++++ b/default/i18n/vi/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Tay cầm Xbox"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "Trình mở game RetroArch"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/zh-CN/menu.json b/default/i18n/zh-CN/menu.json
+index 2b9ff9a91..20cf92e89 100644
+--- a/default/i18n/zh-CN/menu.json
++++ b/default/i18n/zh-CN/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox 控制器"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch 游戏启动器"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/i18n/zh-TW/menu.json b/default/i18n/zh-TW/menu.json
+index a133a71ac..613dcbbdd 100644
+--- a/default/i18n/zh-TW/menu.json
++++ b/default/i18n/zh-TW/menu.json
+@@ -598,33 +598,9 @@
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+-  "install.gaming.retroarch": {
+-    "label": "RetroArch"
+-  },
+-  "install.gaming.minecraft": {
+-    "label": "Minecraft"
+-  },
+-  "install.gaming.geforce-now": {
+-    "label": "NVIDIA GeForce NOW"
+-  },
+-  "install.gaming.xbox-cloud": {
+-    "label": "Xbox Cloud Gaming"
+-  },
+   "install.gaming.xbox-controllers": {
+     "label": "Xbox 控制器"
+   },
+-  "install.gaming.battlenet": {
+-    "label": "Battle.net"
+-  },
+-  "install.gaming.lutris": {
+-    "label": "Lutris"
+-  },
+-  "install.gaming.heroic": {
+-    "label": "Heroic (Epic Games)"
+-  },
+-  "install.gaming.retro-launcher": {
+-    "label": "RetroArch 遊戲啟動器"
+-  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+@@ -1027,9 +1003,6 @@
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+-  "install.gaming.moonlight": {
+-    "label": "Moonlight"
+-  },
+   "remove.gaming.moonlight": {
+     "label": "Moonlight"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 969991f4c..c3e1fca12 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -304,16 +304,13 @@
+   "install.ai.local.ollama": {"icon":"","iconFont":"omarchy","label":"Ollama","disabled":"omarchy-cmd-present ollama","action":"if omarchy-cmd-present nvidia-smi; then ollama_pkg=ollama-cuda; elif omarchy-cmd-present rocminfo; then ollama_pkg=ollama-rocm; else ollama_pkg=ollama; fi; omarchy-install-app Ollama \"$ollama_pkg\""},
+   "install.ai.local.stability-matrix": {"icon":"󱚤","label":"Stability Matrix","disabled":"omarchy-pkg-present stabilitymatrix-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-stability-matrix"},
+   "install.gaming.steam": {"icon":"","label":"Steam","disabled":"omarchy-pkg-present steam","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-steam"},
+-  "install.gaming.retroarch": {"icon":"󰯉","label":"RetroArch","disabled":"omarchy-pkg-present retroarch","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-retroarch"},
+-  "install.gaming.minecraft": {"icon":"󰍳","label":"Minecraft","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present minecraft-launcher","action":"omarchy-install-and-launch Minecraft minecraft-launcher minecraft-launcher"},
+-  "install.gaming.geforce-now": {"icon":"󰢹","label":"NVIDIA GeForce NOW","when":"omarchy-hw-x86 && omarchy-region-global","disabled":"flatpak info com.nvidia.geforcenow","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-geforce-now"},
+-  "install.gaming.xbox-cloud": {"icon":"","label":"Xbox Cloud Gaming","when":"omarchy-region-global","disabled":"[[ -f \"$HOME/.local/share/applications/Xbox Cloud Gaming.desktop\" ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-xbox-cloud"},
++  "install.gaming.epic": {"icon":"󱓟","label":"Epic Games Launcher","disabled":"omarchy-pkg-present epic-games-launcher-bin","action":"omarchy-install-and-launch 'Epic Games Launcher' epic-games-launcher-bin epic-games-launcher"},
++  "install.gaming.faugus": {"icon":"","label":"Faugus Launcher","disabled":"omarchy-pkg-present faugus-launcher","action":"omarchy-install-and-launch 'Faugus Launcher' faugus-launcher io.github.Faugus.faugus-launcher"},
++  "install.gaming.cachyos": {"icon":"","label":"CachyOS Gaming Essentials","disabled":"omarchy-pkg-present cachyos-gaming-meta","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-cachyos"},
++  "install.gaming.gamescope": {"icon":"","label":"Gamescope","disabled":"omarchy-pkg-present gamescope","action":"omarchy-install-app Gamescope gamescope"},
++  "install.gaming.mangohud": {"icon":"","label":"MangoHud & GOverlay","disabled":"omarchy-pkg-present goverlay","action":"omarchy-install-and-launch 'MangoHud and GOverlay' 'mangohud lib32-mangohud goverlay' io.github.benjamimgois.goverlay"},
++  "install.gaming.protonplus": {"icon":"","label":"ProtonPlus","disabled":"omarchy-pkg-present protonplus","action":"omarchy-install-and-launch ProtonPlus protonplus com.vysp3r.ProtonPlus"},
+   "install.gaming.xbox-controllers": {"icon":"󰂯","label":"Xbox Controllers","disabled":"omarchy-pkg-present xpadneo-dkms","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-xbox-controllers"},
+-  "install.gaming.moonlight": {"icon":"󰖔","label":"Moonlight","disabled":"omarchy-pkg-present moonlight-qt","action":"omarchy-install-and-launch Moonlight moonlight-qt com.moonlight_stream.Moonlight"},
+-  "install.gaming.battlenet": {"icon":"","label":"Battle.net","when":"omarchy-hw-x86","disabled":"[[ -d $HOME/Games/battlenet ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-battlenet"},
+-  "install.gaming.lutris": {"icon":"","label":"Lutris","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present lutris","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-lutris"},
+-  "install.gaming.heroic": {"icon":"󱓟","label":"Heroic (Epic Games)","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present heroic-games-launcher-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-heroic"},
+-  "install.gaming.retro-launcher": {"icon":"󰯉","label":"RetroArch Game Launcher","action":"omarchy-games-retro-install"},
+   "install.development.docker": {"icon":"","label":"Docker","disabled":"omarchy-cmd-present docker","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker"},
+   "install.development.docker-dbs": {"icon":"","label":"Docker DB","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker-dbs"},
+ 
+-- 
+2.56.1
+

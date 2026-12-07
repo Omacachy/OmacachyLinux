@@ -1,0 +1,187 @@
+# Classification of every package in omarchy/install/omarchy-base.packages (Omarchy 4.0.0.alpha).
+# Columns: package<TAB>tier<TAB>search-regex (blank = the package name as a whole word)<TAB>note
+#
+# Tiers:
+#   core      install by default
+#   cachy     CachyOS's base install already ships it; leave it off our list
+#   swap      replace with the CachyOS equivalent named in the note
+#   stub      not installed; its launcher or keybinding stays and installs it on first use
+#   opt-NAME  opt-in profile meta package (omacachy-NAME); none left: IME became on-demand (patches/0045), cmake was dropped
+#   mise      not installed; `mise use -g` installs it when picked (patches/0004)
+#   on-demand not installed; Omarchy's own command pacman-installs it on first use (patches/0004)
+#   drop      removed, with no stub
+#
+# tools/prune-audit reads this file. It audits every row whose tier is not core or cachy.
+
+aether	stub		theme designer app
+alsa-utils	cachy
+asdcontrol	drop		Apple Studio/XDR display brightness only; was opt-hw, removed by owner
+avahi	core
+base-devel	cachy
+bash-completion	cachy
+bat	core
+bluez	cachy
+bluez-tools	core
+bluez-utils	cachy
+bolt	core
+brightnessctl	core
+btop	cachy
+cliamp	drop		music TUI, bound to Super+Shift+Alt+M; removed by owner, no stub
+cmake	drop		only the omarchy-make-app agent skill mentions it; an agent installs it when a build needs it
+crun	on-demand		omarchy models installs it on first use
+cups	drop	\bcups\b	was opt-print, removed by owner
+cups-filters	drop		was opt-print, removed by owner
+cups-pk-helper	drop		was opt-print, removed by owner
+ddcutil	core		external monitor brightness
+disktree-bin	stub	disktree	disk usage TUI
+docker	on-demand	\bdocker\b	Install > Development > Docker (patches/0007); Docker DB installs it first
+docker-buildx	on-demand		with docker (patches/0007)
+docker-compose	on-demand		with docker (patches/0007)
+dosfstools	cachy
+dotnet-runtime	drop	dotnet-runtime|pinta	only needed by pinta; pinta's stub pulls it in
+exfatprogs	cachy
+expac	core
+eza	core
+fakeroot	cachy
+fantasi	drop		removed by owner, no stub
+fastfetch	cachy
+fcitx5	on-demand	fcitx5\b	Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-chewing	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-chinese-addons	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-gtk	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-hangul	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-mozc	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-qt	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fcitx5-table-extra	on-demand		Setup > Keyboard > Input Methods installs it with the first input method (patches/0045)
+fd	core
+ffmpeg	core
+ffmpegthumbnailer	cachy
+flowtunes	drop		removed by owner, no stub
+folio	swap	\bfolio\b	Strata (strata-bin, AUR) replaces it; patches/0001-0002
+fontconfig	core
+foot	core		one of the default terminals; check which one the session picks
+fzf	core
+ghostscript	drop		was opt-print, removed by owner
+git	cachy
+gliff	core		backs the remote-session plugin in the top bar; check before dropping
+gnome-keyring	core
+gnome-themes-extra	core
+google-chrome	core	google-chrome	default browser (owner choice); Chromium, Ungoogled Chromium (patches/0006), Firefox and others install from Install > Browser
+grim	core
+gpu-screen-recorder	core
+gum	core		used by nearly every interactive script
+gvfs-mtp	core
+gvfs-nfs	core
+gvfs-smb	core
+herdr	mise	\bherdr\b	mise tool "herdr"; bindings appear once installed
+hype	drop		removed by owner, no stub
+hyprland	core		pin; see PLAN.md row 9
+hyprland-guiutils	core
+hyprland-preview-share-picker	core
+hyprpicker	core
+hyprsunset	core
+imagemagick	core	\b(magick|convert)\b
+inetutils	cachy
+inotify-tools	core
+inxi	cachy
+networkmanager	cachy
+jq	core
+kernel-modules-hook	core
+kmscon	drop	\bkmscon\b	only for Omarchy's first-boot owner form; Calamares creates the user
+lazygit	core
+less	cachy
+libsecret	core
+libvips	core		no direct callers; probably a library dependency of an Omarchy app, check
+libyaml	drop		Ruby build dependency; the Ruby on Rails installer adds it itself
+libreoffice-fresh	drop	libreoffice|soffice	removed by owner, no stub
+localsend	drop		removed by owner, no stub
+lua51	core		Neovim: lazy.nvim luarocks support
+luarocks	core		Neovim: lazy.nvim luarocks support
+man-db	cachy
+mariadb-libs	drop		client library for Rails mysql2 gems (offline ISO); not used by Omarchy
+mise-bin	core	\bmise\b	runs the lazy AI and dev tools; small
+monologue	drop		removed by owner, no stub
+gnome-disk-utility	drop	gnome-disks|DiskUtility	removed by owner
+noto-fonts	cachy
+noto-fonts-cjk-vf	core
+noto-fonts-emoji	cachy
+nss-mdns	cachy
+nvim	core
+obsidian	drop		Super+Shift+O; removed by owner, no stub
+omacalc	drop		Super+Shift+Q and XF86Calculator; removed by owner, no stub
+omacut	drop		removed by owner, no stub
+omaview	core		image viewer with window rules
+omawrite	drop		Super+Shift+W; removed by owner, no stub
+omarchy-nvim	core
+omarchy-hyprland-titlebars	core
+omarchy-local-ai	on-demand		not in mise registry; omarchy models installs it on first use
+omarchy-power-profiles-daemon	swap	power-profiles	CachyOS power-profiles-daemon; the fork exists for ARM only
+omarchy-screensaver	core
+omarchy-themes-intros	drop		theme videos (intros ~289 MB repo, loops ~51 MB): left out by owner; themes themselves ship in omacachy
+omarchy-themes-loops	drop		theme videos (intros ~289 MB repo, loops ~51 MB): left out by owner; themes themselves ship in omacachy
+omasnap	core		screenshot tool
+owe	core		video backgrounds and lock screen frames
+pacman-contrib	cachy
+pamixer	core
+papers	drop	papers|org\.gnome\.Papers	removed by owner; PDFs open in the browser
+pi-coding-agent	mise	pi-coding-agent|agent="pi"|\$agent == "pi"	mise tool "pi"; omarchy-default-agent installs it when picked
+pinta	drop		removed by owner, no stub
+plain	core		default editor
+plocate	cachy
+plymouth	core
+podman	on-demand		omarchy models installs it on first use
+postgresql-libs	drop		client library for Rails pg gems (offline ISO); not used by Omarchy
+python-gobject	core
+python-poetry-core	drop		Poetry build backend added for the offline ISO; no runtime use
+qt6-base	core
+qt6-declarative	core
+qt6-multimedia	core
+qt6-svg	core
+qt6-wayland	core
+qtengine	core		Qt platform theme
+ttfx	core		draws the logo on the console
+qemu-user-static-binfmt	drop	qemu-user-static	cross-arch container builds
+qrencode	core		Wi-Fi QR sharing
+qt6-imageformats	core
+quickshell	core
+ripgrep	cachy
+rtkit	core
+ruby	drop	\bruby\b	no Omarchy caller; Install > Development > Ruby on Rails installs Ruby through mise
+sddm	core
+signed	drop	uwsm-app -- signed|signed\.desktop|\bsigned \\$	removed by owner, no stub
+slurp	core
+socat	core
+starship	core
+superwhisper-bin	on-demand	superwhisper	not in mise registry; omarchy-install-dictation-superwhisper (Setup > Defaults > Dictation)
+system-config-printer	drop		was opt-print, removed by owner
+terminus-font	core
+tesseract	core		OCR for text capture, small
+tesseract-data-eng	core
+tldr	swap	\btldr\b	tealdeer (CachyOS default)
+tree-sitter-cli	core	tree-sitter	Neovim: nvim-treesitter compiles parsers with it
+tmux	core
+tobi-try	drop	tobi-try|command -v try	Tobi Lütke's try; bash init only wraps it when installed (AUR)
+ttf-jetbrains-mono-nerd-basic	core
+tzupdate	core
+udiskie	core
+ufw	cachy
+ufw-docker	on-demand		with docker (patches/0007); firewall step skips it when absent
+unzip	cachy
+usage	core		mise completions
+uwsm	core
+vi	drop	\bvi\b	ex-vi-compat replaces vi and pulls in vim; micro handles headless fallback
+whois	core
+wireless-regdb	cachy
+wireplumber	cachy
+wl-clipboard	core
+wtype	core
+woff2-font-awesome	core
+xdg-desktop-portal-gtk	core
+xdg-desktop-portal-hyprland	core
+xdg-terminal-exec	core
+xdg-user-dirs	cachy
+xorg-xrandr	core
+yay	core	\byay\b	kept (owner choice): Omarchy scripts use yay-specific flags; neither yay nor paru is preinstalled by CachyOS here, both are in the cachyos repo
+yt-dlp	drop		removed by owner, no stub
+zbar	drop		no callers found
+zoxide	core

@@ -1,0 +1,55 @@
+From b0bbceb6b9dbf068523eba5ccec9bbb4fc2e1e21 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 16:27:50 +0900
+Subject: [PATCH 11/46] Drop the agent shortcut aliases from bash
+
+AI is opt-in on omacachy, so bash no longer defines a, c, cx, cy, h, ic,
+ix and icx. tdl and tdlm stay: they lay out whatever command they are
+given.
+---
+ default/bash/aliases               | 9 ---------
+ test/shell.d/default-agent-test.sh | 5 ++---
+ 2 files changed, 2 insertions(+), 12 deletions(-)
+
+diff --git a/default/bash/aliases b/default/bash/aliases
+index 6e77e5b2d..4f5f6f608 100644
+--- a/default/bash/aliases
++++ b/default/bash/aliases
+@@ -44,18 +44,9 @@ alias ...='cd ../..'
+ alias ....='cd ../../..'
+ 
+ # Tools
+-alias a='omarchy-agent --inline'
+-alias c='opencode --auto'
+-alias cx='printf "\033[2J\033[3J\033[H" && claude --permission-mode auto'
+-alias cy='codex --approve-for-me'
+-alias ca='agy --dangerously-skip-permissions'
+ alias d='docker'
+ alias r='rails'
+ alias t='tmux attach || tmux new -s Work'
+-alias h='herdr'
+-alias ic='tdl c'
+-alias ix='tdl cx'
+-alias icx='tdl c cx'
+ alias mup='MISE_MINIMUM_RELEASE_AGE=0 mise up'
+ n() { if [ "$#" -eq 0 ]; then command nvim . ; else command nvim "$@"; fi; }
+ 
+diff --git a/test/shell.d/default-agent-test.sh b/test/shell.d/default-agent-test.sh
+index 0a6ddf5fb..a6cab764d 100644
+--- a/test/shell.d/default-agent-test.sh
++++ b/test/shell.d/default-agent-test.sh
+@@ -374,9 +374,8 @@ grep -q "Choose an agent for this task" "$notification_history" || fail "choosin
+ pass "a prompt is kept on the clipboard while an agent is chosen"
+ 
+ source "$ROOT/default/bash/aliases"
+-[[ $(alias a) == "alias a='omarchy-agent --inline'" ]] ||
+-  fail "terminal alias launches the default agent inline"
+-pass "terminal alias launches the default agent inline"
++! alias a &>/dev/null || fail "omacachy ships no agent shortcut aliases"
++pass "omacachy ships no agent shortcut aliases"
+ 
+ grep -Fq 'o.bind("SUPER + SHIFT + CTRL + A", "Agent", "omarchy-agent --pick")' \
+   "$ROOT/default/hypr/bindings/utilities.lua" ||
+-- 
+2.56.1
+

@@ -1,0 +1,428 @@
+From 964ba9df1c64ec924b2fb38b6e793dac9b2f1471 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Wed, 25 Nov 2026 06:03:50 +0900
+Subject: [PATCH 44/46] Keep Omarchy's agent skills in
+ ~/development/sandbox/omacachy
+
+Omarchy linked its skills, an empty shared AGENTS.md, Pi's defaults and
+OpenCode's config into every agent's home folder (~/.agents, ~/.claude,
+~/.codex, ~/.gemini, ~/.hermes, ~/.pi, ~/.config/opencode) on a system with
+no agent installed. The skills are now project-scoped, linked into
+~/development/sandbox/omacachy/.agents/skills and .claude/skills; the rest
+is set up when an agent is picked as the default. A migration moves an
+existing install's links and removes what Omarchy wrote there unchanged.
+---
+ bin/omarchy-agent-pi-defaults                 |  4 +-
+ bin/omarchy-agent-skills-link                 | 57 +++++++++++----
+ bin/omarchy-default-agent                     | 17 +++++
+ bin/omarchy-provision-user                    | 14 ++--
+ {config => default/agents}/opencode/cli.json  |  0
+ .../agents}/opencode/opencode.json            |  0
+ docs/file-layout.md                           |  2 +-
+ install/user/theme.sh                         |  1 -
+ manual/17-ai.md                               |  4 +-
+ migrations/1793565796.sh                      |  2 +-
+ migrations/1795600000.sh                      | 60 ++++++++++++++++
+ test/shell.d/provision-user-test.sh           | 70 +++++++++++--------
+ 12 files changed, 172 insertions(+), 59 deletions(-)
+ rename {config => default/agents}/opencode/cli.json (100%)
+ rename {config => default/agents}/opencode/opencode.json (100%)
+ create mode 100644 migrations/1795600000.sh
+
+diff --git a/bin/omarchy-agent-pi-defaults b/bin/omarchy-agent-pi-defaults
+index 35b339377..a644f1de2 100755
+--- a/bin/omarchy-agent-pi-defaults
++++ b/bin/omarchy-agent-pi-defaults
+@@ -15,7 +15,9 @@ set -euo pipefail
+ 
+ root=${1:-$OMARCHY_PATH}
+ pi_dir=~/.pi/agent
+-mkdir -p "$pi_dir"
++# Only for a user who has Pi: picking it as the default agent creates its
++# folder first, and relinking (omarchy dev link) leaves everyone else alone.
++[[ -d $pi_dir ]] || exit 0
+ 
+ package="$root/default/agents/pi"
+ link="$pi_dir/extensions/omarchy"
+diff --git a/bin/omarchy-agent-skills-link b/bin/omarchy-agent-skills-link
+index 63377da91..3cd05ce23 100755
+--- a/bin/omarchy-agent-skills-link
++++ b/bin/omarchy-agent-skills-link
+@@ -1,15 +1,25 @@
+ #!/bin/bash
+ 
+-# omarchy:summary=Link Omarchy's agent skills into every agent harness
++# omarchy:summary=Link Omarchy's agent skills into the Omarchy sandbox project
+ # omarchy:args=[omarchy-root]
+ # omarchy:hidden=true
+ 
+-# Each harness reads skills from a directory of its own, so every skill
+-# Omarchy ships is linked into each of them, from one Omarchy tree: the
+-# package, or the checkout `omarchy dev link` points at, so agents read the
+-# skills of the code they run. A link into another Omarchy tree is moved to
+-# this one, or removed when this tree has no such skill. Links to skills from
+-# anywhere else are the user's, and stay.
++# Omarchy's skills (themes, apps, plugins, crash diagnosis, contributing) are
++# project-scoped: they live in ~/development/sandbox/omacachy, so an agent
++# started there has them and an agent started anywhere else doesn't. Each
++# harness reads a project's skills from a directory of its own: Claude Code
++# from .claude/skills, and Codex, OpenCode, Pi, Gemini CLI and the others that
++# follow the shared convention from .agents/skills.
++#
++# Every skill is linked from one Omarchy tree: the package, or the checkout
++# `omarchy dev link` points at, so agents read the skills of the code they
++# run. A link into another Omarchy tree is moved to this one, or removed when
++# this tree has no such skill. Links to skills from anywhere else are the
++# user's, and stay.
++#
++# Older installs linked the skills into every harness's global directory in
++# the home folder. Those links are removed, and a directory left empty by
++# that goes with them; anything the user put there stays.
+ 
+ set -euo pipefail
+ 
+@@ -20,17 +30,36 @@ if [[ ! -d $skills ]]; then
+   exit 1
+ fi
+ 
+-dirs=(~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills ~/.gemini/config/skills ~/.hermes/skills)
++project="$HOME/development/sandbox/omacachy"
++
++omarchy_link() {
++  [[ -L $1 && $(readlink "$1") == */default/agents/skills/* ]]
++}
++
++# Remove a directory and its parents while they are empty, up to $HOME.
++prune_empty() {
++  local dir=$1
++  while [[ $dir == "$HOME"/* && -d $dir && ! -L $dir ]] && rmdir "$dir" 2>/dev/null; do
++    dir=${dir%/*}
++  done
++}
++
++legacy=(~/.agents/skills ~/.claude/skills ~/.codex/skills ~/.pi/agent/skills ~/.gemini/config/skills ~/.hermes/skills)
+ for profile in ~/.hermes/profiles/*/; do
+-  [[ -d $profile ]] && dirs+=("${profile%/}/skills")
++  [[ -d $profile ]] && legacy+=("${profile%/}/skills")
++done
++for dir in "${legacy[@]}"; do
++  [[ -d $dir ]] || continue
++  for link in "$dir"/*; do
++    omarchy_link "$link" && rm "$link"
++  done
++  prune_empty "$dir"
+ done
+ 
+-for dir in "${dirs[@]}"; do
++for dir in "$project/.agents/skills" "$project/.claude/skills"; do
+   mkdir -p "$dir"
+   for link in "$dir"/*; do
+-    [[ -L $link ]] || continue
+-    target=$(readlink "$link")
+-    if [[ $target == */default/agents/skills/* && ! -d $skills/${link##*/} ]]; then
++    if omarchy_link "$link" && [[ ! -d $skills/${link##*/} ]]; then
+       rm "$link"
+     fi
+   done
+@@ -39,7 +68,7 @@ for dir in "${dirs[@]}"; do
+     skill=${skill%/}
+     link="$dir/${skill##*/}"
+     # A folder or a link of the user's own by the same name wins.
+-    if [[ -e $link || -L $link ]] && ! [[ -L $link && $(readlink "$link") == */default/agents/skills/* ]]; then
++    if [[ -e $link || -L $link ]] && ! omarchy_link "$link"; then
+       continue
+     fi
+     pending+=("$skill")
+diff --git a/bin/omarchy-default-agent b/bin/omarchy-default-agent
+index 2493498d5..082ae4a22 100755
+--- a/bin/omarchy-default-agent
++++ b/bin/omarchy-default-agent
+@@ -193,6 +193,23 @@ omarchy-agent-launcher "$agent" || true
+ # The harness reads the shared ~/.agents/AGENTS.md from its first session.
+ omarchy-agent-instructions "$agent" >/dev/null || true
+ 
++# Omarchy's defaults for the harness, set up only once it is picked.
++case "$agent" in
++pi | local)
++  # The local model opens in Pi too.
++  mkdir -p ~/.pi/agent
++  omarchy-agent-pi-defaults || true
++  omarchy-theme-set-pi --activate || true
++  ;;
++opencode)
++  opencode_dir="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
++  mkdir -p "$opencode_dir"
++  for file in "${OMARCHY_PATH:-/usr/share/omarchy}"/default/agents/opencode/*.json; do
++    [[ -e $opencode_dir/${file##*/} ]] || cp "$file" "$opencode_dir/"
++  done
++  ;;
++esac
++
+ [[ $selecting == "true" ]] && exit 0
+ 
+ if [[ $installing == "true" ]]; then
+diff --git a/bin/omarchy-provision-user b/bin/omarchy-provision-user
+index 11a23967c..def995057 100755
+--- a/bin/omarchy-provision-user
++++ b/bin/omarchy-provision-user
+@@ -81,17 +81,13 @@ else
+   }
+ fi
+ 
+-# Dev-aware skill symlinks. Cannot live in /etc/skel because OMARCHY_PATH may
+-# point at a dev checkout (omarchy dev link) where the target differs.
++# Dev-aware skill symlinks in ~/development/sandbox/omacachy. Cannot live in
++# /etc/skel because OMARCHY_PATH may point at a dev checkout (omarchy dev link)
++# where the target differs. Nothing goes into an agent's own home folder until
++# the user picks that agent (omarchy-default-agent): Pi's defaults and the
++# shared ~/.agents/AGENTS.md are set up then.
+ "$OMARCHY_PATH/bin/omarchy-agent-skills-link"
+ 
+-# Pi's extensions link the same way, dev-aware, beside Pi's own defaults.
+-"$OMARCHY_PATH/bin/omarchy-agent-pi-defaults"
+-
+-# Personal agent rules live in ~/.agents/AGENTS.md beside the skills, linked
+-# into each harness that reads its own global instructions file.
+-"$OMARCHY_PATH/bin/omarchy-agent-instructions" >/dev/null || true
+-
+ mkdir -p ~/documents ~/downloads ~/media/music ~/media/pictures ~/media/videos ~/development/projects ~/development/sandbox ~/.config/gtk-3.0
+ xdg-user-dirs-update --set TEMPLATES "$HOME"
+ xdg-user-dirs-update --set PUBLICSHARE "$HOME"
+diff --git a/config/opencode/cli.json b/default/agents/opencode/cli.json
+similarity index 100%
+rename from config/opencode/cli.json
+rename to default/agents/opencode/cli.json
+diff --git a/config/opencode/opencode.json b/default/agents/opencode/opencode.json
+similarity index 100%
+rename from config/opencode/opencode.json
+rename to default/agents/opencode/opencode.json
+diff --git a/docs/file-layout.md b/docs/file-layout.md
+index 562ffe57e..886326079 100644
+--- a/docs/file-layout.md
++++ b/docs/file-layout.md
+@@ -269,7 +269,7 @@ Runs once per user. It does **not** copy `~/.config/**`, `~/.bashrc`,
+ `flags.lua`, or the nautilus extensions — `/etc/skel` already seeded those.
+ It only does the things `/etc/skel` can't:
+ 
+-- Skill symlinks into `~/.agents/skills/<name>`, `~/.claude/skills/<name>`, `~/.codex/skills/<name>`, `~/.pi/agent/skills/<name>`, `~/.gemini/config/skills/<name>` (Antigravity), `~/.hermes/skills/<name>`, and each existing `~/.hermes/profiles/*/skills/<name>` → `$OMARCHY_PATH/default/agents/skills/<name>`, looping over every skill directory there (such as `omarchy` and `omarchy-diagnose-crash`) so new skills need no edit. Symlinks (not copies) so `omarchy dev link` against a dev checkout repoints them correctly. Hermes profile dirs are only linked when they already exist — provision does not create Hermes profiles.
++- Skill symlinks into `~/development/sandbox/omacachy/.agents/skills/<name>` and `~/development/sandbox/omacachy/.claude/skills/<name>` → `$OMARCHY_PATH/default/agents/skills/<name>`, looping over every skill directory there so new skills need no edit. The skills are project-scoped: an agent started in that folder has them, one started anywhere else doesn't. Symlinks (not copies) so `omarchy dev link` against a dev checkout repoints them correctly. Links an older install left in the agents' home folders (`~/.agents/skills`, `~/.claude/skills`, `~/.codex/skills`, `~/.pi/agent/skills`, `~/.gemini/config/skills`, `~/.hermes/skills`, `~/.hermes/profiles/*/skills`) are removed, with any folder that leaves empty. Nothing else is written to an agent's home folder until that agent is picked as the default: Pi's defaults, OpenCode's (`default/agents/opencode/`) and the shared `~/.agents/AGENTS.md` are set up then.
+ - `xdg-user-dirs-update` (Templates/Public/Desktop folded back into `$HOME`)
+   and `~/.config/gtk-3.0/bookmarks` (needs `$HOME` expansion).
+ - Hyprland's package-owned default input reads `XKBLAYOUT` / `XKBVARIANT`
+diff --git a/install/user/theme.sh b/install/user/theme.sh
+index c8e84f59d..2717b8f52 100644
+--- a/install/user/theme.sh
++++ b/install/user/theme.sh
+@@ -13,7 +13,6 @@ if [[ ! -s $HOME/.local/state/omarchy/current/theme.name ]]; then
+     omarchy-theme-set "$default_theme"
+   fi
+ fi
+-omarchy-theme-set-pi --activate
+ omarchy-theme-set-fcitx5 --activate
+ # A headless theme set skips the retints, so the seeded config would keep its
+ # default icon theme until the first switch.
+diff --git a/manual/17-ai.md b/manual/17-ai.md
+index dcb8d7089..0fca1d2dd 100644
+--- a/manual/17-ai.md
++++ b/manual/17-ai.md
+@@ -55,7 +55,7 @@ There are terminal shortcuts too: `a` runs the default agent inline in the curre
+ 
+ ### Your agent instructions
+ 
+-Personal rules for every agent go in `~/.agents/AGENTS.md`, next to the shared skills in `~/.agents/skills`. Open it with the document icon beside the + in the agents panel, or `omarchy agent instructions --edit`, which also links it into each harness that keeps its own global file: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.config/opencode/AGENTS.md`, Copilot's `~/.copilot/copilot-instructions.md`, and so on. Crush and Amp read the `~/.config/AGENTS.md` link, while omp, Kimi, and DeepSeek Harness read `~/.agents/AGENTS.md` directly. Picking a default agent links it too. An instructions file you already had becomes the shared one if there was none yet; otherwise it's kept beside the link as `.bak`. Run `omarchy agent instructions` to relink after installing another agent.
++Personal rules for every agent go in `~/.agents/AGENTS.md`, created when you pick a default agent. Open it with the document icon beside the + in the agents panel, or `omarchy agent instructions --edit`, which also links it into each harness that keeps its own global file: `~/.claude/CLAUDE.md`, `~/.codex/AGENTS.md`, `~/.pi/agent/AGENTS.md`, `~/.config/opencode/AGENTS.md`, Copilot's `~/.copilot/copilot-instructions.md`, and so on. Crush and Amp read the `~/.config/AGENTS.md` link, while omp, Kimi, and DeepSeek Harness read `~/.agents/AGENTS.md` directly. Picking a default agent links it too. An instructions file you already had becomes the shared one if there was none yet; otherwise it's kept beside the link as `.bak`. Run `omarchy agent instructions` to relink after installing another agent.
+ 
+ ### The agents panel
+ 
+@@ -133,6 +133,6 @@ Omarchy recommends two ways of running local LLM models: LM Studio and Ollama. L
+ 
+ ### The Omarchy skills
+ 
+-Agent skills help AI use specific tools in a specific way, and Omarchy ships seven of them. The omarchy skill covers tailoring the system, like tweaking your Hyprland config or adjusting the bar. omarchy-make-theme, omarchy-make-plugin, omarchy-make-app, and omarchy-make-game cover making something new, omarchy-contribute covers reporting a bug or sending a fix upstream, and omarchy-diagnose-crash works through a crash's core dump. They're symlinked into the skill directories for Claude Code (`~/.claude/skills`), Codex (`~/.codex/skills`), Pi (`~/.pi/agent/skills`), Antigravity (`~/.gemini/config/skills`), Hermes (`~/.hermes/skills` and each `~/.hermes/profiles/*/skills`), and the generic `~/.agents/skills` location, so most harnesses pick them up automatically. A skill folder of your own with the same name takes precedence.
++Agent skills help AI use specific tools in a specific way, and Omarchy ships seven of them. The omarchy skill covers tailoring the system, like tweaking your Hyprland config or adjusting the bar. omarchy-make-theme, omarchy-make-plugin, omarchy-make-app, and omarchy-make-game cover making something new, omarchy-contribute covers reporting a bug or sending a fix upstream, and omarchy-diagnose-crash works through a crash's core dump. They're project-scoped: they live in `~/development/sandbox/omacachy`, linked into `.claude/skills` for Claude Code and `.agents/skills` for Codex, OpenCode, Pi and the other harnesses that read that shared location, so an agent you start in that folder has them and one you start anywhere else doesn't. A skill folder of your own with the same name takes precedence.
+ 
+ But you should treat these skills as experimental. Different models will use it to different effect. It's best to run in plan mode first, so you have an idea of what the agent would like to change. And then be ready to rollback changes or even invoking `omarchy reinstall configs`, if the agent makes a mess of everything.
+diff --git a/migrations/1793565796.sh b/migrations/1793565796.sh
+index 979bb86b1..7f76c33b3 100644
+--- a/migrations/1793565796.sh
++++ b/migrations/1793565796.sh
+@@ -13,6 +13,6 @@ if [[ -f $cli_config ]]; then
+     mv "$cli_config.tmp" "$cli_config"
+   fi
+ elif [[ -d $config_dir && ! -e $config_dir/tui.json && ! -e ${XDG_STATE_HOME:-$HOME/.local/state}/opencode/kv.json ]]; then
+-  cp "$OMARCHY_PATH/config/opencode/cli.json" "$cli_config"
++  cp "$OMARCHY_PATH/default/agents/opencode/cli.json" "$cli_config"
+   chmod 600 "$cli_config"
+ fi
+diff --git a/migrations/1795600000.sh b/migrations/1795600000.sh
+new file mode 100644
+index 000000000..41dcc1d5e
+--- /dev/null
++++ b/migrations/1795600000.sh
+@@ -0,0 +1,60 @@
++echo "Move Omarchy's agent skills into ~/development/sandbox/omacachy"
++
++# Omarchy's skills are project-scoped now: an agent started in
++# ~/development/sandbox/omacachy has them, one started anywhere else doesn't.
++# Relinking moves them out of every agent's home folder.
++#
++# Until an agent is picked, nothing else of Omarchy's stays in those folders
++# either: the empty shared AGENTS.md and its links, Pi's defaults and
++# OpenCode's. Only what Omarchy wrote, unchanged, is removed; anything the user
++# wrote or added stays, as does everything once a default agent is set.
++
++prune_empty() {
++  local dir=$1
++  while [[ $dir == "$HOME"/* && -d $dir && ! -L $dir ]] && rmdir "$dir" 2>/dev/null; do
++    dir=${dir%/*}
++  done
++}
++
++if [[ -z $(omarchy-default-agent) ]]; then
++  canonical=~/.agents/AGENTS.md
++  header="<!-- Your instructions for every coding agent. Omarchy links this file into each agent harness (Claude Code, Codex, Pi, OpenCode, and the rest), so what you write here applies to all of them. -->"
++  if [[ -f $canonical && ! -L $canonical ]] && { [[ -z $(tr -d '[:space:]' <"$canonical") ]] || [[ $(<"$canonical") == "$header" ]]; }; then
++    for link in ~/.config/AGENTS.md ~/.claude/CLAUDE.md ~/.codex/AGENTS.md ~/.pi/agent/AGENTS.md \
++      ~/.config/opencode/AGENTS.md ~/.gemini/config/AGENTS.md ~/.grok/AGENTS.md ~/.copilot/copilot-instructions.md \
++      ~/.qwen/AGENTS.md ~/.minimax/AGENTS.md ~/.kiro/steering/AGENTS.md ~/.config/kilo/AGENTS.md \
++      ~/.commandcode/AGENTS.md ~/.AGENTS.md; do
++      if [[ -L $link && $(readlink "$link") == "$canonical" ]]; then
++        rm "$link"
++        prune_empty "${link%/*}"
++      fi
++    done
++    rm "$canonical"
++  fi
++
++  pi_dir=~/.pi/agent
++  if [[ -L $pi_dir/extensions/omarchy && $(readlink "$pi_dir/extensions/omarchy") == */default/agents/pi ]]; then
++    rm "$pi_dir/extensions/omarchy"
++    prune_empty "$pi_dir/extensions"
++  fi
++  # Theme switching keeps Omarchy's Pi theme current while ~/.pi/agent exists.
++  if [[ -f $pi_dir/themes/omarchy-system.json && ! -L $pi_dir/themes/omarchy-system.json ]]; then
++    rm "$pi_dir/themes/omarchy-system.json"
++    prune_empty "$pi_dir/themes"
++  fi
++  if [[ -f $pi_dir/settings.json && ! -L $pi_dir/settings.json ]] &&
++    jq -e 'del(.theme | select(. == "omarchy-system")) == {"collapseChangelog": true, "quietStartup": true}' "$pi_dir/settings.json" &>/dev/null; then
++    rm "$pi_dir/settings.json"
++  fi
++  prune_empty "$pi_dir"
++
++  opencode_dir=${XDG_CONFIG_HOME:-$HOME/.config}/opencode
++  for file in "$OMARCHY_PATH"/default/agents/opencode/*.json; do
++    if [[ -f $opencode_dir/${file##*/} ]] && cmp -s "$file" "$opencode_dir/${file##*/}"; then
++      rm "$opencode_dir/${file##*/}"
++    fi
++  done
++  prune_empty "$opencode_dir"
++fi
++
++"$OMARCHY_PATH/bin/omarchy-agent-skills-link"
+diff --git a/test/shell.d/provision-user-test.sh b/test/shell.d/provision-user-test.sh
+index 90c118801..088ba8fce 100755
+--- a/test/shell.d/provision-user-test.sh
++++ b/test/shell.d/provision-user-test.sh
+@@ -8,7 +8,11 @@ test_tmp=$(mktemp -d)
+ trap 'rm -rf "$test_tmp"' EXIT
+ 
+ mock_bin="$test_tmp/bin"
+-mkdir -p "$mock_bin" "$test_tmp/home" "$test_tmp/home/.hermes/profiles/james"
++mkdir -p "$mock_bin" "$test_tmp/home/.hermes/profiles/james/skills" "$test_tmp/home/.claude/skills"
++# An older install linked the skills into each agent's home folder.
++ln -s "$ROOT/default/agents/skills/omarchy" "$test_tmp/home/.hermes/profiles/james/skills/omarchy"
++ln -s "$ROOT/default/agents/skills/omarchy" "$test_tmp/home/.claude/skills/omarchy"
++ln -s /opt/elsewhere/skill "$test_tmp/home/.claude/skills/theirs"
+ 
+ for command in xdg-user-dirs-update xdg-settings xdg-mime; do
+   printf '#!/bin/bash\nprintf "%%s %%s\\n" "${0##*/}" "$*" >>"$TEST_COMMAND_LOG"\n' >"$mock_bin/$command"
+@@ -27,21 +31,25 @@ HOME="$test_tmp/home" PATH="$mock_bin:$ROOT/bin:$PATH" OMARCHY_PATH="$ROOT" \
+   OMARCHY_INSTALL="$test_tmp/install" bash "$ROOT/bin/omarchy-provision-user" >/dev/null ||
+   fail "omarchy-provision-user finishes"
+ 
+-for skill in omarchy omarchy-diagnose-crash; do
+-  link="$test_tmp/home/.gemini/config/skills/$skill"
+-  [[ -L $link && $(readlink "$link") == "$ROOT/default/agents/skills/$skill" ]] ||
+-    fail "omarchy-provision-user provisions the $skill skill for Antigravity"
+-
+-  link="$test_tmp/home/.hermes/skills/$skill"
+-  [[ -L $link && $(readlink "$link") == "$ROOT/default/agents/skills/$skill" ]] ||
+-    fail "omarchy-provision-user provisions the $skill skill for Hermes"
+-
+-  link="$test_tmp/home/.hermes/profiles/james/skills/$skill"
+-  [[ -L $link && $(readlink "$link") == "$ROOT/default/agents/skills/$skill" ]] ||
+-    fail "omarchy-provision-user provisions the $skill skill for a Hermes profile"
++project="$test_tmp/home/development/sandbox/omacachy"
++for skill in "$ROOT"/default/agents/skills/*/; do
++  skill=$(basename "$skill")
++  for dir in .agents/skills .claude/skills; do
++    link="$project/$dir/$skill"
++    [[ -L $link && $(readlink "$link") == "$ROOT/default/agents/skills/$skill" ]] ||
++      fail "omarchy-provision-user links the $skill skill into the sandbox's $dir"
++  done
+ done
++pass "omarchy-provision-user links Omarchy's skills into ~/development/sandbox/omacachy"
+ 
+-pass "omarchy-provision-user provisions Antigravity and Hermes skills"
++for dir in .agents .codex .gemini .pi .hermes/skills .config/opencode .config/AGENTS.md; do
++  [[ ! -e $test_tmp/home/$dir ]] || fail "omarchy-provision-user leaves ~/$dir alone" "$(ls -A "$test_tmp/home/$dir")"
++done
++[[ ! -e $test_tmp/home/.claude/skills/omarchy && ! -L $test_tmp/home/.claude/skills/omarchy ]] ||
++  fail "an older install's link in ~/.claude/skills is removed"
++[[ ! -e $test_tmp/home/.hermes/profiles/james/skills ]] || fail "a Hermes profile's skills folder left empty is removed"
++[[ $(readlink "$test_tmp/home/.claude/skills/theirs") == /opt/elsewhere/skill ]] || fail "a skill of the user's own in ~/.claude/skills stays"
++pass "omarchy-provision-user sets up nothing in an agent's home folder and moves an older install's skill links out"
+ 
+ grep -qxF "xdg-mime default google-chrome.desktop text/html x-scheme-handler/http x-scheme-handler/https x-scheme-handler/about x-scheme-handler/unknown" "$TEST_COMMAND_LOG" ||
+   fail "omarchy-provision-user sets the default browser via xdg-mime" "$(cat "$TEST_COMMAND_LOG")"
+@@ -49,28 +57,30 @@ pass "omarchy-provision-user sets the default browser via xdg-mime"
+ 
+ # Linking a checkout (omarchy dev link) moves the links out of the package,
+ # drops one to a skill the checkout doesn't have, and keeps the user's own.
+-mkdir -p "$test_tmp/relink/.claude/skills" "$test_tmp/package/default/agents/skills/omarchy" "$test_tmp/package/default/agents/skills/retired"
+-ln -s "$test_tmp/package/default/agents/skills/omarchy" "$test_tmp/relink/.claude/skills/omarchy"
+-ln -s "$test_tmp/package/default/agents/skills/retired" "$test_tmp/relink/.claude/skills/retired"
+-ln -s /opt/elsewhere/skill "$test_tmp/relink/.claude/skills/theirs"
+-ln -s /opt/elsewhere/game "$test_tmp/relink/.claude/skills/omarchy-make-plugin"
+-mkdir -p "$test_tmp/relink/.claude/skills/omarchy-make-app"
++relink="$test_tmp/relink/development/sandbox/omacachy"
++mkdir -p "$relink/.claude/skills" "$test_tmp/package/default/agents/skills/omarchy" "$test_tmp/package/default/agents/skills/retired"
++ln -s "$test_tmp/package/default/agents/skills/omarchy" "$relink/.claude/skills/omarchy"
++ln -s "$test_tmp/package/default/agents/skills/retired" "$relink/.claude/skills/retired"
++ln -s /opt/elsewhere/skill "$relink/.claude/skills/theirs"
++ln -s /opt/elsewhere/game "$relink/.claude/skills/omarchy-make-plugin"
++mkdir -p "$relink/.claude/skills/omarchy-make-app"
+ HOME="$test_tmp/relink" "$ROOT/bin/omarchy-agent-skills-link" "$ROOT" || fail "omarchy-agent-skills-link links a checkout"
+-[[ $(readlink "$test_tmp/relink/.claude/skills/omarchy") == "$ROOT/default/agents/skills/omarchy" ]] ||
+-  fail "a skill linked from the package now links to the checkout" "$(readlink "$test_tmp/relink/.claude/skills/omarchy")"
+-[[ ! -L $test_tmp/relink/.claude/skills/retired ]] || fail "a link to a skill the checkout doesn't have is removed"
+-[[ $(readlink "$test_tmp/relink/.claude/skills/theirs") == "/opt/elsewhere/skill" ]] || fail "a link to the user's own skill stays"
+-[[ $(readlink "$test_tmp/relink/.claude/skills/omarchy-make-plugin") == "/opt/elsewhere/game" ]] ||
+-  fail "a link of the user's own named like an Omarchy skill stays" "$(readlink "$test_tmp/relink/.claude/skills/omarchy-make-plugin")"
+-[[ -d $test_tmp/relink/.claude/skills/omarchy-make-app && ! -L $test_tmp/relink/.claude/skills/omarchy-make-app && ! -e $test_tmp/relink/.claude/skills/omarchy-make-app/omarchy-make-app ]] ||
++[[ $(readlink "$relink/.claude/skills/omarchy") == "$ROOT/default/agents/skills/omarchy" ]] ||
++  fail "a skill linked from the package now links to the checkout" "$(readlink "$relink/.claude/skills/omarchy")"
++[[ ! -L $relink/.claude/skills/retired ]] || fail "a link to a skill the checkout doesn't have is removed"
++[[ $(readlink "$relink/.claude/skills/theirs") == "/opt/elsewhere/skill" ]] || fail "a link to the user's own skill stays"
++[[ $(readlink "$relink/.claude/skills/omarchy-make-plugin") == "/opt/elsewhere/game" ]] ||
++  fail "a link of the user's own named like an Omarchy skill stays" "$(readlink "$relink/.claude/skills/omarchy-make-plugin")"
++[[ -d $relink/.claude/skills/omarchy-make-app && ! -L $relink/.claude/skills/omarchy-make-app && ! -e $relink/.claude/skills/omarchy-make-app/omarchy-make-app ]] ||
+   fail "a folder of the user's own named like an Omarchy skill stays, with no link put inside it"
+-[[ $(readlink "$test_tmp/relink/.agents/skills/omarchy-make-plugin") == "$ROOT/default/agents/skills/omarchy-make-plugin" ]] ||
++[[ $(readlink "$relink/.agents/skills/omarchy-make-plugin") == "$ROOT/default/agents/skills/omarchy-make-plugin" ]] ||
+   fail "every skill in the checkout is linked, including ones the package lacks"
+ pass "omarchy-agent-skills-link moves Omarchy's skill links to the tree in use and keeps the user's"
+ 
+ # Pi's extension package follows the same rules as the skills.
+-[[ $(readlink "$test_tmp/home/.pi/agent/extensions/omarchy") == "$ROOT/default/agents/pi" ]] ||
+-  fail "omarchy-provision-user links Omarchy's Pi package"
++# Only for a user who has Pi: picking it as the default agent creates its folder.
++HOME="$test_tmp/home" "$ROOT/bin/omarchy-agent-pi-defaults" "$ROOT" || fail "omarchy-agent-pi-defaults finishes without Pi"
++[[ ! -e $test_tmp/home/.pi ]] || fail "omarchy-agent-pi-defaults leaves a user without Pi alone"
+ mkdir -p "$test_tmp/pi-moved/.pi/agent/extensions" "$test_tmp/pi-theirs/.pi/agent/extensions"
+ ln -s "$test_tmp/package/default/agents/pi" "$test_tmp/pi-moved/.pi/agent/extensions/omarchy"
+ ln -s /opt/elsewhere/pi-package "$test_tmp/pi-theirs/.pi/agent/extensions/omarchy"
+-- 
+2.56.1
+

@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# Build the Omacachy live/installer ISO (v2): CachyOS's archiso profile with the
+# KDE live session swapped for the Omarchy Hyprland session, and a Calamares
+# setup that installs Omacachy only. Layers iso/ and build/repo/ over
+# vendor/cachyos-live-iso/archiso.
+#
+# Usage: tools/build-iso [--offline] [--stage-only] [--keep-work] [--unpublished] [--out DIR]
+#
+#   --offline      Build the offline installer ISO instead (text installer that
+#                  unpacks a prebuilt image; see tools/build-offline-iso --help)
+#   --stage-only   Stage build/iso-profile/ and exit without running mkarchiso
+#   --keep-work    Keep build/iso-work/ after building the ISO
+#   --unpublished  Build a test ISO from packages tools/publish-repo hasn't
+#                  published (marked <iso>.unpublished; publish-repo --iso refuses it)
+#   --out DIR      Output directory for the ISO (default: build/iso-out)
+#
+# Examples:
+#   tools/build-iso --stage-only
+#   sudo tools/build-iso
+#   sudo tools/build-iso --out vm/
+#   sudo tools/build-iso --unpublished      (test ISO for tools/vm-iso-install)
+#   sudo tools/build-iso --offline
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# The offline ISO has its own builder. It is reached through this script so
+# the one sudoers rule for tools/build-iso covers both.
+if [[ ${1:-} == --offline ]]; then
+  shift
+  exec "$root/tools/build-offline-iso" "$@"
+fi
+stage_only=0
+keep_work=0
+unpublished=0
+out_dir="$root/build/iso-out"
+
+usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+while (($#)); do
+  case "$1" in
+    --stage-only) stage_only=1; shift ;;
+    --keep-work) keep_work=1; shift ;;
+    --unpublished) unpublished=1; shift ;;
+    --out) out_dir=${2:-}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+  esac
+done
+
+say() { printf '\e[32m==>\e[0m %s\n' "$*"; }
+die() { printf '\e[31mError:\e[0m %s\n' "$*" >&2; exit 1; }
+
+[[ -f "$root/build/repo/omacachy.db" ]] || die "build/repo/omacachy.db not found; run tools/build-packages first"
+[[ -d "$root/vendor/cachyos-live-iso/archiso" ]] || die "vendor/cachyos-live-iso/archiso not found; run tools/sync-upstreams"
+
+# shellcheck source=lib/iso-common.sh
+source "$root/tools/lib/iso-common.sh"
+if ! repo_is_published; then
+  (( unpublished )) || die "build/repo holds packages the hosted repo hasn't published: run tools/publish-repo first, or pass --unpublished for a test ISO"
+  say "Test ISO: build/repo is not what the hosted repo serves (--unpublished)"
+fi
+
+# Two runs sharing build/iso-work skip each other's steps through mkarchiso's
+# run-once markers and produce no ISO.
+exec 9>>"$root/build/.iso-build.lock"
+chmod 666 "$root/build/.iso-build.lock" 2>/dev/null || true
+flock -n 9 || die "another tools/build-iso is running"
+
+profile_dir="$root/build/iso-profile"
+work_dir="$root/build/iso-work"
+
+say "Staging archiso profile in $profile_dir"
+rm -rf "$profile_dir"
+mkdir -p "$profile_dir"
+cp -a "$root/vendor/cachyos-live-iso/archiso/." "$profile_dir/"
+
+say "Applying iso/ overlay"
+cp -a "$root/iso/profiledef.sh" "$profile_dir/profiledef.sh"
+cp -a "$root/iso/airootfs/." "$profile_dir/airootfs/"
+
+say "Generating Calamares netinstall.yaml"
+"$root/tools/make-netinstall-yaml" \
+  -o "$profile_dir/airootfs/usr/share/omacachy-iso/calamares-overlay/etc/calamares/modules/netinstall.yaml"
+
+say "Bundling local [omacachy] repo into airootfs"
+# Installed systems require [omacachy] signatures (omacachy-keyring).
+[[ -f $root/build/repo/omacachy.db.sig ]] ||
+  die "build/repo is unsigned: restore the signing key (see tools/build-packages) and rebuild"
+repo_dest="$profile_dir/airootfs/var/cache/omacachy-repo"
+mkdir -p "$repo_dest"
+cp -a "$root/build/repo/." "$repo_dest/"
+chmod -R a+rX "$repo_dest"
+
+say "Writing the live package list (CachyOS live tools + Omacachy core)"
+{
+  grep -vxF -f <(grep -vE '^\s*(#|$)' "$root/iso/live-remove.packages") \
+    <(grep -vE '^\s*(#|$)' "$profile_dir/packages_desktop.x86_64")
+  "$root/tools/make-netinstall-yaml" --core-packages
+} | awk '!seen[$0]++' >"$profile_dir/packages.x86_64"
+rm -f "$profile_dir/packages_desktop.x86_64"
+
+say "Removing the KDE live session from the profile"
+rm -rf "$profile_dir/airootfs/etc/plasmalogin.conf" \
+  "$profile_dir/airootfs/etc/plasmalogin.conf.d" \
+  "$profile_dir/airootfs/etc/skel" \
+  "$profile_dir/airootfs/etc/pacman.d/hooks/90-cachyos-live-kwin-keyboard.hook" \
+  "$profile_dir/airootfs/usr/local/bin/prepare-live-desktop.sh"
+
+mkdir -p "$profile_dir/airootfs/etc/systemd/system" "$profile_dir/airootfs/etc/pacman.d"
+ln -sf /usr/lib/systemd/system/sddm.service \
+  "$profile_dir/airootfs/etc/systemd/system/display-manager.service"
+
+say "Adding [omarchy] and [omacachy] to the build pacman.conf"
+gnupg_dir="$root/build/iso-gnupg"
+sed -i "/^\[options\]/a GPGDir = $gnupg_dir" "$profile_dir/pacman.conf"
+printf '\n[omarchy]\nServer = https://pkgs.omarchy.org/edge/$arch\n\n[omacachy]\nSigLevel = Required\nServer = file://%s\n' \
+  "$root/build/repo" >>"$profile_dir/pacman.conf"
+# [omacachy] goes first, as on installed systems, so the live image gets the
+# curated packages (profiles/curated-stack.tsv) and not CachyOS's builds.
+sh "$root/packages/omacachy-keyring/omacachy-repo-first" "$profile_dir/pacman.conf" >/dev/null
+rm -f "$profile_dir/pacman.conf.omacachy-reorder.bak"
+ln -sf /dev/null \
+  "$profile_dir/airootfs/etc/systemd/system/cachyos-rate-mirrors.timer"
+
+mirrorlist_url="https://github.com/CachyOS/CachyOS-PKGBUILDS/raw/master/cachyos-mirrorlist/cachyos-mirrorlist"
+if ! curl -fsSL "$mirrorlist_url" -o "$profile_dir/airootfs/etc/pacman.d/cachyos-mirrorlist"; then
+  if [[ -f /etc/pacman.d/cachyos-mirrorlist ]]; then
+    cp /etc/pacman.d/cachyos-mirrorlist "$profile_dir/airootfs/etc/pacman.d/cachyos-mirrorlist"
+  else
+    die "failed to fetch cachyos-mirrorlist and /etc/pacman.d/cachyos-mirrorlist is missing"
+  fi
+fi
+
+iso_ver=$(date +%y%m%d)
+printf '%s\n' "$iso_ver" > "$profile_dir/airootfs/etc/version-tag"
+printf 'desktop\n' > "$profile_dir/airootfs/etc/edition-tag"
+printf 'ZPOOL_VDEV_NAME_PATH=1\n' > "$profile_dir/airootfs/etc/environment"
+sed -i "s/CACHYOS_VERSION=\".*\"/CACHYOS_VERSION=\"${iso_ver}\"/" "$profile_dir/grub/grub.cfg"
+
+if (( stage_only )); then
+  say "Staged profile ready at $profile_dir"
+  exit 0
+fi
+
+(( EUID == 0 )) || die "run with sudo to build the ISO (or pass --stage-only)"
+
+drop_cached_omacachy_packages
+ensure_build_keyring "$gnupg_dir"
+
+missing=()
+for bin in mkarchiso mksquashfs xorriso grub-mkstandalone; do
+  command -v "$bin" >/dev/null || missing+=("$bin")
+done
+if (( ${#missing[@]} )); then
+  die "missing required tools (${missing[*]}). Install with:
+  sudo pacman -S archiso mkinitcpio-archiso squashfs-tools grub --needed"
+fi
+
+rm -rf "$work_dir"
+mkdir -p "$work_dir" "$out_dir"
+
+say "Building ISO with mkarchiso -> $out_dir"
+mkarchiso -v -w "$work_dir" -o "$out_dir" "$profile_dir"
+iso_file=$(ls -t "$out_dir"/omacachy-*.iso | head -1)
+if (( unpublished )) && ! repo_is_published; then
+  : >"$iso_file.unpublished"
+else
+  rm -f "$iso_file.unpublished"
+fi
+
+if [[ -n ${SUDO_USER:-} ]]; then
+  chown -R "$SUDO_USER:$SUDO_USER" "$out_dir"
+fi
+
+if (( ! keep_work )); then
+  say "Cleaning work directory $work_dir"
+  rm -rf "$work_dir"
+fi
+
+say "ISO build complete in $out_dir"

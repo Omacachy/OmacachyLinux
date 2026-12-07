@@ -1,0 +1,107 @@
+From 6edc47068c640c224ba92992da0136f4b418cc52 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 15:31:37 +0900
+Subject: [PATCH 07/46] Install Docker on demand
+
+omacachy does not preinstall Docker. The firewall step called ufw-docker
+unconditionally under bash -e, which aborts an install without it; add
+its container rules only when ufw-docker exists, with a regression test.
+
+omarchy-install-docker (Install > Development > Docker) installs Docker,
+Buildx, Compose, ufw-docker and lazydocker, applies the firewall rules
+and enables the socket. Docker DB runs it first when Docker is missing.
+---
+ bin/omarchy-install-docker         | 19 +++++++++++++++++++
+ bin/omarchy-install-docker-dbs     |  4 ++++
+ default/i18n/en/menu.json          |  3 +++
+ default/omarchy/omarchy-menu.jsonc |  1 +
+ install/config/firewall.sh         |  6 +++++-
+ 5 files changed, 32 insertions(+), 1 deletion(-)
+ create mode 100755 bin/omarchy-install-docker
+
+diff --git a/bin/omarchy-install-docker b/bin/omarchy-install-docker
+new file mode 100755
+index 000000000..acd80014c
+--- /dev/null
++++ b/bin/omarchy-install-docker
+@@ -0,0 +1,19 @@
++#!/bin/bash
++
++# omarchy:summary=Install Docker with Compose, Buildx, the Docker TUI and container firewall rules
++# omarchy:requires-sudo=true
++
++set -e
++
++omarchy-pkg-add docker docker-buildx docker-compose ufw-docker lazydocker
++
++# The same rules a preinstalled Docker gets at install time, so published
++# container ports stay behind UFW.
++sudo env PATH="$OMARCHY_PATH/bin:$PATH" OMARCHY_PATH="$OMARCHY_PATH" \
++  bash -eE -c 'source "$1"' bash "$OMARCHY_PATH/install/config/firewall.sh"
++
++sudo systemctl enable --now docker.socket
++omarchy-restart-hyprctl
++
++echo
++echo "Docker is installed. It runs under sudo; Setup > Security > Sudoless Docker removes the need for that."
+diff --git a/bin/omarchy-install-docker-dbs b/bin/omarchy-install-docker-dbs
+index 1a21b9485..86fe28f8a 100755
+--- a/bin/omarchy-install-docker-dbs
++++ b/bin/omarchy-install-docker-dbs
+@@ -3,6 +3,10 @@
+ # omarchy:summary=Install one of the supported databases in a Docker container with the suitable development options.
+ # omarchy:requires-sudo=true
+ 
++if omarchy-cmd-missing docker; then
++  omarchy-install-docker || exit 1
++fi
++
+ options=("MySQL" "PostgreSQL" "Redis" "MongoDB" "MariaDB" "MSSQL")
+ 
+ if (( $# == 0 )); then
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 1ea430ceb..a2e53bac1 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -894,6 +894,9 @@
+   "install.development.rails": {
+     "label": "Ruby on Rails"
+   },
++  "install.development.docker": {
++    "label": "Docker"
++  },
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 08ceef281..8ed8f1436 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -330,6 +330,7 @@
+   "install.gaming.heroic": {"icon":"󱓟","label":"Heroic (Epic Games)","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present heroic-games-launcher-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-heroic"},
+   "install.gaming.retro-launcher": {"icon":"󰯉","label":"RetroArch Game Launcher","action":"omarchy-games-retro-install"},
+   "install.development.rails": {"icon":"󰫏","label":"Ruby on Rails","disabled":"[[ -d $HOME/.local/share/mise/installs/ruby ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-dev-env ruby'"},
++  "install.development.docker": {"icon":"","label":"Docker","disabled":"omarchy-cmd-present docker","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker"},
+   "install.development.docker-dbs": {"icon":"","label":"Docker DB","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker-dbs"},
+   "install.development.javascript": {"icon":"","label":"JavaScript"},
+   "install.development.go": {"icon":"","label":"Go","disabled":"[[ -d $HOME/.local/share/mise/installs/go ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-dev-env go'"},
+diff --git a/install/config/firewall.sh b/install/config/firewall.sh
+index 5cd7bc531..a20a59cd7 100644
+--- a/install/config/firewall.sh
++++ b/install/config/firewall.sh
+@@ -50,7 +50,11 @@ if [[ ! -f $FIREWALL_STAMP || $(<"$FIREWALL_STAMP") != "$FIREWALL_RULES_VERSION"
+   ufw allow in proto udp from 172.16.0.0/12 to 172.17.0.1 port 53 comment 'allow-docker-dns'
+   ufw allow in proto udp from 192.168.0.0/16 to 172.17.0.1 port 53 comment 'allow-docker-dns'
+ 
+-  install_ufw_docker_rules
++  # Docker is installed on demand (omarchy-install-docker), which applies these
++  # rules then; without ufw-docker there are no containers to firewall.
++  if command -v ufw-docker >/dev/null; then
++    install_ufw_docker_rules
++  fi
+ 
+   mkdir -p "$(dirname "$FIREWALL_STAMP")"
+   printf '%s\n' "$FIREWALL_RULES_VERSION" >"$FIREWALL_STAMP"
+-- 
+2.56.1
+

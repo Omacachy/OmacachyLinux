@@ -1,0 +1,224 @@
+# Maintainer: omacachy
+# Omarchy's user defaults and desktop integration for a CachyOS host: the
+# allow-list in BOUNDARY.md. Unlike omarchy-settings it ships no boot,
+# initramfs, Snapper, sysctl, I/O, networking, PAM-policy or
+# os-release files, and its install script overwrites nothing CachyOS owns.
+# Its one boot-screen file is its own black Plymouth theme (BOUNDARY.md).
+# Build with tools/build-packages, which sets OMARCHY_SRC to the patched tree.
+pkgname=omacachy-settings
+_commit='@COMMIT@'
+pkgver=@PKGVER@
+pkgrel=1
+pkgdesc='Omarchy user defaults and desktop integration for CachyOS'
+arch=('x86_64')
+url='https://github.com/omacom/omarchy'
+license=('MIT')
+depends=('bash' 'curl' 'gum' 'sudo' 'hicolor-icon-theme' 'strata')
+makedepends=('imagemagick')
+provides=("omarchy-settings=${pkgver}" 'omarchy-security-functions')
+conflicts=('omarchy-settings' 'omarchy-settings-dev')
+backup=(
+  'etc/fastfetch/config.jsonc'
+  'etc/sddm.conf.d/10-theme.conf'
+  'etc/sddm.conf.d/10-wayland.conf'
+  'etc/systemd/logind.conf.d/10-ignore-power-button.conf'
+  'etc/systemd/logind.conf.d/20-inhibit-delay.conf'
+  'etc/systemd/user.conf.d/20-omarchy-nofile.conf'
+)
+install='omacachy-settings.install'
+
+if [[ -z ${OMARCHY_SRC:-} ]]; then
+  echo "omacachy-settings builds only from a patched Omarchy tree: set OMARCHY_SRC (tools/build-packages)" >&2
+  exit 1
+fi
+
+# /etc files omacachy ships, relative to the tree's etc/ (BOUNDARY.md section 3).
+_etc_allow=(
+  fastfetch/config.jsonc
+  mise/conf.d/omarchy.toml
+  mise/conf.d/omarchy-tools.toml
+  mise/conf.d/omarchy-agent-accounts.toml
+  pipewire/client.conf.d/50-omarchy-rtkit.conf
+  pipewire/jack.conf.d/50-omarchy-rtkit.conf
+  profile.d/omarchy.sh
+  sddm.conf.d/10-theme.conf
+  sddm.conf.d/10-wayland.conf
+  sudoers.d/omarchy-theme-browser
+  sudoers.d/omarchy-tzupdate
+  systemd/logind.conf.d/10-ignore-power-button.conf
+  systemd/logind.conf.d/20-inhibit-delay.conf
+  systemd/system/systemd-hibernate.service.d/10-omarchy-sddm-recover.conf
+  systemd/system/systemd-hybrid-sleep.service.d/10-omarchy-sddm-recover.conf
+  systemd/system/systemd-suspend.service.d/10-omarchy-sddm-recover.conf
+  systemd/system/systemd-suspend-then-hibernate.service.d/10-omarchy-sddm-recover.conf
+  systemd/user.conf.d/20-omarchy-nofile.conf
+  systemd/user/wayland-wm@hyprland.desktop.service.d/10-keep-shell.conf
+  tmpfiles.d/omarchy-nopasswd-sudo.conf
+  xdg/kitty/kitty.conf
+  xkb/rules/evdev
+  xkb/symbols/omarchy
+)
+
+# Session-level user units (default/systemd/user), shipped wherever the tree has them.
+_user_units=(
+  bt-agent.service
+  omarchy-sleep-lock.service
+  omarchy-recover-internal-monitor.service
+  omarchy-migrate-notify.service
+  omarchy-tailscale-receive.service
+  omarchy-fcitx5.service
+  omarchy-crash-watch.service
+  omarchy-speaker-tuning.service
+  omarchy-brightness-keyboard-auto.service
+  omarchy-usb-authorization.service
+  omarchy-thunderbolt-authorization.service
+  wireplumber.service.d/10-omarchy-camera-access.conf
+)
+
+package() {
+  local src="$OMARCHY_SRC" here="$startdir"
+  cd "$src"
+
+  # New users' defaults, and the tree existing users resync from.
+  install -d "$pkgdir/etc/skel/.config" "$pkgdir/usr/share/omarchy/config"
+  cp -a config/. "$pkgdir/etc/skel/.config/"
+  cp -a config/. "$pkgdir/usr/share/omarchy/config/"
+
+  # /etc: the allow-list only.
+  local path
+  for path in "${_etc_allow[@]}"; do
+    [[ -f etc/$path ]] || { echo "etc/$path is missing from the Omarchy tree" >&2; return 1; }
+    install -Dm644 "etc/$path" "$pkgdir/etc/$path"
+  done
+  chmod 0750 "$pkgdir/etc/sudoers.d"
+  chmod 0440 "$pkgdir/etc/sudoers.d"/*
+  install -Dm644 /dev/null "$pkgdir/etc/omarchy/desktop-only"
+  # omarchy-update-keyring refreshes these before the main upgrade.
+  # omacachy-keyring also puts [omacachy] first in pacman.conf, so the main
+  # upgrade of the same update already takes the curated packages.
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/omarchy-platform/keyrings" <<'KEYRINGS'
+cachyos-keyring
+omacachy-keyring
+KEYRINGS
+
+  # Desktop integration under /usr.
+  install -Dm644 default/uwsm/env.d/10-omarchy "$pkgdir/usr/share/uwsm/env.d/10-omarchy"
+  install -Dm644 default/environment.d/10-omarchy-fcitx.conf "$pkgdir/usr/lib/environment.d/10-omarchy-fcitx.conf"
+  install -Dm644 default/fontconfig/conf.avail/50-omarchy.conf "$pkgdir/usr/share/fontconfig/conf.avail/50-omarchy.conf"
+  install -d "$pkgdir/etc/fonts/conf.d"
+  ln -sfn /usr/share/fontconfig/conf.avail/50-omarchy.conf "$pkgdir/etc/fonts/conf.d/50-omarchy.conf"
+  install -Dm644 default/xdg-terminal-exec/hyprland-xdg-terminals.list "$pkgdir/usr/share/xdg-terminal-exec/hyprland-xdg-terminals.list"
+  install -Dm644 default/applications/mimeapps.list "$pkgdir/usr/share/applications/mimeapps.list"
+  local unit
+  for unit in "${_user_units[@]}"; do
+    [[ -f default/systemd/user/$unit ]] || continue
+    install -Dm644 "default/systemd/user/$unit" "$pkgdir/usr/lib/systemd/user/$unit"
+  done
+  ln -sfn omarchy-migrate-notify.service "$pkgdir/usr/lib/systemd/user/omarchy-update-user-notify.service"
+  install -Dm755 default/systemd/system-sleep/unmount-fuse "$pkgdir/usr/lib/systemd/system-sleep/unmount-fuse"
+
+  # Launchers and their icons.
+  install -d "$pkgdir/usr/share/omarchy/applications" "$pkgdir/etc/skel/.local/share/applications"
+  cp -a applications/. "$pkgdir/usr/share/omarchy/applications/"
+  rm -rf "$pkgdir/usr/share/omarchy/applications/icons"
+  cp applications/*.desktop "$pkgdir/etc/skel/.local/share/applications/"
+  if [[ -d applications/hidden ]] && compgen -G 'applications/hidden/*.desktop' >/dev/null; then
+    cp applications/hidden/*.desktop "$pkgdir/etc/skel/.local/share/applications/"
+  fi
+  local icon icon_name icon_id
+  for icon in applications/icons/*; do
+    [[ -f $icon ]] || continue
+    icon_name=$(basename "$icon")
+    icon_id=$(printf '%s\n' "${icon_name%.*}" | tr '[:upper:]' '[:lower:]' | sed 's/[^[:alnum:]]\+/-/g; s/^-//; s/-$//')
+    case "$icon_name" in
+      *.svg) install -Dm644 "$icon" "$pkgdir/usr/share/icons/hicolor/scalable/apps/$icon_id.svg" ;;
+      *)
+        install -d "$pkgdir/usr/share/icons/hicolor/256x256/apps" "$pkgdir/usr/share/icons/hicolor/48x48/apps"
+        magick "$icon" -thumbnail 256x256 -background transparent -gravity center -extent 256x256 "PNG32:$pkgdir/usr/share/icons/hicolor/256x256/apps/$icon_id.png"
+        magick "$icon" -thumbnail 48x48 -background transparent -gravity center -extent 48x48 "PNG32:$pkgdir/usr/share/icons/hicolor/48x48/apps/$icon_id.png"
+        ;;
+    esac
+  done
+
+  # default/ without the boot-stack templates the host owns.
+  install -d "$pkgdir/usr/share/omarchy/default"
+  cp -a default/. "$pkgdir/usr/share/omarchy/default/"
+  rm -rf "$pkgdir/usr/share/omarchy/default/"{limine,snapper,plymouth}
+
+  # Login: the SDDM theme and the Hyprland session it starts.
+  install -d "$pkgdir/usr/share/sddm/themes"
+  cp -a default/sddm/omarchy "$pkgdir/usr/share/sddm/themes/"
+  # Omacachy's logo above the login boxes (from
+  # branding/omacachy-mockup-transparent-01.png: magick -trim +repage -resize 800x).
+  install -Dm644 "$here/sddm-logo.png" "$pkgdir/usr/share/sddm/themes/omarchy/logo.png"
+
+  # A black boot splash of omacachy's own. omacachy-apply-desktop selects it
+  # when no Plymouth theme was chosen; Omarchy's Plymouth tree stays out.
+  install -Dm644 -t "$pkgdir/usr/share/plymouth/themes/omacachy-black" \
+    "$here/plymouth-omacachy-black/omacachy-black.plymouth" \
+    "$here/plymouth-omacachy-black/omacachy-black.script"
+  install -Dm644 default/sddm/hyprland.lua "$pkgdir/usr/share/sddm/hyprland.lua"
+  install -Dm644 default/wayland-sessions/omarchy.desktop "$pkgdir/usr/share/wayland-sessions/omarchy.desktop"
+
+  install -Dm644 default/fonts/omarchy/omarchy.ttf "$pkgdir/usr/share/fonts/omarchy/omarchy.ttf"
+
+  # Branding assets (no os-release: the system stays CachyOS).
+  install -Dm644 logo.txt "$pkgdir/usr/share/omarchy/logo.txt"
+  install -Dm644 logo.svg "$pkgdir/usr/share/omarchy/logo.svg"
+  install -Dm644 icon.txt "$pkgdir/usr/share/omarchy/icon.txt"
+  install -Dm644 icon.png "$pkgdir/usr/share/omarchy/icon.png"
+  install -Dm644 icon.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/omarchy.png"
+  install -Dm644 logo.txt "$pkgdir/etc/skel/.config/omarchy/branding/screensaver.txt"
+  install -Dm644 icon.txt "$pkgdir/etc/skel/.config/omarchy/branding/about.txt"
+
+  # Static per-user defaults.
+  install -Dm644 default/hypr/toggles/flags.lua "$pkgdir/etc/skel/.local/state/omarchy/toggles/hypr/flags.lua"
+  # Strata as the system file chooser for every user. Omarchy's
+  # hyprland-portals.conf already prefers FileChooser=strata;gtk; these are the
+  # two files `strata --install-portal` writes per user, as Strata's Nix
+  # package ships them system-wide.
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/xdg-desktop-portal/portals/strata.portal" <<'PORTAL'
+[portal]
+DBusName=org.freedesktop.impl.portal.desktop.strata
+Interfaces=org.freedesktop.impl.portal.FileChooser;
+PORTAL
+  install -Dm644 /dev/stdin "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.strata.service" <<'SERVICE'
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.strata
+Exec=/usr/bin/strata --portal
+SERVICE
+  install -Dm644 /dev/stdin "$pkgdir/etc/skel/.config/strata/settings.toml" <<'STRATA'
+mode = "omarchy"
+sidebar_order = ["home", "documents", "downloads", "trash", "network"]
+sidebar_show_recent = false
+sidebar_show_desktop = false
+sidebar_show_music = false
+sidebar_show_pictures = false
+sidebar_show_videos = false
+STRATA
+
+  # omacachy starts on small window gaps (Appearance > Windows > Window Gaps).
+  install -Dm644 default/hypr/toggles/window-gaps-small.lua "$pkgdir/etc/skel/.local/state/omarchy/toggles/hypr/window-gaps-small.lua"
+  install -Dm644 default/nautilus-python/extensions/transcode.py "$pkgdir/etc/skel/.local/share/nautilus-python/extensions/transcode.py"
+  install -Dm644 default/tensaku/state.toml "$pkgdir/etc/skel/.local/state/tensaku/state.toml"
+
+  # Omarchy's bashrc, which the install script puts in /etc/skel.
+  install -Dm644 default/bashrc "$pkgdir/usr/share/omarchy/etc-overrides/dot.bashrc"
+
+  # Temporary passwordless sudo grants and the library omarchy-update needs.
+  local helper
+  install -d "$pkgdir/usr/share/omarchy/bin"
+  for helper in omarchy-sudo-passwordless omarchy-security-functions; do
+    install -Dm755 "bin/$helper" "$pkgdir/usr/bin/$helper"
+    ln -s "/usr/bin/$helper" "$pkgdir/usr/share/omarchy/bin/$helper"
+  done
+  install -Dm644 default/libalpm/hooks/05-omarchy-passwordless-revoke.hook "$pkgdir/usr/share/libalpm/hooks/05-omarchy-passwordless-revoke.hook"
+
+  # Support binaries Omarchy keeps here.
+  install -Dm755 bin/omarchy-upload-log "$pkgdir/usr/bin/omarchy-upload-log"
+  install -Dm755 bin/omarchy-debug "$pkgdir/usr/bin/omarchy-debug"
+  install -Dm755 bin/omarchy-debug-idle "$pkgdir/usr/bin/omarchy-debug-idle"
+
+  install -Dm755 "$here/bin/omacachy-apply-desktop" "$pkgdir/usr/bin/omacachy-apply-desktop"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

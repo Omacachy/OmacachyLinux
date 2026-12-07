@@ -1,0 +1,1650 @@
+From 7b57827732af37108b95d9501dd0365a9a0025e6 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 22:52:56 +0900
+Subject: [PATCH 31/46] Offer the VS Code family under Install > Editor
+
+Install > Editor lists VSCode, VSCode Insiders, VSCodium and VSCodium
+Insiders, through one installer that takes the variant, plus Neovim and
+Micro. Cursor, Zed, Sublime Text, Helix, Vim and Emacs are no longer
+offered. The installer keeps existing settings and launch arguments
+instead of replacing them.
+---
+ bin/omarchy-install-editor-vscode  | 66 ++++++++++++++++++++++++++----
+ default/i18n/ar/menu.json          | 18 --------
+ default/i18n/bg/menu.json          | 18 --------
+ default/i18n/bn/menu.json          | 18 --------
+ default/i18n/ca/menu.json          | 18 --------
+ default/i18n/cs/menu.json          | 18 --------
+ default/i18n/da/menu.json          | 18 --------
+ default/i18n/de/menu.json          | 18 --------
+ default/i18n/el/menu.json          | 18 --------
+ default/i18n/en/menu.json          | 33 +++++++--------
+ default/i18n/es-MX/menu.json       | 18 --------
+ default/i18n/et/menu.json          | 18 --------
+ default/i18n/fa/menu.json          | 18 --------
+ default/i18n/fi/menu.json          | 18 --------
+ default/i18n/fil/menu.json         | 18 --------
+ default/i18n/fr/menu.json          | 18 --------
+ default/i18n/ga/menu.json          | 18 --------
+ default/i18n/he/menu.json          | 18 --------
+ default/i18n/hi/menu.json          | 18 --------
+ default/i18n/hr/menu.json          | 18 --------
+ default/i18n/hu/menu.json          | 18 --------
+ default/i18n/id/menu.json          | 18 --------
+ default/i18n/is/menu.json          | 18 --------
+ default/i18n/it/menu.json          | 18 --------
+ default/i18n/ja/menu.json          | 18 --------
+ default/i18n/ko/menu.json          | 18 --------
+ default/i18n/lt/menu.json          | 18 --------
+ default/i18n/lv/menu.json          | 18 --------
+ default/i18n/ms/menu.json          | 18 --------
+ default/i18n/nl/menu.json          | 18 --------
+ default/i18n/no/menu.json          | 18 --------
+ default/i18n/pl/menu.json          | 18 --------
+ default/i18n/pt-BR/menu.json       | 18 --------
+ default/i18n/pt/menu.json          | 18 --------
+ default/i18n/ro/menu.json          | 18 --------
+ default/i18n/ru/menu.json          | 18 --------
+ default/i18n/si/menu.json          | 18 --------
+ default/i18n/sk/menu.json          | 18 --------
+ default/i18n/sl/menu.json          | 18 --------
+ default/i18n/sr/menu.json          | 18 --------
+ default/i18n/sv/menu.json          | 18 --------
+ default/i18n/sw/menu.json          | 18 --------
+ default/i18n/ta/menu.json          | 18 --------
+ default/i18n/th/menu.json          | 18 --------
+ default/i18n/tr/menu.json          | 18 --------
+ default/i18n/uk/menu.json          | 18 --------
+ default/i18n/ur/menu.json          | 18 --------
+ default/i18n/uz/menu.json          | 18 --------
+ default/i18n/vi/menu.json          | 18 --------
+ default/i18n/zh-CN/menu.json       | 18 --------
+ default/i18n/zh-TW/menu.json       | 18 --------
+ default/omarchy/omarchy-menu.jsonc | 13 +++---
+ 52 files changed, 78 insertions(+), 916 deletions(-)
+
+diff --git a/bin/omarchy-install-editor-vscode b/bin/omarchy-install-editor-vscode
+index 2705fc107..e3dfb16be 100755
+--- a/bin/omarchy-install-editor-vscode
++++ b/bin/omarchy-install-editor-vscode
+@@ -1,13 +1,42 @@
+ #!/bin/bash
+ 
+-# omarchy:summary=Install VS Code and configure Omarchy defaults for secrets, updates, and theme
++# omarchy:summary=Install VS Code, VS Code Insiders, VSCodium or VSCodium Insiders with Omarchy defaults for secrets, updates, and theme
++# omarchy:args=[vscode|vscode-insiders|vscodium|vscodium-insiders]
+ 
+-echo "Installing VSCode..."
+-omarchy-pkg-add visual-studio-code-bin
++set -e
+ 
+-mkdir -p ~/.vscode ~/.config/Code/User
++variant=${1:-vscode}
++case $variant in
++vscode)
++  name="VSCode"; package=visual-studio-code-bin; aur=false; command=code; desktop_id=code
++  config="$HOME/.config/Code/User"; argv_dir="$HOME/.vscode" ;;
++vscode-insiders)
++  name="VSCode Insiders"; package=visual-studio-code-insiders-bin; aur=true; command=code-insiders; desktop_id=code-insiders
++  config="$HOME/.config/Code - Insiders/User"; argv_dir="$HOME/.vscode-insiders" ;;
++vscodium)
++  name="VSCodium"; package=vscodium; aur=false; command=codium; desktop_id=vscodium
++  config="$HOME/.config/VSCodium/User"; argv_dir="$HOME/.vscode-oss" ;;
++vscodium-insiders)
++  name="VSCodium Insiders"; package=vscodium-insiders-bin; aur=true; command=codium-insiders; desktop_id=vscodium-insiders
++  config=""; argv_dir="" ;;
++*)
++  echo "Usage: omarchy-install-editor-vscode [vscode|vscode-insiders|vscodium|vscodium-insiders]" >&2
++  exit 1
++  ;;
++esac
+ 
+-cat > ~/.vscode/argv.json << 'EOF'
++echo "Installing $name..."
++if [[ $aur == true ]]; then
++  omarchy-pkg-aur-add "$package"
++else
++  omarchy-pkg-add "$package"
++fi
++
++if [[ -n $argv_dir ]]; then
++  mkdir -p "$argv_dir"
++  # Keep the user's own launch arguments once they have some.
++  if [[ ! -f $argv_dir/argv.json ]]; then
++    cat >"$argv_dir/argv.json" <<'EOF'
+ // This configuration file allows you to pass permanent command line arguments to VS Code.
+ // Only a subset of arguments is currently supported to reduce the likelihood of breaking
+ // the installation.
+@@ -19,11 +48,30 @@ cat > ~/.vscode/argv.json << 'EOF'
+   "password-store":"gnome-libsecret"
+ }
+ EOF
++  fi
++fi
+ 
+-# Ensure VSC's own auto-update feature is turned off
+-printf '{\n  "update.mode": "none"\n}\n' > ~/.config/Code/User/settings.json
++if [[ -n $config ]]; then
++  mkdir -p "$config"
++  # pacman updates it, so the editor's own updater stays off. Settings the
++  # user already has are theirs: a reinstall doesn't replace them.
++  if [[ ! -f $config/settings.json ]]; then
++    printf '{\n  "update.mode": "none"\n}\n' >"$config/settings.json"
++  fi
++fi
+ 
+-# Apply Omarchy theme to VSCode
++# Apply the Omarchy theme to every VS Code family editor installed.
+ omarchy-theme-set-vscode
+ 
+-setsid uwsm-app -- gtk-launch code >/dev/null 2>&1 &
++# Open it through its desktop entry, as Omarchy launches apps. The AUR
++# Insiders builds name theirs at build time, so one that isn't where expected
++# opens by command instead.
++case $variant in
++*-insiders)
++  if [[ ! -f /usr/share/applications/$desktop_id.desktop ]]; then
++    setsid uwsm-app -- "$command" >/dev/null 2>&1 &
++    exit 0
++  fi
++  ;;
++esac
++setsid uwsm-app -- gtk-launch "$desktop_id" >/dev/null 2>&1 &
+diff --git a/default/i18n/ar/menu.json b/default/i18n/ar/menu.json
+index e56bb129d..366e8087e 100644
+--- a/default/i18n/ar/menu.json
++++ b/default/i18n/ar/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/bg/menu.json b/default/i18n/bg/menu.json
+index 0bb8aa7d0..5a296a448 100644
+--- a/default/i18n/bg/menu.json
++++ b/default/i18n/bg/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/bn/menu.json b/default/i18n/bn/menu.json
+index a258cd02d..2ca2867a3 100644
+--- a/default/i18n/bn/menu.json
++++ b/default/i18n/bn/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ca/menu.json b/default/i18n/ca/menu.json
+index 9a862d743..6d95b49cc 100644
+--- a/default/i18n/ca/menu.json
++++ b/default/i18n/ca/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/cs/menu.json b/default/i18n/cs/menu.json
+index fd5963643..1e508b67c 100644
+--- a/default/i18n/cs/menu.json
++++ b/default/i18n/cs/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/da/menu.json b/default/i18n/da/menu.json
+index e8d525463..f07f27fac 100644
+--- a/default/i18n/da/menu.json
++++ b/default/i18n/da/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/de/menu.json b/default/i18n/de/menu.json
+index 063876a15..99076ba8c 100644
+--- a/default/i18n/de/menu.json
++++ b/default/i18n/de/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/el/menu.json b/default/i18n/el/menu.json
+index 6858d3236..42596e5b2 100644
+--- a/default/i18n/el/menu.json
++++ b/default/i18n/el/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 18fe95016..7d4beee03 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -714,24 +714,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+@@ -1169,5 +1151,20 @@
+   },
+   "install.ai.local.stability-matrix": {
+     "label": "Stability Matrix"
++  },
++  "install.editor.vscode-insiders": {
++    "label": "VSCode Insiders"
++  },
++  "install.editor.vscodium": {
++    "label": "VSCodium"
++  },
++  "install.editor.vscodium-insiders": {
++    "label": "VSCodium Insiders"
++  },
++  "install.editor.neovim": {
++    "label": "Neovim"
++  },
++  "install.editor.micro": {
++    "label": "Micro"
+   }
+ }
+diff --git a/default/i18n/es-MX/menu.json b/default/i18n/es-MX/menu.json
+index 46af28085..df1107143 100644
+--- a/default/i18n/es-MX/menu.json
++++ b/default/i18n/es-MX/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/et/menu.json b/default/i18n/et/menu.json
+index 4a8c1f035..a3959d3cb 100644
+--- a/default/i18n/et/menu.json
++++ b/default/i18n/et/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/fa/menu.json b/default/i18n/fa/menu.json
+index 5379bd668..02ac97a32 100644
+--- a/default/i18n/fa/menu.json
++++ b/default/i18n/fa/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/fi/menu.json b/default/i18n/fi/menu.json
+index c1cbf23ab..8e6ec95d0 100644
+--- a/default/i18n/fi/menu.json
++++ b/default/i18n/fi/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/fil/menu.json b/default/i18n/fil/menu.json
+index 98926e9d2..1732ccaa3 100644
+--- a/default/i18n/fil/menu.json
++++ b/default/i18n/fil/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/fr/menu.json b/default/i18n/fr/menu.json
+index bba741668..faf1f8bc2 100644
+--- a/default/i18n/fr/menu.json
++++ b/default/i18n/fr/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ga/menu.json b/default/i18n/ga/menu.json
+index 00e7e7113..3194a28b4 100644
+--- a/default/i18n/ga/menu.json
++++ b/default/i18n/ga/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/he/menu.json b/default/i18n/he/menu.json
+index 20c3de9eb..907c006e1 100644
+--- a/default/i18n/he/menu.json
++++ b/default/i18n/he/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/hi/menu.json b/default/i18n/hi/menu.json
+index 334e1ffdc..cac98bfc6 100644
+--- a/default/i18n/hi/menu.json
++++ b/default/i18n/hi/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/hr/menu.json b/default/i18n/hr/menu.json
+index 54895d498..fbbbfbaa2 100644
+--- a/default/i18n/hr/menu.json
++++ b/default/i18n/hr/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/hu/menu.json b/default/i18n/hu/menu.json
+index 154ca41fb..4a4a5084f 100644
+--- a/default/i18n/hu/menu.json
++++ b/default/i18n/hu/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/id/menu.json b/default/i18n/id/menu.json
+index 3710e6686..560e79665 100644
+--- a/default/i18n/id/menu.json
++++ b/default/i18n/id/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/is/menu.json b/default/i18n/is/menu.json
+index c955e2ea3..bf67377f6 100644
+--- a/default/i18n/is/menu.json
++++ b/default/i18n/is/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/it/menu.json b/default/i18n/it/menu.json
+index 5476d85d5..26075add0 100644
+--- a/default/i18n/it/menu.json
++++ b/default/i18n/it/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ja/menu.json b/default/i18n/ja/menu.json
+index 2f796140b..1505bdde1 100644
+--- a/default/i18n/ja/menu.json
++++ b/default/i18n/ja/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ko/menu.json b/default/i18n/ko/menu.json
+index 3610be83d..cd4847d34 100644
+--- a/default/i18n/ko/menu.json
++++ b/default/i18n/ko/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/lt/menu.json b/default/i18n/lt/menu.json
+index 158698bb2..1b0720d22 100644
+--- a/default/i18n/lt/menu.json
++++ b/default/i18n/lt/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/lv/menu.json b/default/i18n/lv/menu.json
+index d987ecbba..8f0415d56 100644
+--- a/default/i18n/lv/menu.json
++++ b/default/i18n/lv/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ms/menu.json b/default/i18n/ms/menu.json
+index 64b3514d2..ca2637cb0 100644
+--- a/default/i18n/ms/menu.json
++++ b/default/i18n/ms/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/nl/menu.json b/default/i18n/nl/menu.json
+index 046d4570b..f259b4fb0 100644
+--- a/default/i18n/nl/menu.json
++++ b/default/i18n/nl/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/no/menu.json b/default/i18n/no/menu.json
+index 3f0f535f2..fbb1c275d 100644
+--- a/default/i18n/no/menu.json
++++ b/default/i18n/no/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/pl/menu.json b/default/i18n/pl/menu.json
+index 84f61c949..7ba030c5b 100644
+--- a/default/i18n/pl/menu.json
++++ b/default/i18n/pl/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/pt-BR/menu.json b/default/i18n/pt-BR/menu.json
+index 5859d2f4a..7f6c8e476 100644
+--- a/default/i18n/pt-BR/menu.json
++++ b/default/i18n/pt-BR/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/pt/menu.json b/default/i18n/pt/menu.json
+index ba69098bf..3513f1682 100644
+--- a/default/i18n/pt/menu.json
++++ b/default/i18n/pt/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ro/menu.json b/default/i18n/ro/menu.json
+index 0c748a152..5affc58d3 100644
+--- a/default/i18n/ro/menu.json
++++ b/default/i18n/ro/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ru/menu.json b/default/i18n/ru/menu.json
+index 1a7d2060d..2a2ba9457 100644
+--- a/default/i18n/ru/menu.json
++++ b/default/i18n/ru/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/si/menu.json b/default/i18n/si/menu.json
+index 23ffdf6b6..a0043b116 100644
+--- a/default/i18n/si/menu.json
++++ b/default/i18n/si/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/sk/menu.json b/default/i18n/sk/menu.json
+index 43c695027..64acb854f 100644
+--- a/default/i18n/sk/menu.json
++++ b/default/i18n/sk/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/sl/menu.json b/default/i18n/sl/menu.json
+index 020df2e60..7e78b7c46 100644
+--- a/default/i18n/sl/menu.json
++++ b/default/i18n/sl/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/sr/menu.json b/default/i18n/sr/menu.json
+index ab4bbf55c..d78d41122 100644
+--- a/default/i18n/sr/menu.json
++++ b/default/i18n/sr/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/sv/menu.json b/default/i18n/sv/menu.json
+index b89b26b2a..ef91a9036 100644
+--- a/default/i18n/sv/menu.json
++++ b/default/i18n/sv/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/sw/menu.json b/default/i18n/sw/menu.json
+index 24b5ffa5b..082a3bfa4 100644
+--- a/default/i18n/sw/menu.json
++++ b/default/i18n/sw/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ta/menu.json b/default/i18n/ta/menu.json
+index 6baf410ca..a05890ff9 100644
+--- a/default/i18n/ta/menu.json
++++ b/default/i18n/ta/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/th/menu.json b/default/i18n/th/menu.json
+index 9bbe61b03..45c4661b0 100644
+--- a/default/i18n/th/menu.json
++++ b/default/i18n/th/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/tr/menu.json b/default/i18n/tr/menu.json
+index 528f9ccf6..905349ab7 100644
+--- a/default/i18n/tr/menu.json
++++ b/default/i18n/tr/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/uk/menu.json b/default/i18n/uk/menu.json
+index 995ffce33..465d47fc7 100644
+--- a/default/i18n/uk/menu.json
++++ b/default/i18n/uk/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/ur/menu.json b/default/i18n/ur/menu.json
+index 5cf4d502a..8f1ac7e78 100644
+--- a/default/i18n/ur/menu.json
++++ b/default/i18n/ur/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/uz/menu.json b/default/i18n/uz/menu.json
+index 887fd309b..3a6d5b35f 100644
+--- a/default/i18n/uz/menu.json
++++ b/default/i18n/uz/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/vi/menu.json b/default/i18n/vi/menu.json
+index d16b256d1..061123ec4 100644
+--- a/default/i18n/vi/menu.json
++++ b/default/i18n/vi/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/zh-CN/menu.json b/default/i18n/zh-CN/menu.json
+index e33a6a3b4..2b9ff9a91 100644
+--- a/default/i18n/zh-CN/menu.json
++++ b/default/i18n/zh-CN/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/i18n/zh-TW/menu.json b/default/i18n/zh-TW/menu.json
+index a8ce8f3c4..a133a71ac 100644
+--- a/default/i18n/zh-TW/menu.json
++++ b/default/i18n/zh-TW/menu.json
+@@ -583,24 +583,6 @@
+   "install.editor.vscode": {
+     "label": "VSCode"
+   },
+-  "install.editor.cursor": {
+-    "label": "Cursor"
+-  },
+-  "install.editor.zed": {
+-    "label": "Zed"
+-  },
+-  "install.editor.sublime": {
+-    "label": "Sublime Text"
+-  },
+-  "install.editor.helix": {
+-    "label": "Helix"
+-  },
+-  "install.editor.vim": {
+-    "label": "Vim"
+-  },
+-  "install.editor.emacs": {
+-    "label": "Emacs"
+-  },
+   "install.terminal.alacritty": {
+     "label": "Alacritty"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 46a170b63..969991f4c 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -279,13 +279,12 @@
+   "install.browser.brave-origin": {"icon":"","label":"Brave Origin","disabled":"omarchy-pkg-present brave-origin-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser brave-origin'"},
+   "install.browser.firefox": {"icon":"","label":"Firefox","disabled":"omarchy-pkg-present firefox","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser firefox'"},
+   "install.browser.zen": {"icon":"󰖟","label":"Zen","disabled":"omarchy-pkg-present zen-browser-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser zen'"},
+-  "install.editor.vscode": {"icon":"","label":"VSCode","disabled":"omarchy-pkg-present visual-studio-code-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-vscode"},
+-  "install.editor.cursor": {"icon":"","iconFont":"omarchy","label":"Cursor","when":"omarchy-region-global","disabled":"omarchy-pkg-present cursor-bin","action":"omarchy-install-and-launch Cursor cursor-bin cursor"},
+-  "install.editor.zed": {"icon":"","label":"Zed","disabled":"omarchy-pkg-present zed","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-zed"},
+-  "install.editor.sublime": {"icon":"","label":"Sublime Text","disabled":"omarchy-pkg-present sublime-text-4","action":"omarchy-install-and-launch 'Sublime Text' sublime-text-4 sublime_text"},
+-  "install.editor.helix": {"icon":"","label":"Helix","disabled":"omarchy-pkg-present helix","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-helix"},
+-  "install.editor.vim": {"icon":"","label":"Vim","disabled":"omarchy-pkg-present vim","action":"omarchy-install-app Vim vim"},
+-  "install.editor.emacs": {"icon":"","label":"Emacs","disabled":"omarchy-pkg-present omarchy-emacs","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-editor-emacs"},
++  "install.editor.vscode": {"icon":"","label":"VSCode","disabled":"omarchy-pkg-present visual-studio-code-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-editor-vscode vscode'"},
++  "install.editor.vscode-insiders": {"icon":"","label":"VSCode Insiders","disabled":"omarchy-pkg-present visual-studio-code-insiders-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-editor-vscode vscode-insiders'"},
++  "install.editor.vscodium": {"icon":"","label":"VSCodium","disabled":"omarchy-pkg-present vscodium","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-editor-vscode vscodium'"},
++  "install.editor.vscodium-insiders": {"icon":"","label":"VSCodium Insiders","disabled":"omarchy-pkg-present vscodium-insiders-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-editor-vscode vscodium-insiders'"},
++  "install.editor.neovim": {"icon":"","label":"Neovim","disabled":"omarchy-pkg-present neovim","action":"omarchy-install-app Neovim neovim"},
++  "install.editor.micro": {"icon":"","label":"Micro","disabled":"omarchy-pkg-present micro","action":"omarchy-install-app Micro micro"},
+   "install.terminal.alacritty": {"icon":"","label":"Alacritty","disabled":"omarchy-pkg-present alacritty","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal alacritty'"},
+   "install.terminal.foot": {"icon":"","label":"Foot","disabled":"omarchy-pkg-present foot","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal foot'"},
+   "install.terminal.ghostty": {"icon":"","label":"Ghostty","disabled":"omarchy-pkg-present ghostty","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal ghostty'"},
+-- 
+2.56.1
+

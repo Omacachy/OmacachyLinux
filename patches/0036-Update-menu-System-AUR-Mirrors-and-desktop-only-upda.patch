@@ -1,0 +1,65 @@
+From 0f6df92d05c15ea4dbb06e0229b8cff119aee5b7 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 23:31:24 +0900
+Subject: [PATCH 36/46] Update menu: System, AUR, Mirrors, and desktop-only
+ update check
+
+---
+ bin/omarchy-update-available       | 5 +++--
+ default/i18n/en/menu.json          | 8 +++++++-
+ default/omarchy/omarchy-menu.jsonc | 4 +++-
+ 3 files changed, 13 insertions(+), 4 deletions(-)
+
+diff --git a/bin/omarchy-update-available b/bin/omarchy-update-available
+index eb185c170..c1ab286aa 100755
+--- a/bin/omarchy-update-available
++++ b/bin/omarchy-update-available
+@@ -28,8 +28,9 @@ elif pacman -Qq omarchy >/dev/null 2>&1; then
+ fi
+ 
+ # Until the first omarchy update, any package counts: a machine installed from
+-# older media needs one even when Omarchy's own package is current.
+-if ! omarchy-done check first-update; then
++# older media needs one even when Omarchy's own package is current. Desktop-only
++# rolling installs also report all pending system package updates.
++if ! omarchy-done check first-update || omarchy-desktop-only 2>/dev/null; then
+   mapfile -t pending < <(checkupdates --nocolor 2>/dev/null || true)
+   updates+=("${pending[@]}")
+ elif [[ -n $package ]]; then
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 3f2ba7724..0bd34241a 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -965,7 +965,13 @@
+     "label": "Phoenix"
+   },
+   "update.omarchy": {
+-    "label": "Omarchy"
++    "label": "System"
++  },
++  "update.aur": {
++    "label": "AUR"
++  },
++  "update.mirrors": {
++    "label": "Mirrors"
+   },
+   "update.channel": {
+     "label": "Channel"
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index b320dd25f..bd897f394 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -396,7 +396,9 @@
+   "remove.development.elixir.phoenix": {"icon":"","label":"Phoenix","when":"[[ -d $HOME/.local/share/mise/installs/elixir ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-remove-dev-env phoenix'"},
+ 
+   // Update
+-  "update.omarchy": {"icon":"","iconFont":"omarchy","label":"Omarchy","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
++  "update.omarchy": {"icon":"","iconFont":"omarchy","label":"System","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
++  "update.aur": {"icon":"󰣇","label":"AUR","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update-aur-pkgs"},
++  "update.mirrors": {"icon":"󰓦","label":"Mirrors","when":"omarchy-cmd-present cachyos-rate-mirrors","action":"omarchy-launch-floating-terminal-with-presentation 'sudo cachyos-rate-mirrors'"},
+   "update.channel": {"icon":"󰔫","when":"! omarchy-desktop-only","label":"Channel"},
+   "update.kernel": {"icon":"","label":"Kernel","when":"! omarchy-desktop-only && (( $(omarchy-kernel list | wc -l) > 1 ))","provider":"kernels"},
+   "update.config": {"icon":"","label":"Config","title":"Reset to default"},
+-- 
+2.56.1
+

@@ -1,0 +1,92 @@
+From 6cd37e809ac2e2bfaf0c8bf5eeefc22b7e58cd16 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 15:27:44 +0900
+Subject: [PATCH 06/46] Offer Ungoogled Chromium as an installable browser
+
+ungoogled-chromium-bin (CachyOS repo, x86_64) ships Arch's chromium
+launcher, chromium.desktop and the chromium profile, so it takes the
+same policy directory, flags file and theming as Chromium. The two
+conflict: each menu entry is disabled while either is installed, and
+the installer refuses rather than replace an installed Chromium.
+---
+ bin/omarchy-install-browser        | 20 ++++++++++++++++++--
+ default/i18n/en/menu.json          |  3 +++
+ default/omarchy/omarchy-menu.jsonc |  3 ++-
+ 3 files changed, 23 insertions(+), 3 deletions(-)
+
+diff --git a/bin/omarchy-install-browser b/bin/omarchy-install-browser
+index 0651a6c38..658d52615 100755
+--- a/bin/omarchy-install-browser
++++ b/bin/omarchy-install-browser
+@@ -1,7 +1,7 @@
+ #!/bin/bash
+ 
+ # omarchy:summary=Install a supported browser
+-# omarchy:args=<chromium|chrome|brave|brave-origin|edge|firefox|zen>
++# omarchy:args=<chromium|ungoogled-chromium|chrome|brave|brave-origin|edge|firefox|zen>
+ # omarchy:examples=omarchy install browser chromium | omarchy install browser firefox
+ 
+ set -e
+@@ -55,6 +55,22 @@ chromium)
+   omarchy-lifecycle-dispatch post-install chromium
+   announce_browser_installed "Chromium"
+   ;;
++ungoogled-chromium)
++  # It is packaged as chromium (same launcher, flags file, desktop entry and
++  # profile), so everything set up for Chromium applies, and the two conflict.
++  if omarchy-pkg-present chromium; then
++    echo "Chromium is installed, and Ungoogled Chromium would replace it. Remove it first with: omarchy pkg drop chromium" >&2
++    exit 1
++  fi
++  echo "Installing Ungoogled Chromium..."
++  omarchy-pkg-add ungoogled-chromium-bin
++
++  setup_chromium_policy_directory /etc/chromium/policies/managed
++  copy_chromium_flags ~/.config/chromium-flags.conf
++  omarchy-theme-set-browser
++  omarchy-lifecycle-dispatch post-install chromium
++  announce_browser_installed "Ungoogled Chromium"
++  ;;
+ chrome)
+   echo "Installing Chrome..."
+   omarchy-pkg-add google-chrome
+@@ -116,7 +132,7 @@ zen)
+   announce_browser_installed "Zen"
+   ;;
+ *)
+-  echo "Usage: omarchy-install-browser <chromium|chrome|brave|brave-origin|edge|firefox|zen>"
++  echo "Usage: omarchy-install-browser <chromium|ungoogled-chromium|chrome|brave|brave-origin|edge|firefox|zen>"
+   exit 1
+   ;;
+ esac
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index ba03dd15d..1ea430ceb 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -729,6 +729,9 @@
+   "install.browser.chromium": {
+     "label": "Chromium"
+   },
++  "install.browser.ungoogled-chromium": {
++    "label": "Ungoogled Chromium"
++  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index fd30af95f..08ceef281 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -274,7 +274,8 @@
+   "install.windows": {"icon":"󰍲","label":"Windows","when":"omarchy-hw-x86","disabled":"[[ -f $HOME/.local/share/applications/windows-vm.desktop ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm install'"},
+   "install.aur": {"icon":"󰣇","label":"AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-aur-install"},
+   "install.preinstalls": {"icon":"󰏓","label":"Preinstalls","disabled":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-preinstalls"},
+-  "install.browser.chromium": {"icon":"","label":"Chromium","disabled":"omarchy-pkg-present chromium","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chromium'"},
++  "install.browser.chromium": {"icon":"","label":"Chromium","disabled":"omarchy-pkg-present chromium || omarchy-pkg-present ungoogled-chromium-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chromium'"},
++  "install.browser.ungoogled-chromium": {"icon":"","label":"Ungoogled Chromium","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present chromium || omarchy-pkg-present ungoogled-chromium-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser ungoogled-chromium'"},
+   "install.browser.chrome": {"icon":"","label":"Chrome","disabled":"omarchy-pkg-present google-chrome","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chrome'"},
+   "install.browser.edge": {"icon":"󰇩","label":"Edge","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present microsoft-edge-stable-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser edge'"},
+   "install.browser.brave": {"icon":"","label":"Brave","disabled":"omarchy-pkg-present brave-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser brave'"},
+-- 
+2.56.1
+

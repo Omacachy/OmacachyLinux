@@ -1,0 +1,62 @@
+From 6e37f99c6ae37024653dcbb12e9cd684f545ad46 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Fri, 27 Nov 2026 14:38:26 +0900
+Subject: [PATCH] Move NVIDIA Settings from the App Grid to Setup > Config >
+ System
+
+---
+ default/i18n/en/menu.json           | 3 +++
+ default/omarchy/hidden-applications | 1 +
+ default/omarchy/omarchy-menu.jsonc  | 1 +
+ migrations/1795800000.sh            | 4 ++++
+ 4 files changed, 9 insertions(+)
+ create mode 100644 migrations/1795800000.sh
+
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index d1d29d3..7807104 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -636,6 +636,9 @@
+   "setup.config.system.scx-manager": {
+     "label": "SchedExt Manager"
+   },
++  "setup.config.system.nvidia-settings": {
++    "label": "NVIDIA Settings"
++  },
+   "remove.factory-reset": {
+     "label": "Factory Reset"
+   },
+diff --git a/default/omarchy/hidden-applications b/default/omarchy/hidden-applications
+index b50a444..4960ad1 100644
+--- a/default/omarchy/hidden-applications
++++ b/default/omarchy/hidden-applications
+@@ -5,3 +5,4 @@ org.cachyos.KernelManager.desktop
+ com.shellyorg.shelly.desktop
+ btrfs-assistant.desktop
+ org.cachyos.scx-manager.desktop
++nvidia-settings.desktop
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index f4f9147..42c3fc4 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -231,6 +231,7 @@
+   "setup.config.storage.btrfs-assistant": {"icon":"󰋊","label":"Btrfs Assistant","when":"omarchy-cmd-present btrfs-assistant","action":"setsid uwsm-app -- btrfs-assistant"},
+   "setup.config.system": {"icon":"󰍛","label":"System"},
+   "setup.config.system.scx-manager": {"icon":"󰍛","label":"SchedExt Manager","when":"omarchy-cmd-present scx-manager","action":"setsid uwsm-app -- scx-manager"},
++  "setup.config.system.nvidia-settings": {"icon":"","label":"NVIDIA Settings","when":"omarchy-cmd-present nvidia-settings","action":"setsid uwsm-app -- nvidia-settings"},
+   "setup.keyboard": {"icon":"","label":"Keyboard"},
+   "setup.keyboard.keybindings": {"icon":"","label":"Keybindings","when":"[[ -f ~/.config/hypr/bindings.lua ]]","action":"omarchy-launch-editor \"$HOME/.config/hypr/bindings.lua\""},
+   "setup.keyboard.inputs": {"icon":"","label":"Keyboard Inputs","action":"omarchy-setup-keyboard"},
+diff --git a/migrations/1795800000.sh b/migrations/1795800000.sh
+new file mode 100644
+index 0000000..f385948
+--- /dev/null
++++ b/migrations/1795800000.sh
+@@ -0,0 +1,4 @@
++echo "Keep NVIDIA Settings out of the App Grid"
++
++# It opens from Setup > Config > System instead.
++omarchy-refresh-applications
+-- 
+2.56.1
+

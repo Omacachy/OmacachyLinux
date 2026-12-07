@@ -1,0 +1,96 @@
+From 0167d905205b65ef8bda02ab5b94a5799986f5f1 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Sat, 28 Nov 2026 16:00:26 +0900
+Subject: [PATCH] Add Install > Cloud and GitHub CLI under Install >
+ Development
+
+Install > Cloud, between AI and Development: Google Cloud CLI (google-cloud-cli),
+Firebase CLI (mise's firebase, the official standalone binary), AWS CLI
+(aws-cli-v2) and Azure CLI (azure-cli). Install > Development gets GitHub CLI
+(github-cli). Each row is greyed out once its command is on PATH.
+---
+ bin/omarchy-install-cloud-firebase | 11 +++++++++++
+ default/i18n/en/menu.json          | 18 ++++++++++++++++++
+ default/omarchy/omarchy-menu.jsonc |  6 ++++++
+ 3 files changed, 35 insertions(+)
+ create mode 100755 bin/omarchy-install-cloud-firebase
+
+diff --git a/bin/omarchy-install-cloud-firebase b/bin/omarchy-install-cloud-firebase
+new file mode 100755
+index 000000000..ee4ed936f
+--- /dev/null
++++ b/bin/omarchy-install-cloud-firebase
+@@ -0,0 +1,11 @@
++#!/bin/bash
++
++# omarchy:summary=Install the Firebase CLI
++# omarchy:hidden=true
++
++set -e
++
++echo "Installing Firebase CLI..."
++mise use -g firebase
++echo
++echo "Firebase CLI installed. Run: firebase"
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 3c0f6d24b..db9eb55f8 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -1291,5 +1291,23 @@
+   },
+   "install.style.aether": {
+     "label": "Aether"
++  },
++  "install.cloud": {
++    "label": "Cloud"
++  },
++  "install.cloud.gcloud": {
++    "label": "Google Cloud CLI"
++  },
++  "install.cloud.firebase": {
++    "label": "Firebase CLI"
++  },
++  "install.cloud.aws": {
++    "label": "AWS CLI"
++  },
++  "install.cloud.azure": {
++    "label": "Azure CLI"
++  },
++  "install.development.github": {
++    "label": "GitHub CLI"
+   }
+ }
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 4e744472b..38acdcf3a 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -287,6 +287,7 @@
+   "install.package.kernel": {"icon":"󰣇","label":"CachyOS Kernel Manager","action":"setsid uwsm-app -- cachyos-kernel-manager"},
+   "install.package.shelly": {"icon":"󰣇","label":"Shelly","action":"setsid uwsm-app -- shelly-ui"},
+   "install.ai": {"icon":"󱚤","label":"AI"},
++  "install.cloud": {"icon":"󰅟","label":"Cloud"},
+   "install.development": {"icon":"󰵮","label":"Development"},
+   "install.editor": {"icon":"","label":"Editor"},
+   "install.style": {"icon":"","label":"Style"},
+@@ -338,6 +339,10 @@
+   "install.ai.local.lm-studio": {"icon":"","iconFont":"omarchy","label":"LM Studio","disabled":"omarchy-pkg-present lmstudio-bin","action":"omarchy-install-app 'LM Studio' lmstudio-bin"},
+   "install.ai.local.ollama": {"icon":"","iconFont":"omarchy","label":"Ollama","disabled":"omarchy-cmd-present ollama","action":"if omarchy-cmd-present nvidia-smi; then ollama_pkg=ollama-cuda; elif omarchy-cmd-present rocminfo; then ollama_pkg=ollama-rocm; else ollama_pkg=ollama; fi; omarchy-install-app Ollama \"$ollama_pkg\""},
+   "install.ai.local.stability-matrix": {"icon":"󱚤","label":"Stability Matrix","disabled":"omarchy-pkg-present stabilitymatrix-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-stability-matrix"},
++  "install.cloud.gcloud": {"icon":"󱇶","label":"Google Cloud CLI","disabled":"omarchy-cmd-present gcloud","action":"omarchy-install-app 'Google Cloud CLI' google-cloud-cli"},
++  "install.cloud.firebase": {"icon":"󰥧","label":"Firebase CLI","disabled":"omarchy-cmd-present firebase","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-cloud-firebase"},
++  "install.cloud.aws": {"icon":"󰸏","label":"AWS CLI","disabled":"omarchy-cmd-present aws","action":"omarchy-install-app 'AWS CLI' aws-cli-v2"},
++  "install.cloud.azure": {"icon":"󰠅","label":"Azure CLI","disabled":"omarchy-cmd-present az","action":"omarchy-install-app 'Azure CLI' azure-cli"},
+   "install.gaming.steam": {"icon":"","label":"Steam","disabled":"omarchy-pkg-present steam","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-steam"},
+   "install.gaming.epic": {"icon":"󱓟","label":"Epic Games Launcher","disabled":"omarchy-pkg-present epic-games-launcher-bin","action":"omarchy-install-and-launch 'Epic Games Launcher' epic-games-launcher-bin epic-games-launcher"},
+   "install.gaming.faugus": {"icon":"","label":"Faugus Launcher","disabled":"omarchy-pkg-present faugus-launcher","action":"omarchy-install-and-launch 'Faugus Launcher' faugus-launcher io.github.Faugus.faugus-launcher"},
+@@ -348,6 +353,7 @@
+   "install.gaming.xbox-controllers": {"icon":"󰂯","label":"Xbox Controllers","disabled":"omarchy-pkg-present xpadneo-dkms","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-xbox-controllers"},
+   "install.development.docker": {"icon":"","label":"Docker","disabled":"omarchy-cmd-present docker","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker"},
+   "install.development.docker-dbs": {"icon":"","label":"Docker DB","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker-dbs"},
++  "install.development.github": {"icon":"","label":"GitHub CLI","disabled":"omarchy-cmd-present gh","action":"omarchy-install-app 'GitHub CLI' github-cli"},
+ 
+   // Remove
+   "remove.package": {"icon":"󰣇","label":"Package","title":"Remove"},
+-- 
+2.56.1
+

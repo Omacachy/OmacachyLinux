@@ -1,0 +1,122 @@
+From 03947a1beed4d68797471ecf87ff961cbd125afc Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 14:33:28 +0900
+Subject: [PATCH 02/46] Use Strata as the file manager
+
+Launch Strata for Files, make it the inode/directory handler and the
+portal file chooser, pin it in the dock, and carry Folio's window rules
+over to Strata's window classes. Files are revealed through Strata's
+FileManager1 interface, since it only takes folders as arguments.
+---
+ bin/omarchy-launch-files                        | 11 ++++++++++-
+ config/omarchy/shell.json                       |  2 +-
+ config/xdg-desktop-portal/hyprland-portals.conf |  2 +-
+ default/applications/mimeapps.list              |  2 +-
+ default/hypr/apps/system.lua                    |  9 +++------
+ default/hypr/windows.lua                        |  2 +-
+ test/acceptance.d/system-test.sh                |  2 +-
+ 7 files changed, 18 insertions(+), 12 deletions(-)
+
+diff --git a/bin/omarchy-launch-files b/bin/omarchy-launch-files
+index 839015625..a2c166ed6 100755
+--- a/bin/omarchy-launch-files
++++ b/bin/omarchy-launch-files
+@@ -3,4 +3,13 @@
+ # omarchy:summary=Launch Files, optionally at a folder or with a file selected
+ # omarchy:args=[path]
+ 
+-exec setsid uwsm-app -- folio "$@"
++# Strata takes folders as arguments but reveals files only through the
++# FileManager1 D-Bus interface, which also activates it when it isn't running.
++if [[ -n ${1:-} && ! -d $1 && -e $1 ]]; then
++  uri=$(python3 -c 'import pathlib, sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$1")
++  exec gdbus call --session --dest org.freedesktop.FileManager1 \
++    --object-path /org/freedesktop/FileManager1 \
++    --method org.freedesktop.FileManager1.ShowItems "['$uri']" "" >/dev/null
++else
++  exec setsid uwsm-app -- strata "$@"
++fi
+diff --git a/config/omarchy/shell.json b/config/omarchy/shell.json
+index 7f41c54d3..2b3e3d91f 100644
+--- a/config/omarchy/shell.json
++++ b/config/omarchy/shell.json
+@@ -71,7 +71,7 @@
+   "dock": {
+     "position": "bottom",
+     "pinned": [
+-      "folio",
++      "io.github.lgse.Strata",
+       "omarchy-browser",
+       "omarchy-terminal",
+       "omacalc",
+diff --git a/config/xdg-desktop-portal/hyprland-portals.conf b/config/xdg-desktop-portal/hyprland-portals.conf
+index c8fbbd45b..25af719e3 100644
+--- a/config/xdg-desktop-portal/hyprland-portals.conf
++++ b/config/xdg-desktop-portal/hyprland-portals.conf
+@@ -1,4 +1,4 @@
+ [preferred]
+ default=hyprland;gtk
+-org.freedesktop.impl.portal.FileChooser=folio;gtk
++org.freedesktop.impl.portal.FileChooser=strata;gtk
+ org.freedesktop.impl.portal.Secret=gnome-keyring
+diff --git a/default/applications/mimeapps.list b/default/applications/mimeapps.list
+index 6ab1f4b84..d20af6162 100644
+--- a/default/applications/mimeapps.list
++++ b/default/applications/mimeapps.list
+@@ -1,5 +1,5 @@
+ [Default Applications]
+-inode/directory=folio.desktop
++inode/directory=io.github.lgse.Strata.desktop
+ 
+ image/png=omaview.desktop
+ image/jpeg=omaview.desktop
+diff --git a/default/hypr/apps/system.lua b/default/hypr/apps/system.lua
+index 88a8aa72a..48cde48b2 100644
+--- a/default/hypr/apps/system.lua
++++ b/default/hypr/apps/system.lua
+@@ -27,13 +27,10 @@ o.window("org.omarchy.about", { float = true })
+ o.window("org.omarchy.about", { center = true })
+ o.window("org.omarchy.about", { size = { 920, 480 } })
+ 
+--- Files' Space preview floats over the file manager, at the size it picks
+--- to fit the screen.
+-o.window("folio-preview", { float = true })
+-
+--- Files is the file chooser other apps get through the portal (see
++-- Strata is the file chooser other apps get through the portal (see
+ -- hyprland-portals.conf), and its dialogs float as the GTK ones did.
+-o.window("folio-chooser", { tag = "+floating-window" })
++-- Strata centres them itself through a runtime rule.
++o.window("io.github.lgse.Strata.FileChooser", { tag = "+floating-window" })
+ 
+ o.window("omacalc", { float = true })
+ 
+diff --git a/default/hypr/windows.lua b/default/hypr/windows.lua
+index f710c8fa5..9b24f9f62 100644
+--- a/default/hypr/windows.lua
++++ b/default/hypr/windows.lua
+@@ -20,7 +20,7 @@ require("default.hypr.apps")
+ 
+ -- Terminals (including TUIs) and these desktop apps opt in to transparency.
+ o.transparent_window({ tag = "terminal" })
+-o.transparent_window("(omawrite|1[pP]assword|com\\.onepassword\\.OnePassword|org\\.gnome\\.Nautilus|folio)")
++o.transparent_window("(omawrite|1[pP]assword|com\\.onepassword\\.OnePassword|org\\.gnome\\.Nautilus|io\\.github\\.lgse\\.Strata)")
+ 
+ -- The transparency hotkey opts otherwise opaque windows in with this tag.
+ o.transparent_window({ tag = "transparent" })
+diff --git a/test/acceptance.d/system-test.sh b/test/acceptance.d/system-test.sh
+index 5fce3ec97..779c26d45 100644
+--- a/test/acceptance.d/system-test.sh
++++ b/test/acceptance.d/system-test.sh
+@@ -58,7 +58,7 @@ verify_defaults() {
+   pass "a monospace font is configured"
+ 
+   [[ $(xdg-mime query default x-scheme-handler/http) == "chromium.desktop" ]] || fail "HTTP MIME handling uses Chromium"
+-  [[ $(xdg-mime query default inode/directory) == "folio.desktop" ]] || fail "directory MIME handling uses Files"
++  [[ $(xdg-mime query default inode/directory) == "io.github.lgse.Strata.desktop" ]] || fail "directory MIME handling uses Strata"
+   pass "desktop MIME handlers are configured"
+ }
+ 
+-- 
+2.56.1
+

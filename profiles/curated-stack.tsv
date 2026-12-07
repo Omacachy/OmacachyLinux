@@ -1,0 +1,14 @@
+# Packages [omacachy] carries in place of CachyOS's builds, because the pinned
+# Omarchy config needs a specific version. [omacachy] comes first in
+# pacman.conf, so these win over the same names in CachyOS and Arch.
+#
+# Columns: pkgbase, held pkgver, source repository (an Omarchy pacman repo).
+# tools/curate-stack takes the newest pkgrel of the held pkgver from the source,
+# so Omarchy's rebuilds for library bumps come along, and a newer pkgver stays
+# held until this file changes. Change the pkgver here in the same change that
+# moves the Omarchy pin (tools/build-packages) to a config made for it.
+#
+# Quickshell is left to CachyOS on purpose: it builds against Qt's private API
+# and declares no soname dependencies, so a copy would break silently on
+# CachyOS's next Qt release, while CachyOS rebuilds its own with Qt.
+hyprland	0.57.2	https://pkgs.omarchy.org/edge

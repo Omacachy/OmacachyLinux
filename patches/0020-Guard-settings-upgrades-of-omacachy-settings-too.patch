@@ -1,0 +1,70 @@
+From 025e38f4097fec9d3d1a8306752612271d294b39 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 21:30:04 +0900
+Subject: [PATCH 20/46] Guard settings upgrades of omacachy-settings too
+
+pacman hooks match real package names, not provides. The settings
+package here is omacachy-settings, so the hooks that pause Hyprland's
+config auto-reload around a settings upgrade never ran: Hyprland
+reloaded mid-transaction, found bootstrap.lua briefly missing and
+dropped into emergency mode. The revoke hook for temporary passwordless
+sudo grants was skipped the same way. All three hooks now also target
+omacachy-settings, and omarchy-sudo-passwordless expects that hook text.
+---
+ bin/omarchy-sudo-passwordless                                | 1 +
+ default/libalpm/hooks/05-omarchy-passwordless-revoke.hook    | 1 +
+ default/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook  | 1 +
+ default/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook | 1 +
+ 4 files changed, 4 insertions(+)
+
+diff --git a/bin/omarchy-sudo-passwordless b/bin/omarchy-sudo-passwordless
+index b16c98356..07d64f172 100755
+--- a/bin/omarchy-sudo-passwordless
++++ b/bin/omarchy-sudo-passwordless
+@@ -257,6 +257,7 @@ Operation = Remove
+ Type = Package
+ Target = omarchy-settings
+ Target = omarchy-settings-dev
++Target = omacachy-settings
+ 
+ [Action]
+ Description = Revoking temporary Omarchy sudo grants before settings changes...
+diff --git a/default/libalpm/hooks/05-omarchy-passwordless-revoke.hook b/default/libalpm/hooks/05-omarchy-passwordless-revoke.hook
+index f0bce15d3..30fac89ed 100644
+--- a/default/libalpm/hooks/05-omarchy-passwordless-revoke.hook
++++ b/default/libalpm/hooks/05-omarchy-passwordless-revoke.hook
+@@ -4,6 +4,7 @@ Operation = Remove
+ Type = Package
+ Target = omarchy-settings
+ Target = omarchy-settings-dev
++Target = omacachy-settings
+ 
+ [Action]
+ Description = Revoking temporary Omarchy sudo grants before settings changes...
+diff --git a/default/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook b/default/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook
+index 27340491e..cf3f797ee 100644
+--- a/default/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook
++++ b/default/libalpm/hooks/10-omarchy-hyprland-reload-pause.hook
+@@ -4,6 +4,7 @@ Operation = Upgrade
+ Type = Package
+ Target = omarchy-settings
+ Target = omarchy-settings-dev
++Target = omacachy-settings
+ 
+ [Action]
+ Description = Pausing Hyprland config auto-reload for Omarchy settings update...
+diff --git a/default/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook b/default/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook
+index 4f1b1375e..fb6e4aa19 100644
+--- a/default/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook
++++ b/default/libalpm/hooks/90-omarchy-hyprland-reload-resume.hook
+@@ -4,6 +4,7 @@ Operation = Upgrade
+ Type = Package
+ Target = omarchy-settings
+ Target = omarchy-settings-dev
++Target = omacachy-settings
+ 
+ [Action]
+ Description = Reloading Hyprland after Omarchy settings update...
+-- 
+2.56.1
+

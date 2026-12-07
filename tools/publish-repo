@@ -1,0 +1,293 @@
+#!/bin/bash
+# Build omacachy's packages and publish them to the hosted [omacachy] repo.
+#
+# Usage: tools/publish-repo [--dry-run] [--iso]
+#
+#   --dry-run   Build and stage everything, print what would be uploaded, upload nothing
+#               (and record the plan: a publish uploads only what the last dry
+#               run planned, the build tools/vm-update-test checked)
+#   --iso       Also upload the newest build/iso-out/*.iso (with its .sha256) to iso/
+#
+# The server keeps every package ever published; only the database moves on,
+# so a client can always roll back to a cached or published version.
+#
+# Versions: each package's inputs (sources, patches, PKGBUILD) are hashed and
+# recorded in state/inputs.tsv on the server. A package whose inputs match a
+# published build is not published again. One whose inputs changed but whose
+# pkgver didn't gets the next pkgrel, so installed systems upgrade to it.
+#
+# Order: packages and signatures first, the signed database last, so a client
+# never syncs a database that names files not yet uploaded.
+#
+# Environment (also loaded from .env.local if present):
+#   OMACACHY_PUBLISH_TARGET  publish target (default gh:Omacachy/OmacachyLinux@repo-x86_64;
+#                            set to user@host:/path for rsync over SSH)
+#   OMACACHY_GNUPGHOME       signing key home (default ~/.local/share/omacachy/signing-gnupg)
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+if [[ -f "$root/.env.local" ]]; then
+  while IFS='=' read -r k v; do
+    [[ -z $k || $k == \#* ]] && continue
+    k=${k// /}
+    [[ -z ${!k:-} ]] && export "$k=${v}"
+  done <"$root/.env.local"
+fi
+target=${OMACACHY_PUBLISH_TARGET:-gh:Omacachy/OmacachyLinux@repo-x86_64}
+export GNUPGHOME=${OMACACHY_GNUPGHOME:-$HOME/.local/share/omacachy/signing-gnupg}
+signing_key=8A95FEECA87FA55935B3DA007F530C173158D6EB
+mirror=$root/build/published
+repo=$root/build/repo
+dry_run=0
+with_iso=0
+
+for arg in "$@"; do
+  case $arg in
+    --dry-run) dry_run=1 ;;
+    --iso) with_iso=1 ;;
+    -h|--help) sed -n '2,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $arg (see --help)" >&2; exit 2 ;;
+  esac
+done
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+gpg --batch --list-secret-keys "$signing_key" &>/dev/null ||
+  die "signing key $signing_key is not in $GNUPGHOME; restore it from the backup first"
+
+# --- Inputs ------------------------------------------------------------------
+hash_files() {
+  (cd "$root" && find "$@" -type f ! -name '*.pkg.tar.zst*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
+}
+pinned=$(git -C "$root/omarchy" rev-parse --verify "$(<"$root/profiles/omarchy-pin")^{commit}")
+omarchy_inputs=$( { echo "$pinned"; hash_files patches profiles/omarchy-pin packages/omacachy-settings tools/make-omacachy-pkgbuild vendor/omarchy-pkgs/pkgbuilds/omarchy/PKGBUILD; } | sha256sum | cut -c1-16)
+declare -A inputs=(
+  [omacachy]=$omarchy_inputs
+  [omacachy-settings]=$omarchy_inputs
+  [omacachy-fish]=$(hash_files packages/omacachy-fish)
+  [omacachy-keyring]=$(hash_files packages/omacachy-keyring)
+)
+
+# --- What is published ---------------------------------------------------------
+say "Fetching the published database and state from $target"
+# An unreachable server must stop here: taken for an empty one, the database
+# published next would list only this build's packages.
+rm -rf "${mirror:?}"
+mkdir -p "$mirror/x86_64" "$mirror/state"
+if [[ $target == gh:* ]]; then
+  command -v gh >/dev/null || die "gh CLI is required for $target"
+  gh_spec=${target#gh:}
+  gh_repo=${gh_spec%@*}
+  gh_tag=${gh_spec#*@}
+  [[ $gh_repo != "$gh_spec" && -n $gh_tag ]] || die "invalid gh target '$target' (expected gh:owner/repo@tag)"
+  if gh release view "$gh_tag" --repo "$gh_repo" >/dev/null 2>&1; then
+    gh release download "$gh_tag" --repo "$gh_repo" --dir "$mirror/x86_64" \
+      --pattern 'omacachy.db*' --pattern 'omacachy.files*' 2>/dev/null || true
+    gh release download "$gh_tag" --repo "$gh_repo" --dir "$mirror/state" \
+      --pattern 'inputs.tsv' 2>/dev/null || true
+    [[ -f "$mirror/state/inputs.tsv" ]] || : >"$mirror/state/inputs.tsv"
+  else
+    say "Release $gh_tag does not exist yet on $gh_repo: this is the first publish"
+    : >"$mirror/state/inputs.tsv"
+  fi
+else
+  listing=$(rsync --list-only "$target/x86_64/") || die "can't reach $target/x86_64/"
+  if grep -q ' omacachy\.db\.tar\.zst$' <<<"$listing"; then
+    rsync -a --include='omacachy.db*' --include='omacachy.files*' --exclude='*' "$target/x86_64/" "$mirror/x86_64/"
+    rsync -a "$target/state/inputs.tsv" "$mirror/state/inputs.tsv"
+  else
+    say "No database published yet: this is the first publish"
+    : >"$mirror/state/inputs.tsv"
+  fi
+fi
+state=$mirror/state/inputs.tsv
+
+# pkgname pkgver -> the pkgrel already published with the same inputs, else
+# the next free pkgrel (at least the PKGBUILD's own). A curated package is
+# someone else's build: its pkgrel is fixed and its input is its own checksum.
+choose_pkgrel() {
+  local name=$1 ver=$2 base=$3 fp=${inputs[$1]}
+  local same max
+  if [[ -n ${curated[$name]:-} ]]; then
+    same=$(awk -v n="$name" -v v="$ver" -v r="$base" '$1==n && $2==v && $3==r {print $4}' "$state" | tail -1)
+    if [[ -z $same ]]; then echo "$base new"; return; fi
+    [[ $same == "$fp" ]] || die "$name $ver-$base is published with different contents; move the pin to a new pkgrel"
+    echo "$base published"; return
+  fi
+  # Only the latest release counts: inputs reverted to an older one's are a
+  # new change, published above what clients already have.
+  read -r max same < <(awk -v n="$name" -v v="$ver" '$1==n && $2==v && $3+0>=m {m=$3+0; f=$4} END {print m+0, f}' "$state")
+  if [[ -n $same && $same == "$fp" ]]; then echo "$max published"; return; fi
+  (( max + 1 > base )) && base=$((max + 1))
+  echo "$base new"
+}
+
+# pkgname pkgver pkgrel from a package file name.
+split_name() {
+  local file=${1##*/} rest
+  rest=${file%-*.pkg.tar.zst}            # drop -arch.pkg.tar.zst
+  local rel=${rest##*-}; rest=${rest%-*}
+  local ver=${rest##*-}; local name=${rest%-*}
+  echo "$name $ver $rel"
+}
+
+# --- Build ---------------------------------------------------------------------
+say "Building"
+"$root/tools/build-packages" >/dev/null
+
+# Curated packages (tools/curate-stack): name -> sha256 of the package file.
+declare -A curated
+while IFS=$'\t' read -r name ver rel digest file; do
+  curated[$name]=$digest
+  inputs[$name]=$digest
+done <"$root/build/curated/selected.tsv"
+
+declare -A pkgrel_for status_for
+rebuild=0
+for pkg in "$repo"/*.pkg.tar.zst; do
+  read -r name ver rel < <(split_name "$pkg")
+  read -r want status < <(choose_pkgrel "$name" "$ver" "$rel")
+  pkgrel_for[$name]=$want
+  status_for[$name]=$status
+  if [[ $want != "$rel" ]]; then
+    rebuild=1
+    export "PKGREL_${name//-/_}=$want"
+  fi
+done
+if (( rebuild )); then
+  say "Rebuilding with the published or next pkgrel"
+  "$root/tools/build-packages" >/dev/null
+fi
+
+# What the published database lists now, as name-ver-rel. A build already
+# published but not listed (a curated package going back to an earlier
+# pkgrel, as when tools/curate-stack skips a rebuild that does not fit
+# CachyOS) is listed again: its files are on the server, only the database
+# changes.
+listed_now=$( [[ -f $mirror/x86_64/omacachy.db.tar.zst ]] &&
+  tar -tf "$mirror/x86_64/omacachy.db.tar.zst" | sed -n 's|/$||p' | sort -u )
+new=()
+relist=()
+for pkg in "$repo"/*.pkg.tar.zst; do
+  read -r name ver rel < <(split_name "$pkg")
+  if [[ ${status_for[$name]} == published ]] && ! grep -qxF "$name-$ver-$rel" <<<"$listed_now"; then
+    printf '    %-20s %s-%s published before, listed again\n' "$name" "$ver" "$rel"
+    relist+=("$pkg")
+  elif [[ ${status_for[$name]} == published ]]; then
+    printf '    %-20s %s-%s already published\n' "$name" "$ver" "$rel"
+  else
+    printf '    %-20s %s-%s new\n' "$name" "$ver" "$rel"
+    new+=("$pkg")
+  fi
+done
+
+# build/repo/.published lists what build/repo holds once the server has it
+# too: tools/build-iso refuses to bundle anything else, since an ISO carrying
+# a version the server later publishes with other contents would never get it.
+mark_published() {
+  for pkg in "$repo"/*.pkg.tar.zst; do split_name "$pkg"; done >"$repo/.published"
+}
+
+if (( ${#new[@]} == 0 && ${#relist[@]} == 0 && ! with_iso )); then
+  say "Nothing new to publish"
+  mark_published
+  exit 0
+fi
+
+# The dry run is what tools/vm-update-test checks, so a publish must upload
+# exactly what the last dry run planned. The build is redone here and can
+# differ: on 2026-11-26 Omarchy published a hyprland rebuild between the dry
+# run and the publish, and it went out untested and broke every update.
+plan_file=$root/build/publish-plan.txt
+plan=$(for pkg in "${new[@]}" "${relist[@]}"; do read -r name _ _ < <(split_name "$pkg"); printf '%s %s\n' "${pkg##*/}" "${inputs[$name]}"; done | sort)
+if (( dry_run )); then
+  printf '%s\n' "$plan" >"$plan_file"
+elif [[ ! -f $plan_file ]] || [[ $plan != "$(<"$plan_file")" ]]; then
+  echo "What would be published:" >&2
+  printf '    %s\n' "$plan" >&2
+  [[ -f $plan_file ]] && { echo "What the last dry run planned:" >&2; sed 's/^/    /' "$plan_file" >&2; }
+  die "this is not what the last dry run planned: run tools/publish-repo --dry-run and tools/vm-update-test --repo build/publish-stage/x86_64 again"
+fi
+
+# --- Stage ---------------------------------------------------------------------
+stage=$root/build/publish-stage
+rm -rf "${stage:?}"
+mkdir -p "$stage/x86_64" "$stage/state"
+cp -a "$mirror/x86_64/." "$stage/x86_64/"
+cp "$state" "$stage/state/inputs.tsv"
+if (( ${#new[@]} )); then
+  for pkg in "${new[@]}"; do
+    cp "$pkg" "$pkg.sig" "$stage/x86_64/"
+    read -r name ver rel < <(split_name "$pkg")
+    printf '%s\t%s\t%s\t%s\t%s\n' "$name" "$ver" "$rel" "${inputs[$name]}" "$(date -u +%FT%TZ)" >>"$stage/state/inputs.tsv"
+  done
+fi
+for pkg in "${relist[@]}"; do
+  cp "$pkg" "$pkg.sig" "$stage/x86_64/"
+done
+if (( ${#new[@]} + ${#relist[@]} )); then
+  (cd "$stage/x86_64" && repo-add -q --sign --key "$signing_key" omacachy.db.tar.zst "${new[@]##*/}" "${relist[@]##*/}")
+fi
+gpg --batch --yes --armor --export "$signing_key" >"$stage/omacachy.gpg"
+
+if (( dry_run )); then
+  say "Dry run: would upload to $target"
+  for pkg in "${new[@]}"; do printf '    x86_64/%s (+ .sig)\n' "${pkg##*/}"; done
+  for pkg in "${relist[@]}"; do printf '    x86_64/%s listed again (already on the server)\n' "${pkg##*/}"; done
+  printf '    x86_64/omacachy.db, omacachy.files (signed), state/inputs.tsv, omacachy.gpg\n'
+  (( with_iso )) && printf '    iso/%s\n' "$(ls -t "$root"/build/iso-out/omacachy-*.iso | head -1 | xargs -n1 basename)"
+  exit 0
+fi
+
+# --- Upload --------------------------------------------------------------------
+if [[ $target == gh:* ]]; then
+  (( ! with_iso )) || die "--iso is not supported with GitHub Releases (2 GB per-file limit); publish ISOs to another host or rsync target"
+  if ! gh release view "$gh_tag" --repo "$gh_repo" >/dev/null 2>&1; then
+    say "Creating GitHub Release $gh_tag on $gh_repo"
+    gh release create "$gh_tag" --repo "$gh_repo" \
+      --title "Omacachy Pacman Repository ($gh_tag)" \
+      --notes "Signed [omacachy] pacman repository ($gh_tag)."
+  fi
+  if (( ${#new[@]} )); then
+    say "Uploading packages to $gh_repo ($gh_tag)"
+    pkg_assets=()
+    for pkg in "${new[@]}"; do
+      pkg_assets+=("$stage/x86_64/${pkg##*/}" "$stage/x86_64/${pkg##*/}.sig")
+    done
+    gh release upload "$gh_tag" --repo "$gh_repo" --clobber "${pkg_assets[@]}"
+  fi
+  gh release upload "$gh_tag" --repo "$gh_repo" --clobber "$stage/omacachy.gpg"
+  say "Uploading the database to $gh_repo ($gh_tag)"
+  # GitHub Releases cannot store symlinks: upload dereferenced copies for .db/.files.
+  db_stage="$stage/gh-db"
+  mkdir -p "$db_stage"
+  cp -L "$stage/x86_64"/omacachy.db "$stage/x86_64"/omacachy.db.sig \
+        "$stage/x86_64"/omacachy.db.tar.zst "$stage/x86_64"/omacachy.db.tar.zst.sig \
+        "$stage/x86_64"/omacachy.files "$stage/x86_64"/omacachy.files.sig \
+        "$stage/x86_64"/omacachy.files.tar.zst "$stage/x86_64"/omacachy.files.tar.zst.sig \
+        "$stage/state/inputs.tsv" "$db_stage/"
+  gh release upload "$gh_tag" --repo "$gh_repo" --clobber "$db_stage"/*
+else
+  say "Uploading packages"
+  rsync -a --mkpath --ignore-existing --include='*.pkg.tar.zst' --include='*.pkg.tar.zst.sig' --exclude='*' \
+    "$stage/x86_64/" "$target/x86_64/"
+  rsync -a "$stage/omacachy.gpg" "$target/omacachy.gpg"
+  if (( with_iso )); then
+    iso=$(ls -t "$root"/build/iso-out/omacachy-*.iso 2>/dev/null | head -1)
+    [[ -n $iso ]] || die "no ISO in build/iso-out; run sudo tools/build-iso"
+    [[ ! -e $iso.unpublished ]] || die "${iso##*/} is a test ISO built from unpublished packages; rebuild it after this publish"
+    (cd "${iso%/*}" && sha256sum "${iso##*/}" >"${iso##*/}.sha256")
+    say "Uploading ${iso##*/}"
+    rsync -a --mkpath --partial "$iso" "$iso.sha256" "$target/iso/"
+  fi
+  say "Uploading the database"
+  rsync -a --include='omacachy.db*' --include='omacachy.files*' --exclude='*' "$stage/x86_64/" "$target/x86_64/"
+  rsync -a --mkpath "$stage/state/inputs.tsv" "$target/state/inputs.tsv"
+fi
+cp -a "$stage/x86_64/." "$mirror/x86_64/"
+cp "$stage/state/inputs.tsv" "$state"
+mark_published
+rm -f "$plan_file"
+say "Published. Clients pick it up with: omarchy update"

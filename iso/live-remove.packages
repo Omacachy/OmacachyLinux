@@ -1,0 +1,44 @@
+# Packages from vendor/cachyos-live-iso/archiso/packages_desktop.x86_64 that the
+# Omacachy live ISO leaves out. tools/build-iso subtracts these, then adds the
+# Omacachy core set (profiles/omarchy-packages.tsv) so the live session runs the
+# same Hyprland desktop the installer puts on disk.
+
+# KDE Plasma live session: replaced by the Omarchy Hyprland session
+bluedevil
+breeze-gtk
+cachyos-kde-settings
+dolphin
+kate
+kcalc
+kde-gtk-config
+kinfocenter
+konsole
+kscreen
+kxkb2locale1
+partitionmanager
+plasma-desktop
+plasma-integration
+plasma-login-manager
+plasma-nm
+plasma-pa
+plasma-thunderbolt
+plasma-workspace
+polkit-kde-agent
+spectacle
+
+# X11-only helpers the Wayland session doesn't use
+imwheel
+libwnck3
+
+# Apps omacachy doesn't ship (PRUNE.md): Omarchy's terminal, editor and
+# browser take their place
+alacritty
+firefox
+nano
+nano-syntax-highlighting
+vim
+
+# CachyOS desktop extras that conflict with or duplicate Omarchy's
+cachyos-fish-config
+cachyos-hello
+noto-fonts-cjk

@@ -1,0 +1,75 @@
+#!/bin/bash
+# Check the patch queue against another Omarchy commit, and rebase it there.
+#
+# Usage: tools/rebase-patches [--fetch] [--write] REF
+#
+#   REF      an Omarchy commit, tag or branch (e.g. origin/quattro, v4.6.0)
+#   --fetch  git fetch in omarchy/ first
+#   --write  when every patch applies, export the rebased queue to
+#            build/rebased-patches/ (review it, then replace patches/ and move
+#            the pin in profiles/omarchy-pin)
+#
+# Applies patches/*.patch in order in a throwaway worktree and reports each as
+#   clean   applies as is
+#   3-way   applies only with a three-way merge (check the result)
+#   FAILED  conflicts; later patches are still tried on top of the rest
+# Exit status 1 when any patch failed. patches/ is never changed.
+#
+# Moving the pin also moves Hyprland's config: check profiles/curated-stack.tsv
+# against the Hyprland version Omarchy pins at REF (Omarchy's hyprland PKGBUILD).
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+fetch=0
+write=0
+ref=""
+while (($#)); do
+  case $1 in
+    --fetch) fetch=1 ;;
+    --write) write=1 ;;
+    -h|--help) sed -n '2,21p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
+    *) ref=$1 ;;
+  esac
+  shift
+done
+[[ -n $ref ]] || { echo "Usage: tools/rebase-patches [--fetch] [--write] REF" >&2; exit 2; }
+
+(( fetch )) && git -C "$root/omarchy" fetch --quiet --tags origin
+commit=$(git -C "$root/omarchy" rev-parse --verify "$ref^{commit}")
+echo "==> $(git -C "$root/omarchy" describe --tags --always "$commit") ($commit)"
+
+tree=$(mktemp -d)
+cleanup() { git -C "$root/omarchy" worktree remove --force "$tree" 2>/dev/null || rm -rf "$tree"; }
+trap cleanup EXIT
+git -C "$root/omarchy" worktree add -q --detach "$tree" "$commit"
+g() { git -C "$tree" -c user.name=omacachy -c user.email=omacachy@localhost "$@"; }
+
+failed=0
+for patch in "$root"/patches/*.patch; do
+  name=${patch##*/}
+  if g apply --check "$patch" 2>/dev/null; then
+    g am -q "$patch"
+    printf '  clean   %s\n' "$name"
+  elif g am -q -3 "$patch" >/dev/null 2>&1; then
+    printf '  3-way   %s\n' "$name"
+  else
+    g am --abort >/dev/null 2>&1 || true
+    printf '  FAILED  %s\n' "$name"
+    failed=$((failed + 1))
+  fi
+done
+
+if (( failed )); then
+  echo "==> $failed patch(es) need rebasing by hand onto $ref"
+  exit 1
+fi
+echo "==> Every patch applies to $ref"
+if (( write )); then
+  out=$root/build/rebased-patches
+  rm -rf "$out"
+  count=$(ls "$root"/patches/*.patch | wc -l)
+  g format-patch -q -o "$out" "HEAD~$count"
+  echo "==> Rebased queue: $out"
+fi

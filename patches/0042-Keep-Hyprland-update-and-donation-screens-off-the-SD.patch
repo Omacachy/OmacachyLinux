@@ -1,0 +1,31 @@
+From 28f2e3d0e3a7e64edda9eb0aa18307f682bf7bdf Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Tue, 24 Nov 2026 13:58:55 +0900
+Subject: [PATCH 42/46] Keep Hyprland update and donation screens off the SDDM
+ greeter
+
+---
+ default/sddm/hyprland.lua | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/default/sddm/hyprland.lua b/default/sddm/hyprland.lua
+index 5f31ecbd1..38d8b54ff 100644
+--- a/default/sddm/hyprland.lua
++++ b/default/sddm/hyprland.lua
+@@ -84,4 +84,13 @@ hl.config({
+   animations = {
+     enabled = false,
+   },
++
++  -- The greeter runs as the sddm user with its own Hyprland state, so the
++  -- user config's ecosystem settings don't reach it. Without these, Hyprland
++  -- opens its update-news and donation screens over the login screen (the
++  -- update screen on the second boot and after each Hyprland update).
++  ecosystem = {
++    no_update_news = true,
++    no_donation_nag = true,
++  },
+ })
+-- 
+2.56.1
+

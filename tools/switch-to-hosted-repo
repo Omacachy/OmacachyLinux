@@ -1,0 +1,58 @@
+#!/bin/bash
+# Move an omacachy install made before the hosted repo onto it. Run it once on
+# that machine, as the user, on the LAN (it asks for the sudo password):
+#
+#   scp tools/switch-to-hosted-repo <host>:/tmp/ && ssh -t <host> bash /tmp/switch-to-hosted-repo
+#
+# 1. Trusts the repository key (fetched from the server, checked against the
+#    fingerprint below).
+# 2. Rewrites [omacachy] in /etc/pacman.conf: signatures required, the hosted
+#    repo first, the local copy as the offline fallback.
+# 3. Installs omacachy-keyring, which keeps the key and the fallback current.
+# Then `omarchy update` brings the omacachy packages up to date.
+#
+# Safe to run again: every step checks before it changes anything.
+
+set -euo pipefail
+
+fingerprint=8A95FEECA87FA55935B3DA007F530C173158D6EB
+server=${OMACACHY_REPO_URL:-https://github.com/Omacachy/OmacachyLinux/releases/download/repo-\$arch}
+base=${server/\$arch/x86_64}
+fallback=file:///var/cache/omacachy-repo
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+
+grep -q '^\[omacachy\]$' /etc/pacman.conf || die "no [omacachy] repository in /etc/pacman.conf: not an omacachy install"
+curl -fsSL -o /dev/null "$base/omacachy.db" || die "can't reach $base/omacachy.db"
+
+if ! sudo pacman-key --list-keys "$fingerprint" &>/dev/null; then
+  say "Trusting the omacachy repository key"
+  key=$(mktemp)
+  trap 'rm -f "$key"' EXIT
+  curl -fsSL -o "$key" "$base/omacachy.gpg" || curl -fsSL -o "$key" "${base%/x86_64}/omacachy.gpg"
+  got=$(gpg --show-keys --with-colons "$key" | awk -F: '/^fpr/ {print $10; exit}')
+  [[ $got == "$fingerprint" ]] || die "the server's key is $got, expected $fingerprint"
+  sudo pacman-key --add "$key"
+  sudo pacman-key --lsign-key "$fingerprint"
+fi
+
+say "Pointing [omacachy] at the hosted repository"
+sudo cp /etc/pacman.conf "/etc/pacman.conf.omacachy-switch.$(date +%Y%m%d%H%M%S)"
+sudo awk -v server="$server" -v fallback="$fallback" '
+  /^\[/ { in_section = ($0 == "[omacachy]") }
+  in_section && /^\[omacachy\]$/ {
+    print; print "SigLevel = Required"
+    print "Server = " server; print "Server = " fallback
+    next
+  }
+  in_section && /^(SigLevel|Server)[[:space:]]*=/ { next }
+  { print }
+' /etc/pacman.conf | sudo tee /etc/pacman.conf.new >/dev/null
+sudo pacman-conf -c /etc/pacman.conf.new -r omacachy >/dev/null || die "the rewritten pacman.conf doesn't parse; left /etc/pacman.conf alone"
+sudo mv /etc/pacman.conf.new /etc/pacman.conf
+
+say "Installing omacachy-keyring"
+sudo pacman -Sy --needed --noconfirm omacachy-keyring
+
+say "Done. Run omarchy update to upgrade the omacachy packages."

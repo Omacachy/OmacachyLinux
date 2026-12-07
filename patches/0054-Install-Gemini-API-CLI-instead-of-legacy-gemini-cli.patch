@@ -1,0 +1,106 @@
+From 100bac21e8e9de407e9d19dea9127abdb6551a16 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Sat, 5 Dec 2026 15:39:16 +0900
+Subject: [PATCH] Install Gemini API CLI instead of legacy gemini-cli
+
+The Gemini API CLI menu item was installing npm:@google/gemini-cli
+
+(the old gemini interactive coding agent) instead of
+
+google-gemini/gemini-api-cli (the gemini-api binary). Install
+
+github:google-gemini/gemini-api-cli via mise and update the menu
+
+disabled guard to check omarchy-cmd-present gemini-api.
+---
+ bin/omarchy-install-ai-gemini-cli          | 10 +++---
+ default/omarchy/omarchy-menu.jsonc         |  2 +-
+ test/shell.d/install-ai-gemini-cli-test.sh | 41 ++++++++++++++++++++++
+ 3 files changed, 46 insertions(+), 7 deletions(-)
+ create mode 100755 test/shell.d/install-ai-gemini-cli-test.sh
+
+diff --git a/bin/omarchy-install-ai-gemini-cli b/bin/omarchy-install-ai-gemini-cli
+index f1f2cdf10..6410402d4 100755
+--- a/bin/omarchy-install-ai-gemini-cli
++++ b/bin/omarchy-install-ai-gemini-cli
+@@ -1,13 +1,11 @@
+ #!/bin/bash
+ 
+-# omarchy:summary=Install Google's Gemini CLI, which codes with a Gemini API key
++# omarchy:summary=Install Google's Gemini API CLI (gemini-api)
+ # omarchy:hidden=true
+ 
+ set -e
+ 
+-echo "Installing Gemini CLI..."
+-# An npm tool needs node, which mise won't install as its dependency.
+-mise where node &>/dev/null || mise install node
+-mise use -g npm:@google/gemini-cli
++echo "Installing Gemini API CLI..."
++MISE_MINIMUM_RELEASE_AGE=0s mise use -g github:google-gemini/gemini-api-cli
+ echo
+-echo "Gemini CLI installed. Run: gemini"
++echo "Gemini API CLI installed. Run: gemini-api"
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 38acdcf3a..a4e4663b6 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -327,7 +327,7 @@
+   "install.terminal.kitty": {"icon":"","label":"Kitty","disabled":"omarchy-pkg-present kitty","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal kitty'"},
+   "install.ai.cli": {"icon":"󱚤","label":"CLI"},
+   "install.ai.cli.antigravity": {"icon":"","iconFont":"omarchy","label":"Antigravity CLI","disabled":"omarchy-cmd-present agy","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-default-agent agy'"},
+-  "install.ai.cli.gemini": {"icon":"󱚤","label":"Gemini API CLI","disabled":"omarchy-cmd-present gemini","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-gemini-cli"},
++  "install.ai.cli.gemini": {"icon":"󱚤","label":"Gemini API CLI","disabled":"omarchy-cmd-present gemini-api","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-gemini-cli"},
+   "install.ai.cli.herdr": {"icon":"","label":"Herdr TUI","disabled":"omarchy-pkg-present herdr","action":"omarchy-install-app 'Herdr' herdr"},
+   "install.ai.gui": {"icon":"󱚤","label":"GUI"},
+   "install.ai.gui.antigravity": {"icon":"","iconFont":"omarchy","label":"Antigravity Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present antigravity","action":"omarchy-install-and-launch 'Antigravity Desktop' antigravity antigravity"},
+diff --git a/test/shell.d/install-ai-gemini-cli-test.sh b/test/shell.d/install-ai-gemini-cli-test.sh
+new file mode 100755
+index 000000000..14f227470
+--- /dev/null
++++ b/test/shell.d/install-ai-gemini-cli-test.sh
+@@ -0,0 +1,41 @@
++#!/bin/bash
++
++set -euo pipefail
++
++source "$(dirname "${BASH_SOURCE[0]}")/base-test.sh"
++
++tmpdir=$(mktemp -d)
++trap 'rm -rf "$tmpdir"' EXIT
++
++stub_bin="$tmpdir/bin"
++home="$tmpdir/home"
++mkdir -p "$stub_bin" "$home"
++
++cat >"$stub_bin/mise" <<'SH'
++#!/bin/bash
++set -euo pipefail
++
++printf 'age=%s\tmise' "${MISE_MINIMUM_RELEASE_AGE:-}" >>"$TEST_LOG"
++for arg in "$@"; do
++  printf '\t%s' "$arg" >>"$TEST_LOG"
++done
++printf '\n' >>"$TEST_LOG"
++SH
++chmod +x "$stub_bin/mise"
++
++log="$tmpdir/install.log"
++: >"$log"
++output=$(HOME="$home" PATH="$stub_bin:$PATH" TEST_LOG="$log" "$ROOT/bin/omarchy-install-ai-gemini-cli")
++
++grep -Fqx $'age=0s\tmise\tuse\t-g\tgithub:google-gemini/gemini-api-cli' "$log" ||
++  fail "installs github:google-gemini/gemini-api-cli via mise without cooldown delay" "$(cat "$log")"
++grep -qE 'npm:@google/gemini-cli|node' "$log" &&
++  fail "does not install legacy @google/gemini-cli or node" "$(cat "$log")"
++grep -Fq 'Run: gemini-api' <<<"$output" ||
++  fail "prints gemini-api run hint" "$output"
++pass "installer installs gemini-api-cli via mise"
++
++grep -Fq '"install.ai.cli.gemini": {"icon":"󱚤","label":"Gemini API CLI","disabled":"omarchy-cmd-present gemini-api",' \
++  "$ROOT/default/omarchy/omarchy-menu.jsonc" ||
++  fail "menu entry disables on omarchy-cmd-present gemini-api"
++pass "menu entry checks gemini-api presence"
+-- 
+2.56.1
+

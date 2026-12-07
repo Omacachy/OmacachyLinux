@@ -1,0 +1,54 @@
+# CachyOS default packages omacachy removes (post-install path), or leaves out
+# of its netinstall group (ISO path). One package per line; comments explain.
+# bootstrap.sh removes those that are installed with `pacman -Rns`, skipping
+# any another installed package still requires.
+
+# CachyOS desktop extras: Omarchy has its own welcome, menu and themes
+cachyos-fish-config
+cachyos-zsh-config
+cachyos-hello
+cachyos-wallpapers
+
+# VPN
+networkmanager-openvpn
+openvpn
+xl2tpd
+
+# Mobile broadband. mobile-broadband-provider-info stays: NetworkManager
+# requires it. ppp goes with modemmanager and xl2tpd as an orphan.
+modemmanager
+usb_modeswitch
+
+# Media: VLC plugins and DVD decryption
+vlc-plugins-all
+libdvdcss
+
+# Fonts: Omarchy's variable CJK font (noto-fonts-cjk-vf, Omarchy repo) replaces it
+noto-fonts-cjk
+
+# Obsolete fakeRAID tooling
+dmraid
+
+# Diff GUI: offered under Install > Development instead (patches/0010)
+meld
+
+# Obsolete network profiles; NetworkManager owns networking
+netctl
+
+# Second Wi-Fi backend: NetworkManager uses wpa_supplicant (Omarchy disables iwd too)
+iwd
+
+# Arch mirror ranker: cachyos-rate-mirrors (rate-mirrors) writes the mirrorlist
+reflector
+
+# CachyOS installer defaults with Omarchy equivalents (VM review, 2026-11-23):
+# Chrome is the default browser; Neovim and Micro are the editors; Foot is the
+# terminal (it shows images, Alacritty doesn't).
+firefox
+vim
+nano
+nano-syntax-highlighting
+alacritty
+
+# Volume Control: Omarchy's bar has its own audio panel
+pavucontrol

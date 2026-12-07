@@ -1,0 +1,47 @@
+From eb77c13b2f17486e384bf67b35c5f2369ec3d9e2 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 19:56:50 +0900
+Subject: [PATCH 15/46] Finish first-run setup for desktop-only installs
+
+A desktop-only install keeps AI opt-in, so the first-run hook no longer
+invites the user to set up an agent. The initial theme is applied
+headless, which skips the retints, so user setup renders the fastfetch
+logo's image explicitly, as it already does for Qt, Pi and fcitx5.
+---
+ install/user/first-run/setup-agent.hook | 6 ++++++
+ install/user/theme.sh                   | 2 ++
+ 2 files changed, 8 insertions(+)
+
+diff --git a/install/user/first-run/setup-agent.hook b/install/user/first-run/setup-agent.hook
+index e966d772e..9cde793f4 100644
+--- a/install/user/first-run/setup-agent.hook
++++ b/install/user/first-run/setup-agent.hook
+@@ -2,6 +2,12 @@
+ 
+ set -e
+ 
++# A desktop-only install (omacachy) makes AI opt-in: nothing invites the user
++# to set up an agent until they go looking for one.
++if omarchy-desktop-only 2>/dev/null; then
++  exit 0
++fi
++
+ # Omarchy ships no default agent, so invite once rather than picking one: the
+ # agents panel opens on its setup, a subscription, a key, or a local model. An
+ # agent already chosen means the invitation has nothing to offer.
+diff --git a/install/user/theme.sh b/install/user/theme.sh
+index 6328198e1..319fece2e 100644
+--- a/install/user/theme.sh
++++ b/install/user/theme.sh
+@@ -18,6 +18,8 @@ omarchy-theme-set-fcitx5 --activate
+ # A headless theme set skips the retints, so the seeded config would keep its
+ # default icon theme until the first switch.
+ omarchy-theme-set-qt
++# Likewise the fastfetch logo's image, which the retints render from its template.
++omarchy-theme-set-fastfetch
+ 
+ mkdir -p ~/.config/btop/themes
+ ln -snf "$HOME/.local/state/omarchy/current/theme/btop.theme" ~/.config/btop/themes/current.theme
+-- 
+2.56.1
+

@@ -1,0 +1,389 @@
+#!/usr/bin/env bash
+# Build the Omacachy offline installer ISO: a text-only live system whose
+# installer (omacachy-offline-install) erases a disk and unpacks a prebuilt
+# Omacachy image. Nothing is downloaded at install time: the image carries the
+# packages a Calamares install gets, and a driver repo carries what chwd may
+# pick for any GPU (NVIDIA, AMD, Intel) or VM.
+#
+# Run through tools/build-iso --offline (its sudoers rule covers both).
+#
+# Usage: tools/build-iso --offline [--stage-only] [--reuse-image] [--keep-work]
+#                                  [--unpublished] [--out DIR]
+#
+#   --stage-only   Stage the live profile in build/offline/iso-profile and exit
+#                  (needs an image from an earlier run)
+#   --reuse-image  Keep build/offline/rootfs/, its packed image and drivers/
+#                  from the last run (packing the image again if it is missing)
+#                  and rebuild only the live system (installer changes)
+#   --keep-work    Keep build/offline/iso-work after building
+#   --unpublished  Allow packages tools/publish-repo hasn't published (test ISO,
+#                  marked <iso>.unpublished)
+#   --out DIR      Output directory (default: build/iso-out)
+#
+# Examples:
+#   sudo tools/build-iso --offline
+#   sudo tools/build-iso --offline --unpublished --reuse-image
+#   tools/vm-offline-install build/iso-out/omacachy-offline-2026.11.25-x86_64.iso
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+stage_only=0
+reuse_image=0
+keep_work=0
+unpublished=0
+out_dir="$root/build/iso-out"
+
+usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+while (($#)); do
+  case "$1" in
+    --stage-only) stage_only=1; shift ;;
+    --reuse-image) reuse_image=1; shift ;;
+    --keep-work) keep_work=1; shift ;;
+    --unpublished) unpublished=1; shift ;;
+    --out) out_dir=${2:-}; shift 2 ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+  esac
+done
+
+say() { printf '\e[32m==>\e[0m %s\n' "$*"; }
+die() { printf '\e[31mError:\e[0m %s\n' "$*" >&2; exit 1; }
+
+# shellcheck source=lib/iso-common.sh
+source "$root/tools/lib/iso-common.sh"
+
+vendor="$root/vendor/cachyos-live-iso/archiso"
+iso_src="$root/iso-offline"
+off="$root/build/offline"
+rootfs="$off/rootfs"
+drivers="$off/drivers"
+image="$off/rootfs.sfs"
+writer="$off/omarchy-image-write"
+profile_dir="$off/iso-profile"
+work_dir="$off/iso-work"
+gnupg_dir="$root/build/iso-gnupg"
+build_conf="$off/pacman-build.conf"
+
+[[ -f $root/build/repo/omacachy.db.sig ]] ||
+  die "build/repo is missing or unsigned: run tools/build-packages (with the signing key)"
+[[ -d $vendor ]] || die "vendor/cachyos-live-iso/archiso not found; run tools/sync-upstreams"
+if ! repo_is_published; then
+  ((unpublished)) || die "build/repo holds packages the hosted repo hasn't published: run tools/publish-repo first, or pass --unpublished for a test ISO"
+  say "Test ISO: build/repo is not what the hosted repo serves (--unpublished)"
+fi
+if ((stage_only || reuse_image)); then
+  [[ -f $drivers/omacachy-drivers.db && -d $rootfs/usr/share/omarchy ]] ||
+    die "no image from an earlier run in build/offline: build once without --stage-only/--reuse-image"
+fi
+((stage_only || EUID == 0)) || die "run with sudo (sudo tools/build-iso --offline)"
+
+exec 9>>"$root/build/.iso-build.lock"
+chmod 666 "$root/build/.iso-build.lock" 2>/dev/null || true
+flock -n 9 || die "another ISO build is running"
+mkdir -p "$off"
+
+# ------------------------------------------------------------ pacman configs
+
+# The installed system's pacman.conf, as the Calamares ISO writes it:
+# pacman-more.conf, then CachyOS's detect-architecture for x86-64-v3 (the
+# image is one build for every machine, so it takes the level most PCs have;
+# the installer refuses CPUs without it).
+target_pacman_conf() {
+  sed '/^\[cachyos\]$/i \
+[cachyos-v3]\
+Include = /etc/pacman.d/cachyos-v3-mirrorlist\
+\
+[cachyos-extra-v3]\
+Include = /etc/pacman.d/cachyos-v3-mirrorlist\
+\
+[cachyos-core-v3]\
+Include = /etc/pacman.d/cachyos-v3-mirrorlist\
+' "$root/iso/airootfs/etc/pacman-more.conf"
+}
+
+# The same repos for the build, reading build/repo and the build keyring.
+write_build_conf() {
+  target_pacman_conf |
+    sed -e "/^\[options\]/a GPGDir = $gnupg_dir\nDisableSandbox" \
+      -e "s|^Server = file:///var/cache/omacachy-repo$|Server = file://$root/build/repo|" >"$build_conf"
+  grep -q "^Server = file://$root/build/repo$" "$build_conf" || die "could not point [omacachy] at build/repo"
+}
+
+# What Calamares installs with Limine on Btrfs: pacstrap's basePackages (minus
+# netctl, which omacachy-post-install removes), the Limine and snapper set
+# (pacstrap/main.py, bootloader-post-setup), both CPUs' microcode, and the
+# default netinstall selection.
+image_packages() {
+  {
+    sed -n '/^basePackages:/,/^[a-zA-Z]/s/^  - //p' "$root/vendor/cachyos-calamares/src/modules/pacstrap/pacstrap.conf" |
+      grep -vx netctl
+    printf '%s\n' limine limine-mkinitcpio-hook snapper btrfs-assistant limine-snapper-sync \
+      cachyos-snapper-support intel-ucode amd-ucode
+    "$root/tools/make-netinstall-yaml" --selected-packages
+  } | awk 'NF && !seen[$0]++'
+}
+
+# ------------------------------------------------------------ the image
+
+build_image() {
+  say "Installing the image into $rootfs"
+  if mountpoint -q "$rootfs"; then umount -R "$rootfs"; fi
+  rm -rf "$rootfs"
+  mkdir -p "$rootfs"
+  mount --bind "$rootfs" "$rootfs"
+  trap 'umount -R "$rootfs" 2>/dev/null || true' EXIT
+  image_packages >"$off/image.packages"
+  mapfile -t pkgs <"$off/image.packages"
+  pacstrap -C "$build_conf" -G -M -c "$rootfs" "${pkgs[@]}"
+
+  say "Adding the bundled [omacachy] repo and pacman.conf"
+  mkdir -p "$rootfs/var/cache/omacachy-repo"
+  cp -a "$root/build/repo/." "$rootfs/var/cache/omacachy-repo/"
+  rm -f "$rootfs/var/cache/omacachy-repo/.published"
+  chmod -R a+rX "$rootfs/var/cache/omacachy-repo"
+  target_pacman_conf >"$rootfs/etc/pacman.conf"
+
+  build_driver_repo
+
+  say "Configuring the image (iso-offline/image-setup)"
+  install -m 755 "$iso_src/image-setup" "$rootfs/root/image-setup"
+  arch-chroot "$rootfs" /root/image-setup
+  rm -f "$rootfs/root/image-setup"
+
+  umount -R "$rootfs"
+  trap - EXIT
+  pack_image
+}
+
+build_image_writer() {
+  local src="$root/vendor/omarchy-iso/builder/omarchy-image-write.c"
+  [[ -f $src ]] || die "omarchy-image-write.c not found at $src"
+  if [[ ! -x $writer || $src -nt $writer ]]; then
+    say "Compiling omarchy-image-write"
+    gcc -std=gnu11 -O2 -Wall -Wextra -pthread -o "$writer" "$src" -lzstd
+  fi
+}
+
+# The image is the installed system's Btrfs filesystem itself, as the
+# installer writes it: CachyOS's subvolumes, data compressed with zstd:15
+# (Btrfs's strongest; reading it costs the same), shrunk and fstrim'd so
+# unused blocks are holes, then packed into a sealed 256 KiB zstd Squashfs
+# so omarchy-image-write skips zero blocks and writes directly in parallel.
+SUBVOLUMES=(home:@home root:@root srv:@srv var/cache:@cache var/tmp:@tmp var/log:@log)
+pack_image() {
+  local sfs_dir="$off/pack-sfs" img="$off/pack-sfs/rootfs.img" mnt="$off/pack-mnt" entry path sub min
+  say "Building the image's Btrfs filesystem"
+  if mountpoint -q "$mnt"; then umount -R "$mnt"; fi
+  rm -rf "$sfs_dir" "$image" "$image.size" "$off/rootfs.img" "$off/rootfs.img.zst" "$off/rootfs.img.zst.size"
+  mkdir -p "$sfs_dir" "$mnt"
+  truncate -s 32G "$img"
+  mkfs.btrfs -q -f -L omacachy "$img"
+  mount -o loop,noatime,compress=zstd:15 "$img" "$mnt"
+  trap 'umount -R "$mnt" 2>/dev/null || true' EXIT
+  btrfs -q subvolume create "$mnt/@"
+  cp -a "$rootfs/." "$mnt/@/"
+  for entry in "${SUBVOLUMES[@]}"; do
+    path=${entry%%:*} sub=${entry#*:}
+    btrfs -q subvolume create "$mnt/$sub"
+    chmod --reference="$mnt/@/$path" "$mnt/$sub"
+    chown --reference="$mnt/@/$path" "$mnt/$sub"
+    cp -a "$mnt/@/$path/." "$mnt/$sub/"
+    find "$mnt/@/$path" -mindepth 1 -delete
+  done
+  btrfs balance start -dusage=30 "$mnt" >/dev/null
+  sync -f "$mnt"
+
+  # Shrink to what is used (plus room for btrfstune and the first mount), then
+  # trim free space into holes so zero blocks compress to sparse squashfs frames.
+  min=$(btrfs inspect-internal min-dev-size "$mnt" | awk '{print $1}')
+  min=$(( (min / 1048576 + 64) * 1048576 ))
+  btrfs filesystem resize "$min" "$mnt" >/dev/null
+  fstrim -v "$mnt" >/dev/null || true
+  umount "$mnt"
+  trap - EXIT
+  truncate -s "$min" "$img"
+  btrfs check --readonly "$img" >"$off/btrfs-check.log" 2>&1 || die "the image's filesystem fails btrfs check (see $off/btrfs-check.log)"
+
+  say "Packing and sealing the image (mksquashfs zstd -b 256K)"
+  mksquashfs "$sfs_dir" "$image" -comp zstd -Xcompression-level 19 -b 256K -no-fragments -no-xattrs -quiet
+  build_image_writer
+  "$writer" seal "$image"
+  rm -rf "$sfs_dir"
+  printf '%s\n' "$min" >"$image.size"
+  say "Image: $(du -h "$image" | cut -f1) ($(numfmt --to=iec "$min") filesystem, $(du -sh --apparent-size "$rootfs" | cut -f1) of files)"
+}
+
+# Every package chwd may pick, with whatever they need beyond the image, in one
+# repo. pacman verifies them by the signatures their own repos' databases carry.
+build_driver_repo() {
+  local tmpdb="$off/drivers-dbpath" offline_conf="$off/pacman-drivers.conf" name profile list missing=()
+  say "Collecting chwd's driver packages"
+  rm -rf "$drivers" "$tmpdb"
+  mkdir -p "$drivers" "$tmpdb"
+  cp -a "$rootfs/var/lib/pacman/local" "$tmpdb/"
+  cp -a "$rootfs/var/lib/pacman/sync" "$tmpdb/"
+
+  "$root/tools/chwd-offline-packages" "$rootfs" >"$off/chwd-profiles.tsv"
+  local -a wanted=()
+  while read -r name; do
+    if pacman --config "$build_conf" --dbpath "$tmpdb" -Si "$name" &>/dev/null; then
+      wanted+=("$name")
+    else
+      echo "  not in any repo, skipped: $name"
+    fi
+  done < <(cut -f2 "$off/chwd-profiles.tsv" | tr ' ' '\n' | awk 'NF && !seen[$0]++')
+
+  # Not --needed: chwd names packages the image already has (mesa,
+  # vulkan-icd-loader, firmware), and pacman -S finds no target that no repo
+  # lists, installed or not. Their dependencies already in the image are skipped.
+  pacman --config "$build_conf" --dbpath "$tmpdb" --root "$rootfs" --cachedir "$drivers" \
+    -Sw --noconfirm "${wanted[@]}"
+
+  # pacman downloads no detached signatures; take each package's from the
+  # database it came from, so repo-add records it.
+  local pkg db_entry sig
+  for pkg in "$drivers"/*.pkg.tar.zst; do
+    [[ -f $pkg.sig ]] && continue
+    db_entry=$(basename "$pkg" | sed -E 's/-[^-]+\.pkg\.tar\.zst$//')
+    sig=""
+    for db in "$tmpdb"/sync/*.db; do
+      sig=$(tar -xOf "$db" "$db_entry/desc" 2>/dev/null | awk '/^%PGPSIG%$/{getline; print; exit}') && [[ -n $sig ]] && break
+    done
+    [[ -n $sig ]] || die "no signature for $(basename "$pkg") in any repo database"
+    base64 -d <<<"$sig" >"$pkg.sig"
+  done
+  repo-add -q "$drivers/omacachy-drivers.db.tar.zst" "$drivers"/*.pkg.tar.zst
+  # FAT/ISO9660 readers don't follow symlinks reliably: plain copies.
+  for link in omacachy-drivers.db omacachy-drivers.files; do
+    cp --remove-destination "$(readlink -f "$drivers/$link")" "$drivers/$link"
+  done
+
+  say "Checking that each chwd profile installs from the driver repo alone"
+  printf '[options]\nArchitecture = auto\nSigLevel = Required DatabaseOptional\nGPGDir = %s\nDisableSandbox\n\n[omacachy-drivers]\nServer = file://%s\n' \
+    "$gnupg_dir" "$drivers" >"$offline_conf"
+  rm -rf "$tmpdb/sync"
+  pacman --config "$offline_conf" --dbpath "$tmpdb" -Sy >/dev/null
+  while IFS=$'\t' read -r profile list; do
+    local -a resolvable=()
+    for name in $list; do
+      pacman --config "$offline_conf" --dbpath "$tmpdb" -Si "$name" &>/dev/null && resolvable+=("$name")
+    done
+    ((${#resolvable[@]})) || continue
+    pacman --config "$offline_conf" --dbpath "$tmpdb" --root "$rootfs" -Sp --needed \
+      --print-format %n "${resolvable[@]}" >/dev/null 2>"$off/resolve.err" ||
+      missing+=("$profile: $(tr '\n' ' ' <"$off/resolve.err")")
+  done <"$off/chwd-profiles.tsv"
+  ((${#missing[@]} == 0)) || die "profiles that would need the network:$(printf '\n  %s' "${missing[@]}")"
+  rm -rf "$tmpdb" "$off/resolve.err"
+  say "Driver repo: $(find "$drivers" -name '*.pkg.tar.zst' | wc -l) packages, $(du -sh "$drivers" | cut -f1)"
+}
+
+# ------------------------------------------------------------ the live system
+
+stage_profile() {
+  say "Staging the live profile in $profile_dir"
+  rm -rf "$profile_dir"
+  mkdir -p "$profile_dir/airootfs/etc"
+  cp -a "$vendor/grub" "$vendor/syslinux" "$vendor/efiboot" "$profile_dir/"
+  cp "$iso_src/profiledef.sh" "$profile_dir/profiledef.sh"
+  grep -vE '^\s*(#|$)' "$iso_src/live.packages" >"$profile_dir/packages.x86_64"
+  sed "/^\[options\]/a GPGDir = $gnupg_dir" "$vendor/pacman.conf" >"$profile_dir/pacman.conf"
+
+  # Identity and boot files from CachyOS's live system; its desktop, users'
+  # skel and services are left out.
+  local f
+  for f in hostname hosts locale.conf localtime os-release cachyos-release passwd group shadow gshadow mkinitcpio.d; do
+    cp -a "$vendor/airootfs/etc/$f" "$profile_dir/airootfs/etc/"
+  done
+  cp -a "$iso_src/airootfs/." "$profile_dir/airootfs/"
+  build_image_writer
+  install -Dm755 "$writer" "$profile_dir/airootfs/usr/local/bin/omarchy-image-write"
+  mkdir -p "$profile_dir/airootfs/etc/systemd/system"
+  ln -sf /usr/lib/systemd/system/multi-user.target "$profile_dir/airootfs/etc/systemd/system/default.target"
+  printf 'FONT=ter-v22b\n' >"$profile_dir/airootfs/etc/vconsole.conf"
+
+  # Omarchy's setup form and the strings it reads, from the image, so the
+  # questions are the ones the installed Omarchy asks.
+  local form="$profile_dir/airootfs/usr/share/omacachy-offline/omarchy"
+  mkdir -p "$form/install/provisioning" "$form/default"
+  cp "$rootfs/usr/share/omarchy/install/provisioning/setup-form.sh" \
+    "$rootfs/usr/share/omarchy/install/provisioning/language-defaults.json" \
+    "$rootfs/usr/share/omarchy/install/provisioning/kmscon.sh" "$form/install/provisioning/"
+  cp -a "$rootfs/usr/share/omarchy/default/i18n" "$form/default/"
+  # The image's pacman keyrings: the installer sets up the target's keyring
+  # from them while the image is being written.
+  cp -a "$rootfs/usr/share/pacman/keyrings" "$profile_dir/airootfs/usr/share/omacachy-offline/"
+
+  local iso_ver
+  iso_ver=$(date +%y%m%d)
+  printf '%s\n' "$iso_ver" >"$profile_dir/airootfs/etc/version-tag"
+  sed -i -e "s/CACHYOS_VERSION=\".*\"/CACHYOS_VERSION=\"${iso_ver}\"/" \
+    -e 's/menuentry "CachyOS/menuentry "Omacachy Offline Installer/' "$profile_dir/grub/grub.cfg"
+  sed -i 's/^MENU LABEL CachyOS/MENU LABEL Omacachy Offline Installer/' "$profile_dir"/syslinux/*.cfg
+  # Boot straight from the stick: copying the 1 GB live system to RAM first
+  # costs tens of seconds on USB, and the install reads the stick anyway.
+  sed -i 's/copytoram=auto/copytoram=n/g' "$profile_dir"/grub/*.cfg "$profile_dir"/syslinux/*.cfg
+  # The menu matters only for the LTS or nomodeset entries: 3 s, not 10.
+  sed -i 's/^timeout=10$/timeout=3/' "$profile_dir/grub/grub.cfg"
+  grep -qx 'timeout=3' "$profile_dir/grub/grub.cfg" || die "could not shorten the GRUB menu timeout"
+  ! grep -q 'copytoram=auto' "$profile_dir"/grub/*.cfg "$profile_dir"/syslinux/*.cfg || die "copytoram=auto left in the boot menus"
+}
+
+# mkarchiso puts only the live system on the ISO; the image and driver repo go
+# beside it, with the boot records replayed. The volume UUID is kept: the boot
+# loader passes it, and the installer finds the ISO by it.
+add_payload() {
+  local iso=$1 uuid volume_date
+  uuid=$(blkid -p -s UUID -o value "$iso")
+  volume_date=${uuid//-/}
+  say "Adding the image and driver repo to $(basename "$iso")"
+  xorriso -indev "$iso" -outdev "$iso.tmp" \
+    -compliance iso_9660_level=3 \
+    -volume_date uuid "$volume_date" \
+    -map "$image" /omacachy/rootfs.sfs \
+    -map "$image.size" /omacachy/rootfs.sfs.size \
+    -map "$drivers" /omacachy/drivers \
+    -boot_image any replay
+  mv "$iso.tmp" "$iso"
+  [[ $(blkid -p -s UUID -o value "$iso") == "$uuid" ]] || die "the ISO's volume UUID changed"
+}
+
+# ------------------------------------------------------------ main
+
+write_build_conf
+if ((stage_only)); then
+  stage_profile
+  say "Staged profile ready at $profile_dir"
+  exit 0
+fi
+
+drop_cached_omacachy_packages
+ensure_build_keyring "$gnupg_dir"
+for bin in mkarchiso mkfs.btrfs mksquashfs zstd gcc xorriso pacstrap repo-add; do
+  command -v "$bin" >/dev/null || die "$bin is missing: sudo pacman -S --needed archiso btrfs-progs libisoburn arch-install-scripts"
+done
+
+if ((reuse_image)); then
+  [[ -f $image && -f $image.size ]] || pack_image
+else
+  build_image
+fi
+stage_profile
+
+rm -rf "$work_dir"
+mkdir -p "$work_dir" "$out_dir"
+say "Building the live system with mkarchiso"
+mkarchiso -v -w "$work_dir" -o "$out_dir" "$profile_dir"
+iso_file=$(ls -t "$out_dir"/omacachy-offline-*.iso | head -1)
+add_payload "$iso_file"
+
+if ((unpublished)) && ! repo_is_published; then
+  : >"$iso_file.unpublished"
+else
+  rm -f "$iso_file.unpublished"
+fi
+[[ -z ${SUDO_USER:-} ]] || chown -R "$SUDO_USER:$SUDO_USER" "$out_dir"
+((keep_work)) || rm -rf "$work_dir"
+say "Offline ISO: $iso_file ($(du -h "$iso_file" | cut -f1))"

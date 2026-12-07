@@ -1,0 +1,1148 @@
+From a297259df5307f5c4ee8d70ffdb71ef0455c167b Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 21:26:26 +0900
+Subject: [PATCH 19/46] Choose the window gap size: off, small, medium or large
+
+Appearance > Windows > Window Gaps replaces the on/off pair with four
+sizes. omarchy-hyprland-window-gaps sets them like the corners do:
+medium is looknfeel's own (5/10), small (3/5) and large (8/16) are
+toggle files, and off is window-no-gaps, shared with the full screen
+desktop, which keeps the chosen size for when gaps come back.
+---
+ bin/omarchy-hyprland-window-gaps           | 54 ++++++++++++++++++++++
+ default/hypr/toggles/window-gaps-large.lua |  7 +++
+ default/hypr/toggles/window-gaps-small.lua |  7 +++
+ default/i18n/ar/menu.json                  |  6 ---
+ default/i18n/bg/menu.json                  |  6 ---
+ default/i18n/bn/menu.json                  |  6 ---
+ default/i18n/ca/menu.json                  |  6 ---
+ default/i18n/cs/menu.json                  |  6 ---
+ default/i18n/da/menu.json                  |  6 ---
+ default/i18n/de/menu.json                  |  6 ---
+ default/i18n/el/menu.json                  |  6 ---
+ default/i18n/en/cli.json                   |  4 ++
+ default/i18n/en/menu.json                  | 21 ++++++---
+ default/i18n/es-MX/menu.json               |  6 ---
+ default/i18n/et/menu.json                  |  6 ---
+ default/i18n/fa/menu.json                  |  6 ---
+ default/i18n/fi/menu.json                  |  6 ---
+ default/i18n/fil/menu.json                 |  6 ---
+ default/i18n/fr/menu.json                  |  6 ---
+ default/i18n/ga/menu.json                  |  6 ---
+ default/i18n/he/menu.json                  |  6 ---
+ default/i18n/hi/menu.json                  |  6 ---
+ default/i18n/hr/menu.json                  |  6 ---
+ default/i18n/hu/menu.json                  |  6 ---
+ default/i18n/id/menu.json                  |  6 ---
+ default/i18n/is/menu.json                  |  6 ---
+ default/i18n/it/menu.json                  |  6 ---
+ default/i18n/ja/menu.json                  |  6 ---
+ default/i18n/ko/menu.json                  |  6 ---
+ default/i18n/lt/menu.json                  |  6 ---
+ default/i18n/lv/menu.json                  |  6 ---
+ default/i18n/ms/menu.json                  |  6 ---
+ default/i18n/nl/menu.json                  |  6 ---
+ default/i18n/no/menu.json                  |  6 ---
+ default/i18n/pl/menu.json                  |  6 ---
+ default/i18n/pt-BR/menu.json               |  6 ---
+ default/i18n/pt/menu.json                  |  6 ---
+ default/i18n/ro/menu.json                  |  6 ---
+ default/i18n/ru/menu.json                  |  6 ---
+ default/i18n/si/menu.json                  |  6 ---
+ default/i18n/sk/menu.json                  |  6 ---
+ default/i18n/sl/menu.json                  |  6 ---
+ default/i18n/sr/menu.json                  |  6 ---
+ default/i18n/sv/menu.json                  |  6 ---
+ default/i18n/sw/menu.json                  |  6 ---
+ default/i18n/ta/menu.json                  |  6 ---
+ default/i18n/th/menu.json                  |  6 ---
+ default/i18n/tr/menu.json                  |  6 ---
+ default/i18n/uk/menu.json                  |  6 ---
+ default/i18n/ur/menu.json                  |  6 ---
+ default/i18n/uz/menu.json                  |  6 ---
+ default/i18n/vi/menu.json                  |  6 ---
+ default/i18n/zh-CN/menu.json               |  6 ---
+ default/i18n/zh-TW/menu.json               |  6 ---
+ default/omarchy/omarchy-menu.jsonc         |  7 ++-
+ shell/plugins/menu/MenuModel.js            |  1 +
+ test/shell.d/hyprland-window-gaps-test.sh  | 49 ++++++++++++++++++++
+ test/shell.d/menu-test.sh                  |  2 +-
+ 58 files changed, 143 insertions(+), 303 deletions(-)
+ create mode 100755 bin/omarchy-hyprland-window-gaps
+ create mode 100644 default/hypr/toggles/window-gaps-large.lua
+ create mode 100644 default/hypr/toggles/window-gaps-small.lua
+ create mode 100644 test/shell.d/hyprland-window-gaps-test.sh
+
+diff --git a/bin/omarchy-hyprland-window-gaps b/bin/omarchy-hyprland-window-gaps
+new file mode 100755
+index 000000000..131f8bcce
+--- /dev/null
++++ b/bin/omarchy-hyprland-window-gaps
+@@ -0,0 +1,54 @@
++#!/bin/bash
++
++# omarchy:summary=Show or set the window gaps: off, small, medium, or large
++# omarchy:args=[off|small|medium|large]
++# omarchy:examples=omarchy hyprland window gaps | omarchy hyprland window gaps small
++
++TOGGLES_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/toggles/hypr"
++
++# Medium is looknfeel.lua's own gaps. Small and large are toggle files loaded
++# after it. Off is window-no-gaps, shared with the full screen desktop, and loads
++# last, so it wins over a size while full screen is on.
++if (( $# == 0 )); then
++  if [[ -f $TOGGLES_DIR/window-no-gaps.lua ]]; then
++    echo "off"
++  elif [[ -f $TOGGLES_DIR/window-gaps-small.lua ]]; then
++    echo "small"
++  elif [[ -f $TOGGLES_DIR/window-gaps-large.lua ]]; then
++    echo "large"
++  else
++    echo "medium"
++  fi
++  exit 0
++fi
++
++case $1 in
++  off) LABEL=$(omarchy-i18n gaps.off) ;;
++  small) LABEL=$(omarchy-i18n gaps.small) ;;
++  medium) LABEL=$(omarchy-i18n gaps.medium) ;;
++  large) LABEL=$(omarchy-i18n gaps.large) ;;
++  *)
++    echo "Usage: omarchy-hyprland-window-gaps [off|small|medium|large]" >&2
++    exit 1
++    ;;
++esac
++
++# Save the new choice before dropping the old one, so a failed save keeps it.
++# Off keeps the size underneath, so turning gaps back on returns to it.
++case $1 in
++  off)
++    mkdir -p "$TOGGLES_DIR" && cp "$OMARCHY_PATH/default/hypr/toggles/window-no-gaps.lua" "$TOGGLES_DIR/window-no-gaps.lua" || exit 1
++    ;;
++  *)
++    if [[ $1 != "medium" ]]; then
++      mkdir -p "$TOGGLES_DIR" && cp "$OMARCHY_PATH/default/hypr/toggles/window-gaps-$1.lua" "$TOGGLES_DIR/window-gaps-$1.lua" || exit 1
++    fi
++    for size in small large; do
++      [[ $size == "$1" ]] || rm -f "$TOGGLES_DIR/window-gaps-$size.lua" || exit 1
++    done
++    rm -f "$TOGGLES_DIR/window-no-gaps.lua" || exit 1
++    ;;
++esac
++
++omarchy-restart-hyprctl
++omarchy-notification-send -g  "$LABEL"
+diff --git a/default/hypr/toggles/window-gaps-large.lua b/default/hypr/toggles/window-gaps-large.lua
+new file mode 100644
+index 000000000..31b24c45f
+--- /dev/null
++++ b/default/hypr/toggles/window-gaps-large.lua
+@@ -0,0 +1,7 @@
++-- Large window gaps.
++hl.config({
++  general = {
++    gaps_in = 8,
++    gaps_out = 16,
++  },
++})
+diff --git a/default/hypr/toggles/window-gaps-small.lua b/default/hypr/toggles/window-gaps-small.lua
+new file mode 100644
+index 000000000..5d87e0836
+--- /dev/null
++++ b/default/hypr/toggles/window-gaps-small.lua
+@@ -0,0 +1,7 @@
++-- Small window gaps.
++hl.config({
++  general = {
++    gaps_in = 3,
++    gaps_out = 5,
++  },
++})
+diff --git a/default/i18n/ar/menu.json b/default/i18n/ar/menu.json
+index 027f44886..1280fa059 100644
+--- a/default/i18n/ar/menu.json
++++ b/default/i18n/ar/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "النوافذ"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "تشغيل فجوات النوافذ"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "إيقاف فجوات النوافذ"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "تشغيل نسبة النافذة الواحدة"
+   },
+diff --git a/default/i18n/bg/menu.json b/default/i18n/bg/menu.json
+index 33ed57dc8..57695961c 100644
+--- a/default/i18n/bg/menu.json
++++ b/default/i18n/bg/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Прозорци"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Прозоречни пролуки Вкл."
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Прозоречни пролуки Изкл."
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Съотношение за 1 прозорец Вкл."
+   },
+diff --git a/default/i18n/bn/menu.json b/default/i18n/bn/menu.json
+index 2de1090df..8bb0e7769 100644
+--- a/default/i18n/bn/menu.json
++++ b/default/i18n/bn/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "ট্র্যাকপ্যাড"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "উইন্ডো ফাঁক চালু"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "উইন্ডো ফাঁক বন্ধ"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-উইন্ডো অনুপাত চালু"
+   },
+diff --git a/default/i18n/ca/menu.json b/default/i18n/ca/menu.json
+index d3dc469db..cb533e2ff 100644
+--- a/default/i18n/ca/menu.json
++++ b/default/i18n/ca/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Finestres"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Espais entre finestres activats"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Espais entre finestres desactivats"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Proporció d'1 finestra activada"
+   },
+diff --git a/default/i18n/cs/menu.json b/default/i18n/cs/menu.json
+index 06f0eb0b2..34cb3558c 100644
+--- a/default/i18n/cs/menu.json
++++ b/default/i18n/cs/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Okna"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Mezery oken zapnuté"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Mezery oken vypnuté"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Poměr 1 okna zapnutý"
+   },
+diff --git a/default/i18n/da/menu.json b/default/i18n/da/menu.json
+index 24c3318ab..69acb02f7 100644
+--- a/default/i18n/da/menu.json
++++ b/default/i18n/da/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Vinduer"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Vinduesmellemrum til"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Vinduesmellemrum fra"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-vinduesforhold til"
+   },
+diff --git a/default/i18n/de/menu.json b/default/i18n/de/menu.json
+index 7441043ac..0993ba1ec 100644
+--- a/default/i18n/de/menu.json
++++ b/default/i18n/de/menu.json
+@@ -1036,12 +1036,6 @@
+   "appearance.windows": {
+     "label": "Fenster"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Fensterabstände an"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Fensterabstände aus"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-Fenster-Verhältnis an"
+   },
+diff --git a/default/i18n/el/menu.json b/default/i18n/el/menu.json
+index 541808aa3..8b87a6504 100644
+--- a/default/i18n/el/menu.json
++++ b/default/i18n/el/menu.json
+@@ -1036,12 +1036,6 @@
+   "appearance.windows": {
+     "label": "Παράθυρα"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Κενά παραθύρων ενεργά"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Κενά παραθύρων ανενεργά"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Αναλογία 1 παραθύρου ενεργή"
+   },
+diff --git a/default/i18n/en/cli.json b/default/i18n/en/cli.json
+index af38af078..8cacaf8d1 100644
+--- a/default/i18n/en/cli.json
++++ b/default/i18n/en/cli.json
+@@ -159,6 +159,10 @@
+   "games.vibesRemoveTitle": "Remove a Game Vibes game",
+   "games.vibesRemoved": "Game removed",
+   "games.vibesRepoPlaceholder": "Git repo URL of a game (https or git@host:org/repo.git)",
++  "gaps.large": "Large window gaps",
++  "gaps.medium": "Medium window gaps",
++  "gaps.off": "No window gaps",
++  "gaps.small": "Small window gaps",
+   "gitSetup.emailPrompt": "Email address> ",
+   "gitSetup.ghMissing": "The GitHub CLI (gh) is not installed, so skipping GitHub sign-in.",
+   "gitSetup.ghSignIn": "Sign in to GitHub?",
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 9d21e2b46..8699ab456 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -189,12 +189,6 @@
+   "appearance.windows": {
+     "label": "Windows"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Window Gaps On"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Window Gaps Off"
+-  },
+   "appearance.windows.corners": {
+     "label": "Window Corners"
+   },
+@@ -1184,5 +1178,20 @@
+   },
+   "install.package.shelly": {
+     "label": "Shelly"
++  },
++  "appearance.windows.gaps": {
++    "label": "Window Gaps"
++  },
++  "appearance.windows.gaps.off": {
++    "label": "No Gaps"
++  },
++  "appearance.windows.gaps.small": {
++    "label": "Small Gaps"
++  },
++  "appearance.windows.gaps.medium": {
++    "label": "Medium Gaps"
++  },
++  "appearance.windows.gaps.large": {
++    "label": "Large Gaps"
+   }
+ }
+diff --git a/default/i18n/es-MX/menu.json b/default/i18n/es-MX/menu.json
+index 37b7f4599..7c657d35a 100644
+--- a/default/i18n/es-MX/menu.json
++++ b/default/i18n/es-MX/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Ventanas"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Activar espacios entre ventanas"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Desactivar espacios entre ventanas"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Activar proporción de 1 ventana"
+   },
+diff --git a/default/i18n/et/menu.json b/default/i18n/et/menu.json
+index 0491e4aac..9a53936ef 100644
+--- a/default/i18n/et/menu.json
++++ b/default/i18n/et/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Aknad"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Aknavahed sees"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Aknavahed väljas"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-akna suhe sees"
+   },
+diff --git a/default/i18n/fa/menu.json b/default/i18n/fa/menu.json
+index 7dfe859f7..c498f8db4 100644
+--- a/default/i18n/fa/menu.json
++++ b/default/i18n/fa/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "ترک‌پد"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "فاصله پنجره‌ها روشن"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "فاصله پنجره‌ها خاموش"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "نسبت تک‌پنجره روشن"
+   },
+diff --git a/default/i18n/fi/menu.json b/default/i18n/fi/menu.json
+index 74d29593e..27cf95e92 100644
+--- a/default/i18n/fi/menu.json
++++ b/default/i18n/fi/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Ikkunat"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Ikkunavälit päällä"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Ikkunavälit pois"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-ikkunan suhde päällä"
+   },
+diff --git a/default/i18n/fil/menu.json b/default/i18n/fil/menu.json
+index 8da512a9f..0a2cb51b9 100644
+--- a/default/i18n/fil/menu.json
++++ b/default/i18n/fil/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Mga Bintana"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Mga Puwang ng Bintana Naka-on"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Mga Puwang ng Bintana Naka-off"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Ratio ng 1 Bintana Naka-on"
+   },
+diff --git a/default/i18n/fr/menu.json b/default/i18n/fr/menu.json
+index a8a4954e6..735de3675 100644
+--- a/default/i18n/fr/menu.json
++++ b/default/i18n/fr/menu.json
+@@ -1036,12 +1036,6 @@
+   "appearance.windows": {
+     "label": "Fenêtres"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Espacement fenêtres activé"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Espacement fenêtres désactivé"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Ratio 1 fenêtre activé"
+   },
+diff --git a/default/i18n/ga/menu.json b/default/i18n/ga/menu.json
+index 6f19f6fc8..163a8cee3 100644
+--- a/default/i18n/ga/menu.json
++++ b/default/i18n/ga/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Fuinneoga"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Bearnaí Fuinneoge Ar"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Bearnaí Fuinneoge As"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Cóimheas 1-Fhuinneog Ar"
+   },
+diff --git a/default/i18n/he/menu.json b/default/i18n/he/menu.json
+index 6b7617f0e..ccefa2b63 100644
+--- a/default/i18n/he/menu.json
++++ b/default/i18n/he/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "משטח מגע"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "מרווחי חלונות פעילים"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "מרווחי חלונות כבויים"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "יחס חלון יחיד פעיל"
+   },
+diff --git a/default/i18n/hi/menu.json b/default/i18n/hi/menu.json
+index 7956feb6a..329764ac6 100644
+--- a/default/i18n/hi/menu.json
++++ b/default/i18n/hi/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "ट्रैकपैड"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "विंडो गैप चालू"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "विंडो गैप बंद"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-विंडो अनुपात चालू"
+   },
+diff --git a/default/i18n/hr/menu.json b/default/i18n/hr/menu.json
+index 8f1c7e800..a70bdd690 100644
+--- a/default/i18n/hr/menu.json
++++ b/default/i18n/hr/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Prozori"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Razmaci prozora uključeni"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Razmaci prozora isključeni"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Omjer jednog prozora uključen"
+   },
+diff --git a/default/i18n/hu/menu.json b/default/i18n/hu/menu.json
+index 97db365eb..ce6f8e2ea 100644
+--- a/default/i18n/hu/menu.json
++++ b/default/i18n/hu/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Ablakok"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Ablakközök be"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Ablakközök ki"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-ablakos arány be"
+   },
+diff --git a/default/i18n/id/menu.json b/default/i18n/id/menu.json
+index 4ec16b06c..c05e0dd2e 100644
+--- a/default/i18n/id/menu.json
++++ b/default/i18n/id/menu.json
+@@ -1036,12 +1036,6 @@
+   "appearance.windows": {
+     "label": "Jendela"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Celah Jendela Aktif"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Celah Jendela Nonaktif"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Rasio 1 Jendela Aktif"
+   },
+diff --git a/default/i18n/is/menu.json b/default/i18n/is/menu.json
+index 9002ee827..406046120 100644
+--- a/default/i18n/is/menu.json
++++ b/default/i18n/is/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Gluggar"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Gluggabil á"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Gluggabil af"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-glugga hlutfall á"
+   },
+diff --git a/default/i18n/it/menu.json b/default/i18n/it/menu.json
+index 9d1767917..51afb4a28 100644
+--- a/default/i18n/it/menu.json
++++ b/default/i18n/it/menu.json
+@@ -1036,12 +1036,6 @@
+   "appearance.windows": {
+     "label": "Finestre"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Attiva spazi finestre"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Disattiva spazi finestre"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Attiva proporzione 1 finestra"
+   },
+diff --git a/default/i18n/ja/menu.json b/default/i18n/ja/menu.json
+index 2662dde81..7ca4c744d 100644
+--- a/default/i18n/ja/menu.json
++++ b/default/i18n/ja/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "トラックパッド"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "ウィンドウ間隔 オン"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "ウィンドウ間隔 オフ"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1ウィンドウ比率 オン"
+   },
+diff --git a/default/i18n/ko/menu.json b/default/i18n/ko/menu.json
+index d2fade282..1f50b575f 100644
+--- a/default/i18n/ko/menu.json
++++ b/default/i18n/ko/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "창"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "창 간격 켬"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "창 간격 끔"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1개 창 비율 켬"
+   },
+diff --git a/default/i18n/lt/menu.json b/default/i18n/lt/menu.json
+index 39a2be075..967d8665a 100644
+--- a/default/i18n/lt/menu.json
++++ b/default/i18n/lt/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Langai"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Langų tarpai įjungti"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Langų tarpai išjungti"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1 lango santykis įjungtas"
+   },
+diff --git a/default/i18n/lv/menu.json b/default/i18n/lv/menu.json
+index 68a4e424c..d8c40d79e 100644
+--- a/default/i18n/lv/menu.json
++++ b/default/i18n/lv/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Logi"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Logu atstarpes ieslēgtas"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Logu atstarpes izslēgtas"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1 loga proporcija ieslēgta"
+   },
+diff --git a/default/i18n/ms/menu.json b/default/i18n/ms/menu.json
+index 7f6dd1890..d980978e4 100644
+--- a/default/i18n/ms/menu.json
++++ b/default/i18n/ms/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Tetingkap"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Jarak Tetingkap Hidup"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Jarak Tetingkap Mati"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Nisbah 1-Tetingkap Hidup"
+   },
+diff --git a/default/i18n/nl/menu.json b/default/i18n/nl/menu.json
+index f8d77e741..5ced35e69 100644
+--- a/default/i18n/nl/menu.json
++++ b/default/i18n/nl/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Vensters"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Vensterafstand aan"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Vensterafstand uit"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-vensterverhouding aan"
+   },
+diff --git a/default/i18n/no/menu.json b/default/i18n/no/menu.json
+index 9063689ee..02c448729 100644
+--- a/default/i18n/no/menu.json
++++ b/default/i18n/no/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Vinduer"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Vindusmellomrom på"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Vindusmellomrom av"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-vindusforhold på"
+   },
+diff --git a/default/i18n/pl/menu.json b/default/i18n/pl/menu.json
+index 36f4356fd..f91123118 100644
+--- a/default/i18n/pl/menu.json
++++ b/default/i18n/pl/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Okna"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Włącz odstępy okien"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Wyłącz odstępy okien"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Włącz proporcje 1 okna"
+   },
+diff --git a/default/i18n/pt-BR/menu.json b/default/i18n/pt-BR/menu.json
+index 76beca113..ecaf4230b 100644
+--- a/default/i18n/pt-BR/menu.json
++++ b/default/i18n/pt-BR/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Janelas"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Espaçamento ativado"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Espaçamento desativado"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Proporção 1-janela ativada"
+   },
+diff --git a/default/i18n/pt/menu.json b/default/i18n/pt/menu.json
+index 8add15ce5..0f0ff201c 100644
+--- a/default/i18n/pt/menu.json
++++ b/default/i18n/pt/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Janelas"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Espaçamento entre janelas ativado"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Espaçamento entre janelas desativado"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Proporção de 1 janela ativada"
+   },
+diff --git a/default/i18n/ro/menu.json b/default/i18n/ro/menu.json
+index cd028e661..42ac6685c 100644
+--- a/default/i18n/ro/menu.json
++++ b/default/i18n/ro/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Ferestre"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Spații ferestre pornite"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Spații ferestre oprite"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Raport 1 fereastră pornit"
+   },
+diff --git a/default/i18n/ru/menu.json b/default/i18n/ru/menu.json
+index 12982201c..55db81872 100644
+--- a/default/i18n/ru/menu.json
++++ b/default/i18n/ru/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Окна"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Зазоры окон: вкл."
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Зазоры окон: выкл."
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Пропорции 1 окна: вкл."
+   },
+diff --git a/default/i18n/si/menu.json b/default/i18n/si/menu.json
+index 546264344..32f64b89c 100644
+--- a/default/i18n/si/menu.json
++++ b/default/i18n/si/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "ට්‍රැක්පෑඩය"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "ජනෙල හිඩැස් සක්‍රිය"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "ජනෙල හිඩැස් අක්‍රිය"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-ජනෙල අනුපාතය සක්‍රිය"
+   },
+diff --git a/default/i18n/sk/menu.json b/default/i18n/sk/menu.json
+index 139daae80..33db3d0d1 100644
+--- a/default/i18n/sk/menu.json
++++ b/default/i18n/sk/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Okná"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Zapnúť medzery okien"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Vypnúť medzery okien"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Zapnúť pomer pre 1 okno"
+   },
+diff --git a/default/i18n/sl/menu.json b/default/i18n/sl/menu.json
+index cd0f4368a..9cb710c78 100644
+--- a/default/i18n/sl/menu.json
++++ b/default/i18n/sl/menu.json
+@@ -1027,12 +1027,6 @@
+   "appearance.windows": {
+     "label": "Okna"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Razmiki oken vklopljeni"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Razmiki oken izklopljeni"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Razmerje enega okna vklopljeno"
+   },
+diff --git a/default/i18n/sr/menu.json b/default/i18n/sr/menu.json
+index 53fc0ad6a..aa862ddd2 100644
+--- a/default/i18n/sr/menu.json
++++ b/default/i18n/sr/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Прозори"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Размаци прозора укључени"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Размаци прозора искључени"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Размера за 1 прозор укључена"
+   },
+diff --git a/default/i18n/sv/menu.json b/default/i18n/sv/menu.json
+index 39bcb73d3..ddcc0e1a2 100644
+--- a/default/i18n/sv/menu.json
++++ b/default/i18n/sv/menu.json
+@@ -1036,12 +1036,6 @@
+   "appearance.windows": {
+     "label": "Fönster"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Fönstermellanrum på"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Fönstermellanrum av"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-fönsterformat på"
+   },
+diff --git a/default/i18n/sw/menu.json b/default/i18n/sw/menu.json
+index 2a5d9a146..b11184e6f 100644
+--- a/default/i18n/sw/menu.json
++++ b/default/i18n/sw/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Madirisha"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Washa nafasi za madirisha"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Zima nafasi za madirisha"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Washa uwiano wa dirisha 1"
+   },
+diff --git a/default/i18n/ta/menu.json b/default/i18n/ta/menu.json
+index 7f05788e8..558525a83 100644
+--- a/default/i18n/ta/menu.json
++++ b/default/i18n/ta/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "தொடுதளம்"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "சாளர இடைவெளி இயக்கு"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "சாளர இடைவெளி முடக்கு"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-சாளர விகிதம் இயக்கு"
+   },
+diff --git a/default/i18n/th/menu.json b/default/i18n/th/menu.json
+index 71e707982..d0f13012f 100644
+--- a/default/i18n/th/menu.json
++++ b/default/i18n/th/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "หน้าต่าง"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "เปิดช่องว่างหน้าต่าง"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "ปิดช่องว่างหน้าต่าง"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "เปิดสัดส่วนหน้าต่างเดียว"
+   },
+diff --git a/default/i18n/tr/menu.json b/default/i18n/tr/menu.json
+index 937a918bc..a591b148f 100644
+--- a/default/i18n/tr/menu.json
++++ b/default/i18n/tr/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Pencereler"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Pencere Boşlukları Açık"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Pencere Boşlukları Kapalı"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Tek Pencere Oranı Açık"
+   },
+diff --git a/default/i18n/uk/menu.json b/default/i18n/uk/menu.json
+index 504d73c6d..c1c270980 100644
+--- a/default/i18n/uk/menu.json
++++ b/default/i18n/uk/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Вікна"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Проміжки вікон: увімк."
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Проміжки вікон: вимк."
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Пропорція 1 вікна: увімк."
+   },
+diff --git a/default/i18n/ur/menu.json b/default/i18n/ur/menu.json
+index 57d76d11d..63768df2a 100644
+--- a/default/i18n/ur/menu.json
++++ b/default/i18n/ur/menu.json
+@@ -1024,12 +1024,6 @@
+   "update.kernel": {
+     "label": "کرنل"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "ونڈو گیپس آن"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "ونڈو گیپس آف"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-ونڈو تناسب آن"
+   },
+diff --git a/default/i18n/uz/menu.json b/default/i18n/uz/menu.json
+index 8fcbbc991..557e13ca5 100644
+--- a/default/i18n/uz/menu.json
++++ b/default/i18n/uz/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Oynalar"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Oyna oraliqlari yoniq"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Oyna oraliqlari oʻchiq"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "1-oyna nisbati yoniq"
+   },
+diff --git a/default/i18n/vi/menu.json b/default/i18n/vi/menu.json
+index bba794398..3849f2526 100644
+--- a/default/i18n/vi/menu.json
++++ b/default/i18n/vi/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "Cửa sổ"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "Bật khoảng cách cửa sổ"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "Tắt khoảng cách cửa sổ"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "Bật tỷ lệ 1 cửa sổ"
+   },
+diff --git a/default/i18n/zh-CN/menu.json b/default/i18n/zh-CN/menu.json
+index db6e66905..f37ad6684 100644
+--- a/default/i18n/zh-CN/menu.json
++++ b/default/i18n/zh-CN/menu.json
+@@ -985,12 +985,6 @@
+   "update.hardware.trackpad": {
+     "label": "触控板"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "窗口间距开"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "窗口间距关"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "单窗口比例开"
+   },
+diff --git a/default/i18n/zh-TW/menu.json b/default/i18n/zh-TW/menu.json
+index 91379aaa7..45f3f1801 100644
+--- a/default/i18n/zh-TW/menu.json
++++ b/default/i18n/zh-TW/menu.json
+@@ -994,12 +994,6 @@
+   "appearance.windows": {
+     "label": "視窗"
+   },
+-  "appearance.windows.gaps-on": {
+-    "label": "開啟視窗間距"
+-  },
+-  "appearance.windows.gaps-off": {
+-    "label": "關閉視窗間距"
+-  },
+   "appearance.windows.one-window-ratio-on": {
+     "label": "開啟單窗比例"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 826b1fcc8..f271f26b5 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -92,8 +92,11 @@
+   "appearance.top-bar.position.left": {"icon":"󰁍","label":"Left Bar","action":"omarchy-bar position left"},
+   "appearance.top-bar.position.right": {"icon":"󰁔","label":"Right Bar","action":"omarchy-bar position right"},
+   "appearance.windows": {"icon":"󰖲","label":"Windows"},
+-  "appearance.windows.gaps-on": {"icon":"","label":"Window Gaps On","when":"omarchy-hyprland-toggle-enabled window-no-gaps","action":"omarchy-hyprland-window-gaps-toggle"},
+-  "appearance.windows.gaps-off": {"icon":"","label":"Window Gaps Off","when":"! omarchy-hyprland-toggle-enabled window-no-gaps","action":"omarchy-hyprland-window-gaps-toggle"},
++  "appearance.windows.gaps": {"icon":"","label":"Window Gaps"},
++  "appearance.windows.gaps.off": {"icon":"","label":"No Gaps","checked":"[[ $(omarchy-hyprland-window-gaps) == \"off\" ]]","action":"omarchy-hyprland-window-gaps off"},
++  "appearance.windows.gaps.small": {"icon":"","label":"Small Gaps","checked":"[[ $(omarchy-hyprland-window-gaps) == \"small\" ]]","action":"omarchy-hyprland-window-gaps small"},
++  "appearance.windows.gaps.medium": {"icon":"","label":"Medium Gaps","checked":"[[ $(omarchy-hyprland-window-gaps) == \"medium\" ]]","action":"omarchy-hyprland-window-gaps medium"},
++  "appearance.windows.gaps.large": {"icon":"","label":"Large Gaps","checked":"[[ $(omarchy-hyprland-window-gaps) == \"large\" ]]","action":"omarchy-hyprland-window-gaps large"},
+   "appearance.windows.corners": {"icon":"󰘇","label":"Window Corners"},
+   "appearance.windows.corners.theme": {"icon":"󰏘","label":"Theme Corners","checked":"[[ $(omarchy-hyprland-corners) == \"theme\" ]]","action":"omarchy-hyprland-corners theme"},
+   "appearance.windows.corners.sharp": {"icon":"󰝣","label":"Sharp Corners","checked":"[[ $(omarchy-hyprland-corners) == \"sharp\" ]]","action":"omarchy-hyprland-corners sharp"},
+diff --git a/shell/plugins/menu/MenuModel.js b/shell/plugins/menu/MenuModel.js
+index 3a0b8a848..6ef6fc7b6 100644
+--- a/shell/plugins/menu/MenuModel.js
++++ b/shell/plugins/menu/MenuModel.js
+@@ -465,6 +465,7 @@ var GUARD_READERS = [
+   "omarchy-dock autohide",
+   "omarchy-dock position",
+   "omarchy-hyprland-corners",
++  "omarchy-hyprland-window-gaps",
+   "omarchy-hyprland-window-transparency",
+   "omarchy-hyprland-workspace-layout-default",
+   "omarchy-shell notifications isDnd",
+diff --git a/test/shell.d/hyprland-window-gaps-test.sh b/test/shell.d/hyprland-window-gaps-test.sh
+new file mode 100644
+index 000000000..2de468135
+--- /dev/null
++++ b/test/shell.d/hyprland-window-gaps-test.sh
+@@ -0,0 +1,49 @@
++#!/bin/bash
++
++set -euo pipefail
++
++source "$(dirname "${BASH_SOURCE[0]}")/base-test.sh"
++
++export HYPRLAND_INSTANCE_SIGNATURE=test
++tmpdir=$(mktemp -d)
++trap 'rm -rf "$tmpdir"' EXIT
++stub_dir="$tmpdir/bin"
++home_dir="$tmpdir/home"
++toggles_dir="$home_dir/.local/state/omarchy/toggles/hypr"
++mkdir -p "$stub_dir" "$home_dir"
++for command in hyprctl omarchy-notification-send; do
++  printf '#!/bin/bash\nprintf "%%s\\n" "%s $*" >>"%s/commands.log"\n' "$command" "$tmpdir" >"$stub_dir/$command"
++done
++chmod +x "$stub_dir"/*
++run() {
++  HOME="$home_dir" XDG_STATE_HOME="$home_dir/.local/state" OMARCHY_PATH="$ROOT" PATH="$stub_dir:$ROOT/bin:$PATH" "$@"
++}
++
++[[ $(run omarchy-hyprland-window-gaps) == "medium" ]] || fail "gaps start out at looknfeel's medium"
++pass "gaps start out at looknfeel's medium"
++
++run omarchy-hyprland-window-gaps small
++[[ $(run omarchy-hyprland-window-gaps) == "small" ]] || fail "small gaps are reported"
++cmp -s "$ROOT/default/hypr/toggles/window-gaps-small.lua" "$toggles_dir/window-gaps-small.lua" || fail "small gaps are saved as a toggle"
++grep -qx 'hyprctl reload' "$tmpdir/commands.log" || fail "new gaps reload Hyprland"
++pass "small gaps are saved and reloaded"
++
++run omarchy-hyprland-window-gaps large
++[[ $(run omarchy-hyprland-window-gaps) == "large" && ! -e $toggles_dir/window-gaps-small.lua ]] || fail "large gaps replace small ones"
++pass "large gaps replace small ones"
++
++run omarchy-hyprland-window-gaps off
++[[ $(run omarchy-hyprland-window-gaps) == "off" && -f $toggles_dir/window-gaps-large.lua ]] ||
++  fail "no gaps keeps the chosen size underneath"
++run omarchy-hyprland-window-gaps large
++[[ $(run omarchy-hyprland-window-gaps) == "large" && ! -e $toggles_dir/window-no-gaps.lua ]] || fail "gaps come back at a size"
++pass "no gaps keeps the chosen size for when gaps come back"
++
++run omarchy-hyprland-window-gaps medium
++[[ -z $(ls -A "$toggles_dir" | grep -E '^window-(no-)?gaps') ]] || fail "medium gaps leave no gap toggles"
++pass "medium gaps are looknfeel's own"
++
++if run omarchy-hyprland-window-gaps huge 2>/dev/null; then
++  fail "unknown gap sizes are rejected"
++fi
++pass "unknown gap sizes are rejected"
+diff --git a/test/shell.d/menu-test.sh b/test/shell.d/menu-test.sh
+index 44614935e..e10e854d2 100644
+--- a/test/shell.d/menu-test.sh
++++ b/test/shell.d/menu-test.sh
+@@ -347,7 +347,7 @@ assertDeepEqual(clockRowFormats('verticalFormat'), clockModel.clockFormats(true)
+ // shows while the feature is off and turns it on, the -off row the reverse.
+ {
+   const pairs = defaultItems.filter(item => item.id.endsWith('-on') && defaultById[item.id.replace(/-on$/, '-off')])
+-  assert(pairs.length >= 14, 'menu names every toggle by what picking it does', String(pairs.length))
++  assert(pairs.length >= 13, 'menu names every toggle by what picking it does', String(pairs.length))
+   for (const on of pairs) {
+     const off = defaultById[on.id.replace(/-on$/, '-off')]
+     assertEqual(off.action, on.action, `${on.id} and its -off row flip the same toggle`)
+-- 
+2.56.1
+

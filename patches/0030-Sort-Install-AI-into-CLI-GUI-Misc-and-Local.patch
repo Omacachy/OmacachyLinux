@@ -1,0 +1,3275 @@
+From 92c0c1612bfc939048429dcc62a3addbf1945f6f Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 22:41:31 +0900
+Subject: [PATCH 30/46] Sort Install > AI into CLI, GUI, Misc and Local
+
+CLI: Antigravity CLI, Gemini API CLI, Herdr TUI. GUI: Antigravity
+Desktop, Herdr Desktop. Misc: Antigravity SDK, from PyPI into mise's
+Python. Local: ComfyUI (through comfy-cli), LM Studio, Ollama, Stability
+Matrix (AUR). The other AI apps are no longer offered.
+---
+ bin/omarchy-install-ai-antigravity-sdk  | 20 +++++++
+ bin/omarchy-install-ai-comfyui          | 14 +++++
+ bin/omarchy-install-ai-gemini-cli       | 13 +++++
+ bin/omarchy-install-ai-stability-matrix |  9 +++
+ default/i18n/ar/menu.json               | 36 ------------
+ default/i18n/bg/menu.json               | 36 ------------
+ default/i18n/bn/menu.json               | 36 ------------
+ default/i18n/ca/menu.json               | 36 ------------
+ default/i18n/cs/menu.json               | 36 ------------
+ default/i18n/da/menu.json               | 36 ------------
+ default/i18n/de/menu.json               | 36 ------------
+ default/i18n/el/menu.json               | 36 ------------
+ default/i18n/en/menu.json               | 78 +++++++++++++------------
+ default/i18n/es-MX/menu.json            | 36 ------------
+ default/i18n/et/menu.json               | 36 ------------
+ default/i18n/fa/menu.json               | 36 ------------
+ default/i18n/fi/menu.json               | 36 ------------
+ default/i18n/fil/menu.json              | 36 ------------
+ default/i18n/fr/menu.json               | 36 ------------
+ default/i18n/ga/menu.json               | 36 ------------
+ default/i18n/he/menu.json               | 36 ------------
+ default/i18n/hi/menu.json               | 36 ------------
+ default/i18n/hr/menu.json               | 36 ------------
+ default/i18n/hu/menu.json               | 36 ------------
+ default/i18n/id/menu.json               | 36 ------------
+ default/i18n/is/menu.json               | 36 ------------
+ default/i18n/it/menu.json               | 36 ------------
+ default/i18n/ja/menu.json               | 36 ------------
+ default/i18n/ko/menu.json               | 36 ------------
+ default/i18n/lt/menu.json               | 36 ------------
+ default/i18n/lv/menu.json               | 36 ------------
+ default/i18n/ms/menu.json               | 36 ------------
+ default/i18n/nl/menu.json               | 36 ------------
+ default/i18n/no/menu.json               | 36 ------------
+ default/i18n/pl/menu.json               | 36 ------------
+ default/i18n/pt-BR/menu.json            | 36 ------------
+ default/i18n/pt/menu.json               | 36 ------------
+ default/i18n/ro/menu.json               | 36 ------------
+ default/i18n/ru/menu.json               | 36 ------------
+ default/i18n/si/menu.json               | 36 ------------
+ default/i18n/sk/menu.json               | 36 ------------
+ default/i18n/sl/menu.json               | 36 ------------
+ default/i18n/sr/menu.json               | 36 ------------
+ default/i18n/sv/menu.json               | 36 ------------
+ default/i18n/sw/menu.json               | 36 ------------
+ default/i18n/ta/menu.json               | 36 ------------
+ default/i18n/th/menu.json               | 36 ------------
+ default/i18n/tr/menu.json               | 36 ------------
+ default/i18n/uk/menu.json               | 36 ------------
+ default/i18n/ur/menu.json               | 36 ------------
+ default/i18n/uz/menu.json               | 36 ------------
+ default/i18n/vi/menu.json               | 36 ------------
+ default/i18n/zh-CN/menu.json            | 36 ------------
+ default/i18n/zh-TW/menu.json            | 36 ------------
+ default/omarchy/omarchy-menu.jsonc      | 26 +++++----
+ 55 files changed, 112 insertions(+), 1812 deletions(-)
+ create mode 100755 bin/omarchy-install-ai-antigravity-sdk
+ create mode 100755 bin/omarchy-install-ai-comfyui
+ create mode 100755 bin/omarchy-install-ai-gemini-cli
+ create mode 100755 bin/omarchy-install-ai-stability-matrix
+
+diff --git a/bin/omarchy-install-ai-antigravity-sdk b/bin/omarchy-install-ai-antigravity-sdk
+new file mode 100755
+index 000000000..0f81740f3
+--- /dev/null
++++ b/bin/omarchy-install-ai-antigravity-sdk
+@@ -0,0 +1,20 @@
++#!/bin/bash
++
++# omarchy:summary=Install the Antigravity Python SDK from PyPI
++# omarchy:hidden=true
++
++set -e
++
++# Google publishes the SDK on PyPI as google-antigravity. Arch's own Python
++# refuses pip installs (PEP 668), so it goes into mise's global Python, the
++# `python` an Omarchy shell runs. A project pins its own copy with:
++#   uv add google-antigravity
++if ! mise where python &>/dev/null; then
++  echo "Installing Python with mise..."
++  mise use -g python
++fi
++
++echo "Installing the Antigravity SDK (google-antigravity) from PyPI..."
++mise x python -- python -m pip install --upgrade google-antigravity
++echo
++echo "Antigravity SDK installed: $(mise x python -- python -m pip show google-antigravity | awk '/^Version:/ { print $2 }')"
+diff --git a/bin/omarchy-install-ai-comfyui b/bin/omarchy-install-ai-comfyui
+new file mode 100755
+index 000000000..0070664be
+--- /dev/null
++++ b/bin/omarchy-install-ai-comfyui
+@@ -0,0 +1,14 @@
++#!/bin/bash
++
++# omarchy:summary=Install ComfyUI with comfy-cli, ComfyUI's own installer
++# omarchy:hidden=true
++
++set -e
++
++echo "Installing comfy-cli..."
++mise use -g pipx:comfy-cli
++# comfy install asks which GPU to install PyTorch for, then puts ComfyUI in
++# ~/comfy/ComfyUI. Several GB download.
++mise x pipx:comfy-cli -- comfy install
++echo
++echo "ComfyUI installed. Start it with: comfy launch, then open http://127.0.0.1:8188"
+diff --git a/bin/omarchy-install-ai-gemini-cli b/bin/omarchy-install-ai-gemini-cli
+new file mode 100755
+index 000000000..f1f2cdf10
+--- /dev/null
++++ b/bin/omarchy-install-ai-gemini-cli
+@@ -0,0 +1,13 @@
++#!/bin/bash
++
++# omarchy:summary=Install Google's Gemini CLI, which codes with a Gemini API key
++# omarchy:hidden=true
++
++set -e
++
++echo "Installing Gemini CLI..."
++# An npm tool needs node, which mise won't install as its dependency.
++mise where node &>/dev/null || mise install node
++mise use -g npm:@google/gemini-cli
++echo
++echo "Gemini CLI installed. Run: gemini"
+diff --git a/bin/omarchy-install-ai-stability-matrix b/bin/omarchy-install-ai-stability-matrix
+new file mode 100755
+index 000000000..d199778fe
+--- /dev/null
++++ b/bin/omarchy-install-ai-stability-matrix
+@@ -0,0 +1,9 @@
++#!/bin/bash
++
++# omarchy:summary=Install Stability Matrix, a package manager for Stable Diffusion UIs
++# omarchy:hidden=true
++
++set -e
++
++echo "Installing Stability Matrix..."
++omarchy-pkg-aur-add stabilitymatrix-bin
+diff --git a/default/i18n/ar/menu.json b/default/i18n/ar/menu.json
+index 17fc27979..e56bb129d 100644
+--- a/default/i18n/ar/menu.json
++++ b/default/i18n/ar/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "طرق الإدخال"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "التنسيقات",
+     "description": "طريقة كتابة التواريخ والأوقات والأرقام والوحدات"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/bg/menu.json b/default/i18n/bg/menu.json
+index e621dadb4..0bb8aa7d0 100644
+--- a/default/i18n/bg/menu.json
++++ b/default/i18n/bg/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Методи за въвеждане"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Формати",
+     "description": "Как се изписват датите, часовете, числата и мерните единици"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/bn/menu.json b/default/i18n/bn/menu.json
+index c5d83bd33..a258cd02d 100644
+--- a/default/i18n/bn/menu.json
++++ b/default/i18n/bn/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "ইনপুট পদ্ধতি"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "বিন্যাস",
+     "description": "তারিখ, সময়, সংখ্যা ও একক কীভাবে লেখা হয়"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ca/menu.json b/default/i18n/ca/menu.json
+index 894e0e2ed..9a862d743 100644
+--- a/default/i18n/ca/menu.json
++++ b/default/i18n/ca/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Mètodes d'entrada"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formats",
+     "description": "Com s'escriuen les dates, les hores, els números i les unitats"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/cs/menu.json b/default/i18n/cs/menu.json
+index 22a9e2c40..fd5963643 100644
+--- a/default/i18n/cs/menu.json
++++ b/default/i18n/cs/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Vstupní metody"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formáty",
+     "description": "Jak se píší data, časy, čísla a jednotky"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/da/menu.json b/default/i18n/da/menu.json
+index 9c8c78356..e8d525463 100644
+--- a/default/i18n/da/menu.json
++++ b/default/i18n/da/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Inputmetoder"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formater",
+     "description": "Hvordan datoer, tidspunkter, tal og enheder skrives"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/de/menu.json b/default/i18n/de/menu.json
+index b87f119b0..063876a15 100644
+--- a/default/i18n/de/menu.json
++++ b/default/i18n/de/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Eingabemethoden"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formate",
+     "description": "Formatierung von Datum, Uhrzeit, Zahlen und Einheiten"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/el/menu.json b/default/i18n/el/menu.json
+index 0ef561862..6858d3236 100644
+--- a/default/i18n/el/menu.json
++++ b/default/i18n/el/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Μέθοδοι εισαγωγής"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Μορφές",
+     "description": "Πώς γράφονται ημερομηνίες, ώρες, αριθμοί και μονάδες"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index fc93aa7a7..18fe95016 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -744,42 +744,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1163,5 +1127,47 @@
+   },
+   "install.package.kernel": {
+     "label": "CachyOS Kernel Manager"
++  },
++  "install.ai.cli": {
++    "label": "CLI"
++  },
++  "install.ai.cli.antigravity": {
++    "label": "Antigravity CLI"
++  },
++  "install.ai.cli.gemini": {
++    "label": "Gemini API CLI"
++  },
++  "install.ai.cli.herdr": {
++    "label": "Herdr TUI"
++  },
++  "install.ai.gui": {
++    "label": "GUI"
++  },
++  "install.ai.gui.antigravity": {
++    "label": "Antigravity Desktop"
++  },
++  "install.ai.gui.herdr": {
++    "label": "Herdr Desktop"
++  },
++  "install.ai.misc": {
++    "label": "Misc"
++  },
++  "install.ai.misc.antigravity-sdk": {
++    "label": "Antigravity SDK"
++  },
++  "install.ai.local": {
++    "label": "Local"
++  },
++  "install.ai.local.comfyui": {
++    "label": "ComfyUI"
++  },
++  "install.ai.local.lm-studio": {
++    "label": "LM Studio"
++  },
++  "install.ai.local.ollama": {
++    "label": "Ollama"
++  },
++  "install.ai.local.stability-matrix": {
++    "label": "Stability Matrix"
+   }
+ }
+diff --git a/default/i18n/es-MX/menu.json b/default/i18n/es-MX/menu.json
+index cec145635..46af28085 100644
+--- a/default/i18n/es-MX/menu.json
++++ b/default/i18n/es-MX/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Métodos de entrada"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formatos",
+     "description": "Cómo se escriben fechas, horas, números y unidades"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/et/menu.json b/default/i18n/et/menu.json
+index 01a1325ce..4a8c1f035 100644
+--- a/default/i18n/et/menu.json
++++ b/default/i18n/et/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Sisestusmeetodid"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Vormingud",
+     "description": "Kuupäevade, kellaaegade, arvude ja ühikute vorming"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/fa/menu.json b/default/i18n/fa/menu.json
+index 3b7b9b1eb..5379bd668 100644
+--- a/default/i18n/fa/menu.json
++++ b/default/i18n/fa/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "روش‌های ورودی"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "قالب‌ها",
+     "description": "نحوهٔ نوشتن تاریخ‌ها، ساعت‌ها، اعداد و واحدها"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/fi/menu.json b/default/i18n/fi/menu.json
+index 1e3b009ce..c1cbf23ab 100644
+--- a/default/i18n/fi/menu.json
++++ b/default/i18n/fi/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Syöttömenetelmät"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Muotoilut",
+     "description": "Päivämäärien, aikojen, lukujen ja yksiköiden esitystapa"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/fil/menu.json b/default/i18n/fil/menu.json
+index 1287d8769..98926e9d2 100644
+--- a/default/i18n/fil/menu.json
++++ b/default/i18n/fil/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Mga Paraan ng Input"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Mga Format",
+     "description": "Paano isinusulat ang mga petsa, oras, numero, at yunit"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/fr/menu.json b/default/i18n/fr/menu.json
+index 0b26c1cf6..bba741668 100644
+--- a/default/i18n/fr/menu.json
++++ b/default/i18n/fr/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Méthodes de saisie"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formats",
+     "description": "Affichage des dates, heures, nombres et unités"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ga/menu.json b/default/i18n/ga/menu.json
+index bb8020cea..00e7e7113 100644
+--- a/default/i18n/ga/menu.json
++++ b/default/i18n/ga/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Modhanna Ionchuir"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formáidí",
+     "description": "Mar a scríobhtar dátaí, amanna, uimhreacha agus aonaid"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/he/menu.json b/default/i18n/he/menu.json
+index 51b5721f7..20c3de9eb 100644
+--- a/default/i18n/he/menu.json
++++ b/default/i18n/he/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "שיטות קלט"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "תבניות",
+     "description": "איך נכתבים תאריכים, שעות, מספרים ויחידות"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/hi/menu.json b/default/i18n/hi/menu.json
+index 18a1e06d6..334e1ffdc 100644
+--- a/default/i18n/hi/menu.json
++++ b/default/i18n/hi/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "इनपुट विधियाँ"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "प्रारूप",
+     "description": "तारीख, समय, संख्याएँ और इकाइयाँ कैसे लिखी जाती हैं"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/hr/menu.json b/default/i18n/hr/menu.json
+index 60dbffc1d..54895d498 100644
+--- a/default/i18n/hr/menu.json
++++ b/default/i18n/hr/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metode unosa"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formati",
+     "description": "Kako se pišu datumi, vremena, brojevi i jedinice"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/hu/menu.json b/default/i18n/hu/menu.json
+index eb3dc6d31..154ca41fb 100644
+--- a/default/i18n/hu/menu.json
++++ b/default/i18n/hu/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Beviteli módok"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formátumok",
+     "description": "Dátumok, időpontok, számok és mértékegységek megjelenítése"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/id/menu.json b/default/i18n/id/menu.json
+index 7456f7244..3710e6686 100644
+--- a/default/i18n/id/menu.json
++++ b/default/i18n/id/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metode Masukan"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Format",
+     "description": "Cara penulisan tanggal, waktu, angka, dan satuan"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/is/menu.json b/default/i18n/is/menu.json
+index 862902cf8..c955e2ea3 100644
+--- a/default/i18n/is/menu.json
++++ b/default/i18n/is/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Inntaksaðferðir"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Snið",
+     "description": "Hvernig dagsetningar, tímar, tölur og einingar eru skrifaðar"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/it/menu.json b/default/i18n/it/menu.json
+index c0c4a869b..5476d85d5 100644
+--- a/default/i18n/it/menu.json
++++ b/default/i18n/it/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metodi di input"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formati",
+     "description": "Come vengono scritti date, orari, numeri e unità"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ja/menu.json b/default/i18n/ja/menu.json
+index ec1e6f6b0..2f796140b 100644
+--- a/default/i18n/ja/menu.json
++++ b/default/i18n/ja/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "入力メソッド"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "書式",
+     "description": "日付、時刻、数値、単位の表記方法"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ko/menu.json b/default/i18n/ko/menu.json
+index ffd6a9a5b..3610be83d 100644
+--- a/default/i18n/ko/menu.json
++++ b/default/i18n/ko/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "입력 방식"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "형식",
+     "description": "날짜, 시간, 숫자, 단위 표시 방식"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/lt/menu.json b/default/i18n/lt/menu.json
+index 9d5eec5dc..158698bb2 100644
+--- a/default/i18n/lt/menu.json
++++ b/default/i18n/lt/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Įvesties metodai"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formatai",
+     "description": "Kaip rašomos datos, laikas, skaičiai ir vienetai"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/lv/menu.json b/default/i18n/lv/menu.json
+index cbb0398b9..d987ecbba 100644
+--- a/default/i18n/lv/menu.json
++++ b/default/i18n/lv/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Ievades metodes"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formāti",
+     "description": "Kā tiek rakstīti datumi, laiki, skaitļi un mērvienības"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ms/menu.json b/default/i18n/ms/menu.json
+index ccd9d01ce..64b3514d2 100644
+--- a/default/i18n/ms/menu.json
++++ b/default/i18n/ms/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Kaedah Input"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Format",
+     "description": "Cara tarikh, masa, nombor dan unit ditulis"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/nl/menu.json b/default/i18n/nl/menu.json
+index 5a9979403..046d4570b 100644
+--- a/default/i18n/nl/menu.json
++++ b/default/i18n/nl/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Invoermethoden"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Opmaak",
+     "description": "Hoe datums, tijden, getallen en eenheden worden geschreven"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/no/menu.json b/default/i18n/no/menu.json
+index 7ae13f0c5..3f0f535f2 100644
+--- a/default/i18n/no/menu.json
++++ b/default/i18n/no/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Inndatametoder"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formater",
+     "description": "Hvordan datoer, klokkeslett, tall og enheter skrives"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/pl/menu.json b/default/i18n/pl/menu.json
+index eae2d2d2c..84f61c949 100644
+--- a/default/i18n/pl/menu.json
++++ b/default/i18n/pl/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metody wprowadzania"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formaty",
+     "description": "Jak zapisywane są daty, godziny, liczby i jednostki"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/pt-BR/menu.json b/default/i18n/pt-BR/menu.json
+index e8dabb4fb..5859d2f4a 100644
+--- a/default/i18n/pt-BR/menu.json
++++ b/default/i18n/pt-BR/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Métodos de entrada"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formatos",
+     "description": "Como datas, horas, números e unidades são escritos"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/pt/menu.json b/default/i18n/pt/menu.json
+index 689da1187..ba69098bf 100644
+--- a/default/i18n/pt/menu.json
++++ b/default/i18n/pt/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Métodos de entrada"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formatos",
+     "description": "Apresentação de datas, horas, números e unidades"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ro/menu.json b/default/i18n/ro/menu.json
+index ef623e90d..0c748a152 100644
+--- a/default/i18n/ro/menu.json
++++ b/default/i18n/ro/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metode de introducere"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formate",
+     "description": "Cum sunt scrise datele, orele, numerele și unitățile"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ru/menu.json b/default/i18n/ru/menu.json
+index f3b02e807..1a7d2060d 100644
+--- a/default/i18n/ru/menu.json
++++ b/default/i18n/ru/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Методы ввода"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Форматы",
+     "description": "Как отображаются даты, время, числа и единицы измерения"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/si/menu.json b/default/i18n/si/menu.json
+index 4fbb973cf..23ffdf6b6 100644
+--- a/default/i18n/si/menu.json
++++ b/default/i18n/si/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "ආදාන ක්‍රම"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "ආකෘති",
+     "description": "දින, වේලාව, අංක සහ ඒකක ලියන ආකාරය"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/sk/menu.json b/default/i18n/sk/menu.json
+index e18268243..43c695027 100644
+--- a/default/i18n/sk/menu.json
++++ b/default/i18n/sk/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metódy vstupu"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formáty",
+     "description": "Ako sa píšu dátumy, časy, čísla a jednotky"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/sl/menu.json b/default/i18n/sl/menu.json
+index 425fa40bc..020df2e60 100644
+--- a/default/i18n/sl/menu.json
++++ b/default/i18n/sl/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Metode vnosa"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formati",
+     "description": "Kako se zapisujejo datumi, časi, številke in enote"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/sr/menu.json b/default/i18n/sr/menu.json
+index 50b8991db..ab4bbf55c 100644
+--- a/default/i18n/sr/menu.json
++++ b/default/i18n/sr/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Методе уноса"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Формати",
+     "description": "Како се пишу датуми, време, бројеви и јединице"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/sv/menu.json b/default/i18n/sv/menu.json
+index f45c5eef5..b89b26b2a 100644
+--- a/default/i18n/sv/menu.json
++++ b/default/i18n/sv/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Inmatningsmetoder"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Format",
+     "description": "Hur datum, tider, siffror och enheter skrivs"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/sw/menu.json b/default/i18n/sw/menu.json
+index 1b13099c9..24b5ffa5b 100644
+--- a/default/i18n/sw/menu.json
++++ b/default/i18n/sw/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Mbinu za Uingizaji"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Miundo",
+     "description": "Jinsi tarehe, nyakati, nambari na vipimo vinavyoandikwa"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ta/menu.json b/default/i18n/ta/menu.json
+index 57b49252a..6baf410ca 100644
+--- a/default/i18n/ta/menu.json
++++ b/default/i18n/ta/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "உள்ளீட்டு முறைகள்"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "வடிவங்கள்",
+     "description": "தேதிகள், நேரங்கள், எண்கள், அலகுகள் எழுதப்படும் முறை"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/th/menu.json b/default/i18n/th/menu.json
+index 66392ce17..9bbe61b03 100644
+--- a/default/i18n/th/menu.json
++++ b/default/i18n/th/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "วิธีป้อนข้อมูล"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "รูปแบบ",
+     "description": "วิธีแสดงวันที่ เวลา ตัวเลข และหน่วย"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/tr/menu.json b/default/i18n/tr/menu.json
+index ea31ae6b6..528f9ccf6 100644
+--- a/default/i18n/tr/menu.json
++++ b/default/i18n/tr/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Girdi Yöntemleri"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Biçimler",
+     "description": "Tarih, saat, sayı ve birimlerin yazılış biçimi"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/uk/menu.json b/default/i18n/uk/menu.json
+index 4fa90d25b..995ffce33 100644
+--- a/default/i18n/uk/menu.json
++++ b/default/i18n/uk/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Методи введення"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Формати",
+     "description": "Як записуються дати, час, числа й одиниці"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/ur/menu.json b/default/i18n/ur/menu.json
+index 4c238ec2c..5cf4d502a 100644
+--- a/default/i18n/ur/menu.json
++++ b/default/i18n/ur/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "ان پٹ طریقے"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "فارمیٹس",
+     "description": "تاریخ، وقت، نمبر اور اکائیاں کیسے لکھی جاتی ہیں"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/uz/menu.json b/default/i18n/uz/menu.json
+index 2208607bd..887fd309b 100644
+--- a/default/i18n/uz/menu.json
++++ b/default/i18n/uz/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Kiritish usullari"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Formatlar",
+     "description": "Sana, vaqt, raqam va birliklar yozilishi"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/vi/menu.json b/default/i18n/vi/menu.json
+index 9fc5569ef..d16b256d1 100644
+--- a/default/i18n/vi/menu.json
++++ b/default/i18n/vi/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "Phương thức nhập"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "Định dạng",
+     "description": "Cách hiển thị ngày, giờ, số và đơn vị"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/zh-CN/menu.json b/default/i18n/zh-CN/menu.json
+index 72731e7e0..e33a6a3b4 100644
+--- a/default/i18n/zh-CN/menu.json
++++ b/default/i18n/zh-CN/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "输入法"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "格式",
+     "description": "日期、时间、数字和单位的显示方式"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/i18n/zh-TW/menu.json b/default/i18n/zh-TW/menu.json
+index 973f4ae25..a8ce8f3c4 100644
+--- a/default/i18n/zh-TW/menu.json
++++ b/default/i18n/zh-TW/menu.json
+@@ -613,33 +613,6 @@
+   "install.terminal.kitty": {
+     "label": "Kitty"
+   },
+-  "install.ai.chatgpt": {
+-    "label": "ChatGPT Desktop"
+-  },
+-  "install.ai.claude": {
+-    "label": "Claude Desktop"
+-  },
+-  "install.ai.grok-bot": {
+-    "label": "Grok Bot"
+-  },
+-  "install.ai.hermes": {
+-    "label": "Hermes Desktop"
+-  },
+-  "install.ai.lm-studio": {
+-    "label": "LM Studio"
+-  },
+-  "install.ai.ollama": {
+-    "label": "Ollama"
+-  },
+-  "install.ai.openclaw": {
+-    "label": "OpenClaw"
+-  },
+-  "install.ai.perplexity": {
+-    "label": "Perplexity"
+-  },
+-  "install.ai.t3-code": {
+-    "label": "T3 Code"
+-  },
+   "install.gaming.steam": {
+     "label": "Steam"
+   },
+@@ -1069,12 +1042,6 @@
+   "setup.keyboard.input-methods": {
+     "label": "輸入法"
+   },
+-  "install.ai.herdr": {
+-    "label": "Herdr Desktop"
+-  },
+-  "install.ai.amp": {
+-    "label": "Amp Desktop"
+-  },
+   "remove.ai.amp": {
+     "label": "Amp Desktop"
+   },
+@@ -1116,9 +1083,6 @@
+     "label": "格式",
+     "description": "日期、時間、數字與單位的寫法"
+   },
+-  "install.ai.antigravity": {
+-    "label": "Antigravity Desktop"
+-  },
+   "remove.ai.antigravity": {
+     "label": "Antigravity Desktop"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 21af1598d..46a170b63 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -290,18 +290,20 @@
+   "install.terminal.foot": {"icon":"","label":"Foot","disabled":"omarchy-pkg-present foot","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal foot'"},
+   "install.terminal.ghostty": {"icon":"","label":"Ghostty","disabled":"omarchy-pkg-present ghostty","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal ghostty'"},
+   "install.terminal.kitty": {"icon":"","label":"Kitty","disabled":"omarchy-pkg-present kitty","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-terminal kitty'"},
+-  "install.ai.amp": {"icon":"","iconFont":"omarchy","label":"Amp Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present amp-desktop-bin","action":"omarchy-install-and-launch 'Amp Desktop' amp-desktop-bin amp-desktop"},
+-  "install.ai.antigravity": {"icon":"","iconFont":"omarchy","label":"Antigravity Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present antigravity","action":"omarchy-install-and-launch 'Antigravity Desktop' antigravity antigravity"},
+-  "install.ai.chatgpt": {"icon":"","iconFont":"omarchy","label":"ChatGPT Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present openai-codex-desktop","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-chatgpt"},
+-  "install.ai.claude": {"icon":"","iconFont":"omarchy","label":"Claude Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present claude-desktop","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-claude"},
+-  "install.ai.grok-bot": {"icon":"","iconFont":"omarchy","label":"Grok Bot","when":"omarchy-region-global","disabled":"omarchy-pkg-present grok-bot","action":"omarchy-install-and-launch 'Grok Bot' grok-bot grok-bot"},
+-  "install.ai.herdr": {"icon":"","label":"Herdr Desktop","disabled":"[[ -f \"$HOME/.local/share/herdr-app/herdr-app\" ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-herdr"},
+-  "install.ai.hermes": {"icon":"","iconFont":"omarchy","label":"Hermes Desktop","disabled":"omarchy-pkg-present hermes-desktop","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-hermes"},
+-  "install.ai.lm-studio": {"icon":"","iconFont":"omarchy","label":"LM Studio","disabled":"omarchy-pkg-present lmstudio-bin","action":"omarchy-install-app 'LM Studio' lmstudio-bin"},
+-  "install.ai.ollama": {"icon":"","iconFont":"omarchy","label":"Ollama","disabled":"omarchy-cmd-present ollama","action":"if omarchy-cmd-present nvidia-smi; then ollama_pkg=ollama-cuda; elif omarchy-cmd-present rocminfo; then ollama_pkg=ollama-rocm; else ollama_pkg=ollama; fi; omarchy-install-app Ollama \"$ollama_pkg\""},
+-  "install.ai.openclaw": {"icon":"","iconFont":"omarchy","label":"OpenClaw","disabled":"omarchy-pkg-present openclaw","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-openclaw"},
+-  "install.ai.perplexity": {"icon":"","iconFont":"omarchy","label":"Perplexity","when":"omarchy-region-global","disabled":"omarchy-pkg-present perplexity","action":"omarchy-install-and-launch Perplexity perplexity perplexity"},
+-  "install.ai.t3-code": {"icon":"","iconFont":"omarchy","label":"T3 Code","disabled":"[[ -f \"$HOME/.local/share/t3code/T3-Code.AppImage\" ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-t3-code"},
++  "install.ai.cli": {"icon":"󱚤","label":"CLI"},
++  "install.ai.cli.antigravity": {"icon":"","iconFont":"omarchy","label":"Antigravity CLI","disabled":"omarchy-cmd-present agy","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-default-agent agy'"},
++  "install.ai.cli.gemini": {"icon":"󱚤","label":"Gemini API CLI","disabled":"omarchy-cmd-present gemini","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-gemini-cli"},
++  "install.ai.cli.herdr": {"icon":"","label":"Herdr TUI","disabled":"omarchy-pkg-present herdr","action":"omarchy-install-app 'Herdr' herdr"},
++  "install.ai.gui": {"icon":"󱚤","label":"GUI"},
++  "install.ai.gui.antigravity": {"icon":"","iconFont":"omarchy","label":"Antigravity Desktop","when":"omarchy-region-global","disabled":"omarchy-pkg-present antigravity","action":"omarchy-install-and-launch 'Antigravity Desktop' antigravity antigravity"},
++  "install.ai.gui.herdr": {"icon":"","label":"Herdr Desktop","disabled":"[[ -f \"$HOME/.local/share/herdr-app/herdr-app\" ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-herdr"},
++  "install.ai.misc": {"icon":"󱚤","label":"Misc"},
++  "install.ai.misc.antigravity-sdk": {"icon":"","iconFont":"omarchy","label":"Antigravity SDK","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-antigravity-sdk"},
++  "install.ai.local": {"icon":"󱚤","label":"Local"},
++  "install.ai.local.comfyui": {"icon":"󱚤","label":"ComfyUI","disabled":"[[ -d $HOME/comfy/ComfyUI ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-comfyui"},
++  "install.ai.local.lm-studio": {"icon":"","iconFont":"omarchy","label":"LM Studio","disabled":"omarchy-pkg-present lmstudio-bin","action":"omarchy-install-app 'LM Studio' lmstudio-bin"},
++  "install.ai.local.ollama": {"icon":"","iconFont":"omarchy","label":"Ollama","disabled":"omarchy-cmd-present ollama","action":"if omarchy-cmd-present nvidia-smi; then ollama_pkg=ollama-cuda; elif omarchy-cmd-present rocminfo; then ollama_pkg=ollama-rocm; else ollama_pkg=ollama; fi; omarchy-install-app Ollama \"$ollama_pkg\""},
++  "install.ai.local.stability-matrix": {"icon":"󱚤","label":"Stability Matrix","disabled":"omarchy-pkg-present stabilitymatrix-bin","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-ai-stability-matrix"},
+   "install.gaming.steam": {"icon":"","label":"Steam","disabled":"omarchy-pkg-present steam","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-steam"},
+   "install.gaming.retroarch": {"icon":"󰯉","label":"RetroArch","disabled":"omarchy-pkg-present retroarch","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-gaming-retroarch"},
+   "install.gaming.minecraft": {"icon":"󰍳","label":"Minecraft","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present minecraft-launcher","action":"omarchy-install-and-launch Minecraft minecraft-launcher minecraft-launcher"},
+-- 
+2.56.1
+

@@ -1,0 +1,51 @@
+#!/bin/bash
+# Start the Omacachy installer (Calamares) from the live Hyprland session.
+# Autostarted at login and from the "Install Omacachy" app entry; a second
+# launch while Calamares runs does nothing.
+#
+# Log: ~/omacachy-install.log (also the Calamares -D6 debug output)
+
+set -uo pipefail
+
+log=$HOME/omacachy-install.log
+
+if pgrep -x calamares >/dev/null; then
+  exit 0
+fi
+
+notify() { notify-send -a "Omacachy" "$@" 2>/dev/null || true; }
+
+{
+  echo "########## omacachy-install started (UTC): $(date -u '+%F %T')"
+  echo "########## ISO version: $(cat /etc/version-tag 2>/dev/null)"
+  if [[ -d /sys/firmware/efi ]]; then echo "########## System: UEFI"; else echo "########## System: BIOS"; fi
+} >"$log"
+
+notify "Preparing the installer" "Refreshing package signing keys…"
+
+# Arch re-signs its keyring often; a stale one fails the install. Refresh the
+# keyrings and add Omarchy's key before Calamares starts.
+{
+  sudo timedatectl set-ntp true
+  sudo rm -rf /etc/pacman.d/gnupg
+  sudo pacman-key --init
+  sudo pacman -Sy --noconfirm archlinux-keyring cachyos-keyring
+  sudo pacman-key --populate archlinux cachyos
+  omarchy_key=40DFB630FF42BCFFB047046CF0134EE680CAC571
+  sudo pacman-key --recv-keys "$omarchy_key" && sudo pacman-key --lsign-key "$omarchy_key"
+  inxi -F
+} >>"$log" 2>&1 || notify -u critical "Keyring refresh failed" \
+  "The installer will start anyway. Check the network connection; details in $log"
+
+sudo cp /usr/share/calamares/settings_online.conf /etc/calamares/settings.conf
+
+# Calamares runs as root but draws on liveuser's Wayland display.
+exec sudo env \
+  WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}" \
+  XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-}" \
+  XDG_CURRENT_DESKTOP="${XDG_CURRENT_DESKTOP:-Hyprland}" \
+  XDG_SESSION_TYPE=wayland \
+  QT_QPA_PLATFORM="wayland;xcb" \
+  DISPLAY="${DISPLAY:-}" \
+  HOME="$HOME" \
+  dbus-run-session calamares -D6 >>"$log" 2>&1

@@ -1,0 +1,2602 @@
+From b5dee62de95be2efc662e64cc4f71d505fc14e37 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 16:03:10 +0900
+Subject: [PATCH 09/46] Drop the yt-dlp and WhatsApp Slim browser extensions
+
+yt-dlp is not installed and WhatsApp's web app is gone, so neither
+extension is bundled: no Chrome policy force-installs them, no Chromium
+flags load them, and the yt-dlp native messaging host and its installer
+go with them. Copy URL stays. Unused download strings are pruned and the
+translation manifest regenerated.
+---
+ bin/omarchy-chromium-ytdlp-host               | 264 --------------
+ bin/omarchy-install-browser                   |   1 -
+ bin/omarchy-install-browser-extensions        |   1 -
+ bin/omarchy-install-chromium-ytdlp            |  32 --
+ bin/omarchy-refresh-chromium                  |   1 -
+ config/chrome-flags.conf                      |   2 +-
+ config/chromium-flags.conf                    |   2 +-
+ default/chromium/crx/updates.xml              |   2 -
+ default/chromium/crx/whatsapp-slim.crx        | Bin 2234 -> 0 bytes
+ default/chromium/crx/yt-dlp.crx               | Bin 16378 -> 0 bytes
+ .../extensions/whatsapp-slim/manifest.json    |  21 --
+ .../extensions/whatsapp-slim/system-theme.js  |   4 -
+ .../extensions/whatsapp-slim/whatsapp.css     |  64 ----
+ .../chromium/extensions/yt-dlp/background.js  |  41 ---
+ .../extensions/yt-dlp/download-video.svg      |   1 -
+ default/chromium/extensions/yt-dlp/icon.png   | Bin 13630 -> 0 bytes
+ .../chromium/extensions/yt-dlp/manifest.json  |  23 --
+ .../com.omarchy.ytdlp.json                    |  10 -
+ .../chromium/policies/chrome-extensions.json  |   8 -
+ default/i18n/ar/cli.json                      |   5 -
+ default/i18n/bg/cli.json                      |   5 -
+ default/i18n/bn/cli.json                      |   5 -
+ default/i18n/ca/cli.json                      |   5 -
+ default/i18n/cs/cli.json                      |   5 -
+ default/i18n/da/cli.json                      |   5 -
+ default/i18n/de/cli.json                      |   5 -
+ default/i18n/el/cli.json                      |   5 -
+ default/i18n/en/cli.json                      |   5 -
+ default/i18n/es-MX/cli.json                   |   5 -
+ default/i18n/et/cli.json                      |   5 -
+ default/i18n/fa/cli.json                      |   5 -
+ default/i18n/fi/cli.json                      |   5 -
+ default/i18n/fil/cli.json                     |   5 -
+ default/i18n/fr/cli.json                      |   5 -
+ default/i18n/ga/cli.json                      |   5 -
+ default/i18n/he/cli.json                      |   5 -
+ default/i18n/hi/cli.json                      |   5 -
+ default/i18n/hr/cli.json                      |   5 -
+ default/i18n/hu/cli.json                      |   5 -
+ default/i18n/id/cli.json                      |   5 -
+ default/i18n/is/cli.json                      |   5 -
+ default/i18n/it/cli.json                      |   5 -
+ default/i18n/ja/cli.json                      |   5 -
+ default/i18n/ko/cli.json                      |   5 -
+ default/i18n/lt/cli.json                      |   5 -
+ default/i18n/lv/cli.json                      |   5 -
+ default/i18n/ms/cli.json                      |   5 -
+ default/i18n/nl/cli.json                      |   5 -
+ default/i18n/no/cli.json                      |   5 -
+ default/i18n/pl/cli.json                      |   5 -
+ default/i18n/pt-BR/cli.json                   |   5 -
+ default/i18n/pt/cli.json                      |   5 -
+ default/i18n/ro/cli.json                      |   5 -
+ default/i18n/ru/cli.json                      |   5 -
+ default/i18n/si/cli.json                      |   5 -
+ default/i18n/sk/cli.json                      |   5 -
+ default/i18n/sl/cli.json                      |   5 -
+ default/i18n/sr/cli.json                      |   5 -
+ default/i18n/sv/cli.json                      |   5 -
+ default/i18n/sw/cli.json                      |   5 -
+ default/i18n/ta/cli.json                      |   5 -
+ default/i18n/th/cli.json                      |   5 -
+ default/i18n/tr/cli.json                      |   5 -
+ default/i18n/uk/cli.json                      |   5 -
+ default/i18n/ur/cli.json                      |   5 -
+ default/i18n/uz/cli.json                      |   5 -
+ default/i18n/vi/cli.json                      |   5 -
+ default/i18n/zh-CN/cli.json                   |   5 -
+ default/i18n/zh-TW/cli.json                   |   5 -
+ install/user/chromium.sh                      |   1 -
+ test/shell.d/chromium-extensions-test.sh      |  29 --
+ test/shell.d/chromium-ytdlp-test.sh           | 338 ------------------
+ test/shell.d/default-apps-test.sh             |   3 -
+ test/shell.d/platform-app-hooks-test.sh       |   2 +-
+ 74 files changed, 3 insertions(+), 1097 deletions(-)
+ delete mode 100755 bin/omarchy-chromium-ytdlp-host
+ delete mode 100755 bin/omarchy-install-chromium-ytdlp
+ delete mode 100644 default/chromium/crx/whatsapp-slim.crx
+ delete mode 100644 default/chromium/crx/yt-dlp.crx
+ delete mode 100644 default/chromium/extensions/whatsapp-slim/manifest.json
+ delete mode 100644 default/chromium/extensions/whatsapp-slim/system-theme.js
+ delete mode 100644 default/chromium/extensions/whatsapp-slim/whatsapp.css
+ delete mode 100644 default/chromium/extensions/yt-dlp/background.js
+ delete mode 100644 default/chromium/extensions/yt-dlp/download-video.svg
+ delete mode 100644 default/chromium/extensions/yt-dlp/icon.png
+ delete mode 100644 default/chromium/extensions/yt-dlp/manifest.json
+ delete mode 100644 default/chromium/native-messaging-hosts/com.omarchy.ytdlp.json
+ delete mode 100755 test/shell.d/chromium-ytdlp-test.sh
+
+diff --git a/bin/omarchy-chromium-ytdlp-host b/bin/omarchy-chromium-ytdlp-host
+deleted file mode 100755
+index e1c60219a..000000000
+--- a/bin/omarchy-chromium-ytdlp-host
++++ /dev/null
+@@ -1,264 +0,0 @@
+-#!/bin/bash
+-
+-# omarchy:summary=Native messaging host: download the URL sent by the yt-dlp Chromium extension
+-# omarchy:hidden=true
+-
+-set -euo pipefail
+-
+-SCRIPT_PATH="${BASH_SOURCE[0]}"
+-
+-# The browser launches us without Omarchy's environment, so locate the repo from
+-# our own path when OMARCHY_PATH isn't already set. Export it — omarchy-shell (used
+-# by omarchy-osd) needs it to find the running shell, and silently no-ops without it.
+-export OMARCHY_PATH="${OMARCHY_PATH:-$(cd -- "$(dirname -- "$SCRIPT_PATH")/.." && pwd)}"
+-
+-# Make sure the Omarchy bin and yt-dlp are reachable when launched by the browser.
+-export PATH="$OMARCHY_PATH/bin:/usr/local/bin:/usr/bin:$PATH"
+-
+-DOWNLOAD_DIR="${OMARCHY_YTDLP_DIR:-$HOME/Videos}"
+-
+-parse_url() {
+-  jq -r '.url // empty' 2>/dev/null <<<"$1" || true
+-}
+-
+-valid_url() {
+-  [[ $1 =~ ^https?:// ]]
+-}
+-
+-# A printed path is only usable if it is a regular file inside DOWNLOAD_DIR.
+-# Forged records (leading-dash options, paths with control chars, or
+-# anything that escaped the download directory) must not reach the click command.
+-resolve_download_file() {
+-  local candidate=$1 file_real dir_real
+-
+-  [[ -n $candidate ]] || return 1
+-  [[ $candidate != *$'\n'* && $candidate != *$'\r'* && $candidate != *$'\t'* ]] || return 1
+-  [[ -f $candidate ]] || return 1
+-
+-  # Read to a NUL: command substitution strips trailing newlines, which would
+-  # resolve a name ending in one to a different file that may well exist.
+-  IFS= read -r -d '' file_real < <(realpath -ze -- "$candidate") || return 1
+-  IFS= read -r -d '' dir_real < <(realpath -ze -- "$DOWNLOAD_DIR") || return 1
+-
+-  [[ $file_real != *$'\n'* && $file_real != *$'\r'* && $file_real != *$'\t'* ]] || return 1
+-  # Trim the slash so a download directory of "/" still leaves a usable prefix.
+-  [[ $file_real == "${dir_real%/}"/* ]] || return 1
+-
+-  printf '%s' "$file_real"
+-}
+-
+-# yt-dlp prints the title JSON-encoded, so a newline or tab in page metadata is an
+-# escape sequence rather than a record boundary. This is toast text, never a command.
+-decode_title() {
+-  local decoded
+-
+-  decoded=$(jq -r 'if type == "string" then . else empty end' <<<"$1" 2>/dev/null) || return 1
+-  decoded=${decoded%%[[:cntrl:]]*} # keep what a person would read, drop the forgery
+-  [[ -n $decoded && $decoded != -* ]] || return 1
+-
+-  printf '%s' "$decoded"
+-}
+-
+-# yt-dlp's reason for giving up: the last ERROR: line it printed, with the
+-# "unable to download ...: " wrapper dropped since the toast headline already
+-# says the download failed. A toast body is one readable line, so cut at the
+-# first control character the way decode_title does for titles.
+-last_error() {
+-  local text=$1 line last=""
+-
+-  while IFS= read -r line; do
+-    [[ $line == "ERROR: "* ]] || continue
+-    line=${line#ERROR: }
+-    line=${line%%[[:cntrl:]]*}
+-    [[ $line == "unable to download "*": "* ]] && line=${line#*: }
+-    last=$line
+-  done <<<"$text"
+-
+-  printf '%s' "$last"
+-}
+-
+-title_from_file() {
+-  local name=${1##*/}
+-  name=${name%.*}
+-  name=${name//[$'\n\r\t']/}
+-  if [[ -z $name || $name == -* ]]; then
+-    printf '%s' "Video"
+-  else
+-    printf '%s' "$name"
+-  fi
+-}
+-
+-# Drive the Quickshell OSD — a single overlay that updates in place (like the
+-# volume/brightness bar), so download progress never stacks like notifications.
+-osd_progress() {
+-  omarchy-osd -i 󰇚 -p "$1" -d 8000 >/dev/null 2>&1 || true
+-}
+-
+-# yt-dlp downloads video and audio as separate streams, each running 0-100%, then
+-# merges them. Fold them into one bar: the streams before the last share the first
+-# 90%, and the last one, the audio and a fraction of the size, fills the rest.
+-overall_percent() { # overall_percent <part> <parts> <percent>
+-  local part=$1 parts=$2 pct=$3
+-  if ((parts < 2)); then
+-    echo "$pct"
+-  elif ((part < parts)); then
+-    echo $((((part - 1) * 100 + pct) * 90 / ((parts - 1) * 100)))
+-  else
+-    echo $((90 + pct / 10))
+-  fi
+-}
+-
+-osd_close() {
+-  omarchy-shell -q osd close >/dev/null 2>&1 || true
+-}
+-
+-download_url() {
+-  local url="$1" err=""
+-
+-  mkdir -p "$DOWNLOAD_DIR"
+-
+-  # Don't show anything until yt-dlp confirms there's actually a video to grab,
+-  # and keep what it printed so the toast can say why it refused.
+-  if ! err=$(yt-dlp --no-playlist --simulate --quiet --no-warnings --no-exec --no-exec-before-download -- "$url" 2>&1); then
+-    err=$(last_error "$err")
+-    ((${#err} > 200)) && err="${err:0:200}…" # keep the toast readable
+-    omarchy-notification-send -u critical -g 󰅖 "$(omarchy-i18n download.none)" "${err:-$url}"
+-    exit 0
+-  fi
+-
+-  osd_progress 0
+-  local er=$EPOCHREALTIME
+-  local lastms=$((${er%[.,]*} * 1000 + 10#${er##*[.,]} / 1000))
+-
+-  # Stream the download: OMARCHY_PARTS names the formats yt-dlp picked (616+251 is a
+-  # video and an audio stream), OMARCHY_PROG carries each stream's status and percent
+-  # (drives the OSD), and OMARCHY_FILE and OMARCHY_TITLE (printed only after a
+-  # successful move) carry the path and the title. The title is JSON-encoded so
+-  # metadata cannot forge a record, and the file is named after it: yt-dlp strips
+-  # control characters from a filename with or without --restrict-filenames, so a
+-  # record is still only ever one line.
+-  local line status format pct intpct parts=1 part=0 current="" plus last=0 nowms title="" filepath="" resolved
+-  while IFS= read -r line; do
+-    case $line in
+-    OMARCHY_PARTS*)
+-      plus=${line//[^+]/}
+-      parts=$((${#plus} + 1))
+-      ;;
+-    OMARCHY_PROG*)
+-      IFS=$'\t' read -r _ status format pct <<<"$line"
+-      if [[ $format != "$current" ]]; then
+-        current=$format
+-        ((++part))
+-      fi
+-      intpct=${pct%%.*}
+-      intpct=${intpct//[^0-9]/}
+-      [[ -n $intpct ]] || continue
+-      # A chunked (HLS) stream's first report reads 100% before any chunk arrives.
+-      # A real finish always comes as its own "finished" report.
+-      [[ $status == downloading && $intpct == 100 ]] && continue
+-      # Throttle to ~4 redraws/sec so fast downloads don't spawn a flurry of processes.
+-      er=$EPOCHREALTIME
+-      nowms=$((${er%[.,]*} * 1000 + 10#${er##*[.,]} / 1000))
+-      ((nowms - lastms >= 250)) || continue
+-      intpct=$(overall_percent "$part" "$parts" "$intpct")
+-      # Never run the bar backwards. A stretch that doesn't move it still redraws
+-      # every few seconds, before the OSD's 8s timeout hides a slow download.
+-      if ((intpct > last)); then
+-        last=$intpct
+-      elif ((nowms - lastms < 4000)); then
+-        continue
+-      fi
+-      lastms=$nowms
+-      osd_progress "$last"
+-      ;;
+-    OMARCHY_FILE*)
+-      resolved=$(resolve_download_file "${line#OMARCHY_FILE$'\t'}") || continue
+-      filepath=$resolved
+-      ;;
+-    OMARCHY_TITLE*)
+-      title=$(decode_title "${line#OMARCHY_TITLE$'\t'}") || title=""
+-      ;;
+-    ERROR*)
+-      # yt-dlp's reason for giving up, for the failure toast below.
+-      err=$line
+-      ;;
+-    esac
+-  done < <(PYTHONUNBUFFERED=1 yt-dlp --no-playlist --no-simulate \
+-    --quiet --no-warnings --no-exec --no-exec-before-download --progress --newline \
+-    --progress-template $'download:OMARCHY_PROG\t%(progress.status)s\t%(info.format_id)s\t%(progress._percent_str)s' \
+-    --paths "$DOWNLOAD_DIR" -o '%(title)s.%(ext)s' \
+-    --print $'video:OMARCHY_PARTS\t%(format_id)s' \
+-    --print $'after_move:OMARCHY_FILE\t%(filepath)s' \
+-    --print $'after_move:OMARCHY_TITLE\t%(title)j' \
+-    -- "$url" 2>&1)
+-
+-  osd_close
+-
+-  # after_move only prints on a successful download+move, so a captured path == success.
+-  if [[ -n $filepath ]]; then
+-    [[ -n $title ]] || title=$(title_from_file "$filepath")
+-    ((${#title} > 50)) && title="${title:0:50}…" # keep the toast compact
+-
+-    # Square, center-cropped thumbnail so the notification preview isn't stretched.
+-    local preview
+-    preview="$(mktemp --suffix=.jpg)"
+-    ffmpeg -y -i "$filepath" -ss 00:00:00.1 -vframes 1 \
+-      -vf "crop='min(iw,ih)':'min(iw,ih)',scale=256:256" -q:v 2 \
+-      "$preview" -loglevel quiet 2>/dev/null || true
+-
+-    # Best-effort: the download already succeeded, and under `set -e` a failed
+-    # toast would exit before the thumbnail cleanup below is ever scheduled.
+-    # Open plays it, Cut takes it into Omacut; clicking the card plays it too.
+-    # Omaview has no `--`, so the path it gets is always the absolute one
+-    # resolve_download_file returned, which can't pass for an option; it is one
+-    # discrete --with argument, so it never reaches a shell.
+-    omarchy-notification-send -g 󰄬 "$(omarchy-i18n download.complete)" "$title" \
+-      -t 10000 --image "${preview:-$filepath}" \
+-      --action "$(omarchy-i18n download.open)" omaview open \
+-      --action "$(omarchy-i18n download.cut)" omacut \
+-      --with "$filepath" || true
+-
+-    # The shell loads the thumbnail into memory when the toast appears and never
+-    # re-reads the file, so the preview only has to outlive that load, not the
+-    # toast.
+-    (
+-      sleep 2
+-      rm -f "$preview"
+-    ) &
+-  else
+-    err=$(last_error "$err")
+-    ((${#err} > 200)) && err="${err:0:200}…" # keep the toast readable
+-    omarchy-notification-send -u critical -g 󰅖 "$(omarchy-i18n download.failed)" "${err:-$url}"
+-  fi
+-
+-  exit 0
+-}
+-
+-main() {
+-  local length payload url
+-
+-  # Detached worker: this is what actually runs yt-dlp and fires notifications.
+-  if [[ ${1:-} == "--download" ]]; then
+-    download_url "$2"
+-  fi
+-
+-  # Native messaging frame: 4-byte little-endian length prefix, then UTF-8 JSON.
+-  length=$(head -c4 | od -An -v -tu4 --endian=little | tr -d ' ')
+-  [[ -n ${length:-} ]] && ((length > 0)) || exit 0
+-
+-  payload=$(head -c "$length")
+-
+-  # Ack with an empty message so the extension's sendNativeMessage callback resolves cleanly.
+-  printf '\x02\x00\x00\x00{}'
+-
+-  url=$(parse_url "$payload")
+-  [[ -n $url ]] || exit 0
+-  valid_url "$url" || exit 0
+-
+-  # Detach the download so this host exits promptly and frees the browser's port.
+-  setsid -f "$SCRIPT_PATH" --download "$url" </dev/null >/dev/null 2>&1
+-}
+-
+-if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+-  main "$@"
+-fi
+diff --git a/bin/omarchy-install-browser b/bin/omarchy-install-browser
+index 658d52615..98bcf3b03 100755
+--- a/bin/omarchy-install-browser
++++ b/bin/omarchy-install-browser
+@@ -34,7 +34,6 @@ copy_chromium_flags() {
+   mkdir -p ~/.config
+   cp -f "$OMARCHY_PATH/config/chromium-flags.conf" "$1"
+   omarchy-install-chromium-copy-url
+-  omarchy-install-chromium-ytdlp
+   omarchy-install-video-decode
+   omarchy-install-camera
+ }
+diff --git a/bin/omarchy-install-browser-extensions b/bin/omarchy-install-browser-extensions
+index 0992b4d56..02d63bd96 100755
+--- a/bin/omarchy-install-browser-extensions
++++ b/bin/omarchy-install-browser-extensions
+@@ -133,7 +133,6 @@ if [[ $check == "true" ]]; then
+   fi
+ else
+   omarchy-install-chromium-copy-url
+-  omarchy-install-chromium-ytdlp
+ 
+   if [[ $browser == "chrome" ]]; then
+     if ! chrome_policy_current; then
+diff --git a/bin/omarchy-install-chromium-ytdlp b/bin/omarchy-install-chromium-ytdlp
+deleted file mode 100755
+index 63ba46d58..000000000
+--- a/bin/omarchy-install-chromium-ytdlp
++++ /dev/null
+@@ -1,32 +0,0 @@
+-#!/bin/bash
+-
+-# omarchy:summary=Install the native messaging host for the yt-dlp Chromium extension
+-
+-set -euo pipefail
+-
+-HOST_NAME="com.omarchy.ytdlp"
+-HOST_PATH="$OMARCHY_PATH/bin/omarchy-chromium-ytdlp-host"
+-TEMPLATE="$OMARCHY_PATH/default/chromium/native-messaging-hosts/$HOST_NAME.json"
+-
+-# Chromium-based browser profile roots that use the NativeMessagingHosts layout.
+-browser_dirs=(
+-  "$HOME/.config/chromium"
+-  "$HOME/.config/google-chrome"
+-  "$HOME/.config/google-chrome-beta"
+-  "$HOME/.config/google-chrome-unstable"
+-  "$HOME/.config/BraveSoftware/Brave-Browser"
+-  "$HOME/.config/BraveSoftware/Brave-Browser-Beta"
+-  "$HOME/.config/BraveSoftware/Brave-Browser-Nightly"
+-  "$HOME/.config/BraveSoftware/Brave-Origin"
+-  "$HOME/.config/BraveSoftware/Brave-Origin-Beta"
+-  "$HOME/.config/BraveSoftware/Brave-Origin-Nightly"
+-  "$HOME/.config/microsoft-edge"
+-  "$HOME/.config/microsoft-edge-dev"
+-)
+-
+-manifest=$(sed "s|__HOST_PATH__|$HOST_PATH|g" "$TEMPLATE")
+-
+-for dir in "${browser_dirs[@]}"; do
+-  mkdir -p "$dir/NativeMessagingHosts"
+-  printf '%s\n' "$manifest" >"$dir/NativeMessagingHosts/$HOST_NAME.json"
+-done
+diff --git a/bin/omarchy-refresh-chromium b/bin/omarchy-refresh-chromium
+index e4aa3a334..3dbf95e74 100755
+--- a/bin/omarchy-refresh-chromium
++++ b/bin/omarchy-refresh-chromium
+@@ -7,7 +7,6 @@ omarchy-refresh-config chromium-flags.conf
+ 
+ # Install/refresh the native messaging hosts used by the bundled extensions
+ omarchy-install-chromium-copy-url
+-omarchy-install-chromium-ytdlp
+ 
+ # Put the Snapdragon camera and video decoding settings back. Last, so a
+ # failure of either is the command's result.
+diff --git a/config/chrome-flags.conf b/config/chrome-flags.conf
+index 6d8f74285..318961681 100644
+--- a/config/chrome-flags.conf
++++ b/config/chrome-flags.conf
+@@ -2,6 +2,6 @@
+ --ozone-platform-hint=wayland
+ --password-store=gnome-libsecret
+ --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar
+---load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url,/usr/share/omarchy/default/chromium/extensions/whatsapp-slim
++--load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url
+ --no-default-browser-check
+ --no-first-run
+diff --git a/config/chromium-flags.conf b/config/chromium-flags.conf
+index 6d8f74285..318961681 100644
+--- a/config/chromium-flags.conf
++++ b/config/chromium-flags.conf
+@@ -2,6 +2,6 @@
+ --ozone-platform-hint=wayland
+ --password-store=gnome-libsecret
+ --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar
+---load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url,/usr/share/omarchy/default/chromium/extensions/whatsapp-slim
++--load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url
+ --no-default-browser-check
+ --no-first-run
+diff --git a/default/chromium/crx/updates.xml b/default/chromium/crx/updates.xml
+index 10f3fb30d..51a5c1972 100644
+--- a/default/chromium/crx/updates.xml
++++ b/default/chromium/crx/updates.xml
+@@ -1,6 +1,4 @@
+ <?xml version='1.0' encoding='UTF-8'?>
+ <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
+   <app appid='aakndbfnmnahdggmjaipjfobeemaelkm'><updatecheck codebase='file:///usr/share/omarchy/default/chromium/crx/copy-url.crx' version='1.5' /></app>
+-  <app appid='ppllkecbgalineleahcmmfjonkfjhhpc'><updatecheck codebase='file:///usr/share/omarchy/default/chromium/crx/whatsapp-slim.crx' version='1.1' /></app>
+-  <app appid='dmacfjpbijooagncjdakpklcmepkejom'><updatecheck codebase='file:///usr/share/omarchy/default/chromium/crx/yt-dlp.crx' version='1.0' /></app>
+ </gupdate>
+diff --git a/default/chromium/crx/whatsapp-slim.crx b/default/chromium/crx/whatsapp-slim.crx
+deleted file mode 100644
+index 1dfd7e922a87a618a3518a8fff8186daed6b54a6..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 2234
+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
+Av;Y7A
+
+diff --git a/default/chromium/crx/yt-dlp.crx b/default/chromium/crx/yt-dlp.crx
+deleted file mode 100644
+index 4d37503d4ad6d417d83bd7ea9d42f0d05cd6a1fa..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 16378
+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
+
+diff --git a/default/chromium/extensions/whatsapp-slim/manifest.json b/default/chromium/extensions/whatsapp-slim/manifest.json
+deleted file mode 100644
+index 294f41952..000000000
+--- a/default/chromium/extensions/whatsapp-slim/manifest.json
++++ /dev/null
+@@ -1,21 +0,0 @@
+-{
+-  "manifest_version": 3,
+-  "name": "WhatsApp Slim",
+-  "version": "1.1",
+-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAszLhFYxjvKqx1VAORt3M6b0H1Kz03cmQ1MrUjJZ8gj3nhRcvufk6PS17yUIjEdKKmuj+1HuFVwOaHJQsACGJXwn2TeKQqZmZx/83yd7ydgabHXTsJbhy5O+Yunv+VA1B2IX/phcXpkH9bPv2PuC/bQ13nmmAvT2b+EMyq8EPQHOoSWhE4M4kIhLDczTmxfJX5X3tTxH66952DYuQWvGpIXLAUXkvIgap0qemW68/LymPaWzcg6g3oE/nZ7C0j7JE5bnqLFxqXNlA9Jt+Ss/1Y33QL3OSD9EEsrpgueS0bbqtkmFQ9/jGlruIL+qj0xe+CAtqbJ5ty9H/sqi01kjfyQIDAQAB",
+-  "description": "Make WhatsApp Web follow the system theme and collapse its chat list in narrow windows, this extension is installed by Omarchy",
+-  "content_scripts": [
+-    {
+-      "matches": [
+-        "https://web.whatsapp.com/*"
+-      ],
+-      "css": [
+-        "whatsapp.css"
+-      ],
+-      "js": [
+-        "system-theme.js"
+-      ],
+-      "run_at": "document_start"
+-    }
+-  ]
+-}
+diff --git a/default/chromium/extensions/whatsapp-slim/system-theme.js b/default/chromium/extensions/whatsapp-slim/system-theme.js
+deleted file mode 100644
+index 71c1c3be6..000000000
+--- a/default/chromium/extensions/whatsapp-slim/system-theme.js
++++ /dev/null
+@@ -1,4 +0,0 @@
+-if (localStorage.getItem("system-theme-mode") !== "true") {
+-  localStorage.setItem("system-theme-mode", "true");
+-  location.reload();
+-}
+diff --git a/default/chromium/extensions/whatsapp-slim/whatsapp.css b/default/chromium/extensions/whatsapp-slim/whatsapp.css
+deleted file mode 100644
+index db6684e33..000000000
+--- a/default/chromium/extensions/whatsapp-slim/whatsapp.css
++++ /dev/null
+@@ -1,64 +0,0 @@
+-/* Collapse WhatsApp Web's chat list to a Signal-style avatar rail when the
+- * window is too narrow to show both the full list and the conversation.
+- * Leans on WhatsApp's stable structural ids (#side, #main, #pane-side) and
+- * data-testid hooks rather than its obfuscated, frequently-churning class
+- * names. */
+-
+-@media (max-width: 1100px) {
+-  /* The chat-list column (title header + #side) becomes an avatar rail */
+-  div:has(> div#side) {
+-    flex: 0 0 90px !important;
+-    min-width: 90px !important;
+-    max-width: 90px !important;
+-  }
+-
+-  /* Chat-list title bar, search, filter chips, and banner don't fit.
+-   * Scoped to the column wrapper: the left icon nav rail confusingly
+-   * shares the same chatlist-header testid and must survive. */
+-  div:has(> div#side) > header,
+-  #side > div:first-child,
+-  #side [role="tablist"],
+-  #side span[data-testid="chat-butterbar"] {
+-    display: none !important;
+-  }
+-
+-  /* The rail doesn't need a visible scrollbar, and horizontal overflow
+-   * from the collapsed rows must not wiggle */
+-  #pane-side {
+-    overflow-x: hidden !important;
+-    scrollbar-width: none !important;
+-  }
+-
+-  /* Chat rows: keep the avatar column, collapse the text/preview columns
+-   * without display:none so the unread badge can be resurrected */
+-  [data-testid="cell-frame-container"] {
+-    position: relative !important;
+-  }
+-
+-  [data-testid="cell-frame-container"] > div:not(:first-child) {
+-    visibility: hidden !important;
+-    width: 0 !important;
+-    min-width: 0 !important;
+-    overflow: hidden !important;
+-  }
+-
+-  /* Float the unread badge over the avatar's top-right corner */
+-  [data-testid="cell-frame-container"] span[aria-label*="unread"] {
+-    visibility: visible !important;
+-    position: absolute !important;
+-    top: 2px !important;
+-    left: 50px !important;
+-  }
+-
+-  /* The empty drawer overlay keeps the stock chat-list width, which
+-   * strands its divider border in the middle of the conversation */
+-  [data-testid="drawer-middle"] {
+-    border-left: none !important;
+-  }
+-
+-  /* Let the app shrink below WhatsApp's default minimum width */
+-  #app,
+-  #app .two {
+-    min-width: 0 !important;
+-  }
+-}
+diff --git a/default/chromium/extensions/yt-dlp/background.js b/default/chromium/extensions/yt-dlp/background.js
+deleted file mode 100644
+index 070065012..000000000
+--- a/default/chromium/extensions/yt-dlp/background.js
++++ /dev/null
+@@ -1,41 +0,0 @@
+-function sendUrl(url) {
+-  if (!url || !/^https?:/i.test(url)) return;
+-
+-  // The native messaging host runs yt-dlp and owns all the desktop
+-  // notifications, so we just hand off the URL and ignore the reply.
+-  chrome.runtime.sendNativeMessage('com.omarchy.ytdlp', { url }, () => {
+-    void chrome.runtime.lastError;
+-  });
+-}
+-
+-function triggerDownload(tab) {
+-  if (!tab) return;
+-
+-  // The activeTab permission exposes tab.url whenever the user invokes the
+-  // extension — both via the toolbar click and the keyboard shortcut.
+-  if (tab.url) {
+-    sendUrl(tab.url);
+-    return;
+-  }
+-
+-  // Fallback: read the URL straight from the page.
+-  if (tab.id === undefined) return;
+-  chrome.scripting
+-    .executeScript({ target: { tabId: tab.id }, func: () => location.href })
+-    .then((results) => sendUrl(results && results[0] && results[0].result))
+-    .catch(() => {});
+-}
+-
+-// Keyboard shortcut (Alt+Shift+D).
+-chrome.commands.onCommand.addListener((command) => {
+-  if (command === 'download-video') {
+-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+-      triggerDownload(tabs[0]);
+-    });
+-  }
+-});
+-
+-// Clicking the extension's toolbar icon.
+-chrome.action.onClicked.addListener((tab) => {
+-  triggerDownload(tab);
+-});
+diff --git a/default/chromium/extensions/yt-dlp/download-video.svg b/default/chromium/extensions/yt-dlp/download-video.svg
+deleted file mode 100644
+index d3731d19f..000000000
+--- a/default/chromium/extensions/yt-dlp/download-video.svg
++++ /dev/null
+@@ -1 +0,0 @@
+-<svg xmlns="http://www.w3.org/2000/svg" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" image-rendering="optimizeQuality" fill-rule="evenodd" clip-rule="evenodd" viewBox="0 0 512 468.553"><path fill-rule="nonzero" d="M97.632 0h316.736c26.861 0 51.272 10.989 68.953 28.673C501.017 46.363 512 70.787 512 97.632v273.293c0 26.841-10.995 51.255-28.682 68.945-17.691 17.691-42.112 28.683-68.95 28.683H97.632c-26.845 0-51.269-10.986-68.959-28.676C10.989 422.193 0 397.785 0 370.925V97.632c0-26.867 10.983-51.281 28.667-68.965C46.351 10.983 70.765 0 97.632 0zm140.509 314.599l-3.333-105.58 36.408-1.151 3.276 103.999 42.188-43.498 26.112 25.404-87.819 90.577-85.765-88.532 26.125-25.404 42.808 44.188v-.003zM28.619 122.962H88.37l36.214-92.199c.286-.726.62-1.441.999-2.144H97.632c-18.963 0-36.218 7.77-48.731 20.282-12.512 12.513-20.282 29.768-20.282 48.731v25.33zm122.084-94.343l-37.057 94.343h108.69l36.129-91.983c.315-.798.687-1.587 1.116-2.36H150.703zm133.744 0l-37.054 94.343h105.793l36.215-92.199c.286-.726.62-1.441.998-2.144H284.447zm131.067.009l-37.051 94.334h104.918v-25.33c0-18.947-7.776-36.205-20.295-48.724-12.258-12.261-29.068-19.974-47.572-20.28zm67.867 122.947H28.619v219.35c0 18.956 7.776 36.204 20.289 48.717 12.519 12.518 29.777 20.292 48.724 20.292h316.736c18.941 0 36.196-7.78 48.715-20.299 12.518-12.518 20.298-29.773 20.298-48.71v-219.35z"/></svg>
+\ No newline at end of file
+diff --git a/default/chromium/extensions/yt-dlp/icon.png b/default/chromium/extensions/yt-dlp/icon.png
+deleted file mode 100644
+index 838c9e77e50e8bd33e2116ded0fa3ff6cd48867c..0000000000000000000000000000000000000000
+GIT binary patch
+literal 0
+HcmV?d00001
+
+literal 13630
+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
+
+diff --git a/default/chromium/extensions/yt-dlp/manifest.json b/default/chromium/extensions/yt-dlp/manifest.json
+deleted file mode 100644
+index 26e14fa79..000000000
+--- a/default/chromium/extensions/yt-dlp/manifest.json
++++ /dev/null
+@@ -1,23 +0,0 @@
+-{
+-  "manifest_version": 3,
+-  "name": "Download Video",
+-  "version": "1.0",
+-  "description": "Download the current page's video, this extension is installed by Omarchy",
+-  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA4fww2jejSazrS0dpOBYyx8IfWRkRmek213PnIOaqzAuLK1jE1T+rR+SqBaKnC9j311O6sGrQ+MZJHotJfZyXoKBvSlfiay2z3NU0+Qv1Xa2VaRDuFoHzpfc4OcPvN1B/dGutLCxcLjvSBWEomGVSV1RpK+fgcOeJPFOjKLVrajedv9RnV3JE/Mz3VqBIpkzCUBtsM2eEpZZYWOWuyyk+h6RlbGkHXwudzizf7uJ7bA6RzZKF92wqnbgKDvGji0TwolzAJKALFTul44JzYNiU3Cy7FJXv/aXAKXwAf1VOXXMKie6udXv/M0E1vZAIWHv1sGhkxZZFxZ3C33svlXfg7wIDAQAB",
+-  "permissions": ["activeTab", "scripting", "nativeMessaging"],
+-  "icons": {
+-    "16": "icon.png",
+-    "48": "icon.png",
+-    "128": "icon.png"
+-  },
+-  "action": {
+-    "default_title": "Download Video"
+-  },
+-  "commands": {
+-    "download-video": {
+-      "suggested_key": {"default": "Alt+Shift+D"},
+-      "description": "Download Video"
+-    }
+-  },
+-  "background": {"service_worker": "background.js"}
+-}
+diff --git a/default/chromium/native-messaging-hosts/com.omarchy.ytdlp.json b/default/chromium/native-messaging-hosts/com.omarchy.ytdlp.json
+deleted file mode 100644
+index 6ebe27c09..000000000
+--- a/default/chromium/native-messaging-hosts/com.omarchy.ytdlp.json
++++ /dev/null
+@@ -1,10 +0,0 @@
+-{
+-  "name": "com.omarchy.ytdlp",
+-  "description": "Omarchy yt-dlp download host",
+-  "path": "__HOST_PATH__",
+-  "type": "stdio",
+-  "allowed_origins": [
+-    "chrome-extension://dedjgknigfeelejglamclffonmophnfl/",
+-    "chrome-extension://dmacfjpbijooagncjdakpklcmepkejom/"
+-  ]
+-}
+diff --git a/default/chromium/policies/chrome-extensions.json b/default/chromium/policies/chrome-extensions.json
+index a64af0885..0c60f6eb1 100644
+--- a/default/chromium/policies/chrome-extensions.json
++++ b/default/chromium/policies/chrome-extensions.json
+@@ -3,14 +3,6 @@
+     "aakndbfnmnahdggmjaipjfobeemaelkm": {
+       "installation_mode": "force_installed",
+       "update_url": "file:///usr/share/omarchy/default/chromium/crx/updates.xml"
+-    },
+-    "ppllkecbgalineleahcmmfjonkfjhhpc": {
+-      "installation_mode": "force_installed",
+-      "update_url": "file:///usr/share/omarchy/default/chromium/crx/updates.xml"
+-    },
+-    "dmacfjpbijooagncjdakpklcmepkejom": {
+-      "installation_mode": "force_installed",
+-      "update_url": "file:///usr/share/omarchy/default/chromium/crx/updates.xml"
+     }
+   }
+ }
+diff --git a/default/i18n/ar/cli.json b/default/i18n/ar/cli.json
+index 582aa0b27..163e410ac 100644
+--- a/default/i18n/ar/cli.json
++++ b/default/i18n/ar/cli.json
+@@ -136,11 +136,6 @@
+   "docker.selectDatabase": "اختر قاعدة البيانات (return للتثبيت، esc للإلغاء)",
+   "done.failed": "فشل (رمز الخروج %1)! اضغط أي مفتاح للإغلاق...",
+   "done.success": "تم! اضغط أي مفتاح للإغلاق...",
+-  "download.complete": "اكتمل التنزيل",
+-  "download.cut": "قص",
+-  "download.failed": "فشل التنزيل",
+-  "download.none": "لم يُعثر على فيديو للتنزيل",
+-  "download.open": "فتح",
+   "drive.confirmNewLoginPassword": "تأكيد كلمة المرور الجديدة",
+   "drive.confirmNewPassword": "تأكيد كلمة مرور التشفير الجديدة",
+   "drive.currentPassword": "كلمة مرور التشفير الحالية",
+diff --git a/default/i18n/bg/cli.json b/default/i18n/bg/cli.json
+index 413041909..ac0e8ca4d 100644
+--- a/default/i18n/bg/cli.json
++++ b/default/i18n/bg/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Избери база данни (return за инсталиране, esc за отказ)",
+   "done.failed": "Неуспех (код на завършване %1)! Натисни клавиш за затваряне...",
+   "done.success": "Готово! Натисни клавиш за затваряне...",
+-  "download.complete": "Изтеглянето завърши",
+-  "download.cut": "Изрежи",
+-  "download.failed": "Изтеглянето се провали",
+-  "download.none": "Видео за изтегляне не е намерено",
+-  "download.open": "Отвори",
+   "drive.confirmNewLoginPassword": "Потвърди новата парола",
+   "drive.confirmNewPassword": "Потвърди новата парола за криптиране",
+   "drive.currentPassword": "Текуща парола за криптиране",
+diff --git a/default/i18n/bn/cli.json b/default/i18n/bn/cli.json
+index 73eb08f9b..d75104c14 100644
+--- a/default/i18n/bn/cli.json
++++ b/default/i18n/bn/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "ডেটাবেস বেছে নিন (ইনস্টল করতে return, বাতিল করতে esc)",
+   "done.failed": "ব্যর্থ হয়েছে (এক্সিট কোড %1)! বন্ধ করতে যেকোনো কী চাপুন...",
+   "done.success": "হয়েছে! বন্ধ করতে যেকোনো কী চাপুন...",
+-  "download.complete": "ডাউনলোড সম্পন্ন",
+-  "download.cut": "কাটুন",
+-  "download.failed": "ডাউনলোড ব্যর্থ",
+-  "download.none": "ডাউনলোডের জন্য কোনো ভিডিও পাওয়া যায়নি",
+-  "download.open": "খুলুন",
+   "drive.confirmNewLoginPassword": "নতুন পাসওয়ার্ড নিশ্চিত করুন",
+   "drive.confirmNewPassword": "নতুন এনক্রিপশন পাসওয়ার্ড নিশ্চিত করুন",
+   "drive.currentPassword": "বর্তমান এনক্রিপশন পাসওয়ার্ড",
+diff --git a/default/i18n/ca/cli.json b/default/i18n/ca/cli.json
+index 77047bb95..95d615ddc 100644
+--- a/default/i18n/ca/cli.json
++++ b/default/i18n/ca/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Selecciona la base de dades (return per instal·lar, esc per cancel·lar)",
+   "done.failed": "Ha fallat (codi de sortida %1)! Prem qualsevol tecla per tancar...",
+   "done.success": "Fet! Prem qualsevol tecla per tancar...",
+-  "download.complete": "Baixada completada",
+-  "download.cut": "Retalla",
+-  "download.failed": "La baixada ha fallat",
+-  "download.none": "No s'ha trobat cap vídeo per baixar",
+-  "download.open": "Obre",
+   "drive.confirmNewLoginPassword": "Confirma la nova contrasenya",
+   "drive.confirmNewPassword": "Confirma la nova contrasenya de xifratge",
+   "drive.currentPassword": "Contrasenya de xifratge actual",
+diff --git a/default/i18n/cs/cli.json b/default/i18n/cs/cli.json
+index 818f56b24..d42d36021 100644
+--- a/default/i18n/cs/cli.json
++++ b/default/i18n/cs/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Vyberte databázi (return pro instalaci, esc pro zrušení)",
+   "done.failed": "Selhalo (kód ukončení %1)! Stiskněte libovolnou klávesu pro zavření...",
+   "done.success": "Hotovo! Stiskněte libovolnou klávesu pro zavření...",
+-  "download.complete": "Stahování dokončeno",
+-  "download.cut": "Vyjmout",
+-  "download.failed": "Stahování selhalo",
+-  "download.none": "Nenašlo se žádné video ke stažení",
+-  "download.open": "Otevřít",
+   "drive.confirmNewLoginPassword": "Potvrďte nové heslo",
+   "drive.confirmNewPassword": "Potvrďte nové šifrovací heslo",
+   "drive.currentPassword": "Aktuální šifrovací heslo",
+diff --git a/default/i18n/da/cli.json b/default/i18n/da/cli.json
+index cd0c29e40..d88198a7a 100644
+--- a/default/i18n/da/cli.json
++++ b/default/i18n/da/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Vælg database (return for at installere, esc for at annullere)",
+   "done.failed": "Mislykkedes (afslutningskode %1)! Tryk på en tast for at lukke...",
+   "done.success": "Færdig! Tryk på en tast for at lukke...",
+-  "download.complete": "Download fuldført",
+-  "download.cut": "Klip",
+-  "download.failed": "Download mislykkedes",
+-  "download.none": "Ingen video fundet til download",
+-  "download.open": "Åbn",
+   "drive.confirmNewLoginPassword": "Bekræft ny adgangskode",
+   "drive.confirmNewPassword": "Bekræft ny krypteringsadgangskode",
+   "drive.currentPassword": "Nuværende krypteringsadgangskode",
+diff --git a/default/i18n/de/cli.json b/default/i18n/de/cli.json
+index 7163d3c95..4323fdf48 100644
+--- a/default/i18n/de/cli.json
++++ b/default/i18n/de/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Datenbank wählen (return zum Installieren, esc zum Abbrechen)",
+   "done.failed": "Fehlgeschlagen (Exit-Code %1)! Beliebige Taste drücken zum Schließen...",
+   "done.success": "Fertig! Beliebige Taste drücken zum Schließen...",
+-  "download.complete": "Download abgeschlossen",
+-  "download.cut": "Ausschneiden",
+-  "download.failed": "Download fehlgeschlagen",
+-  "download.none": "Kein Video zum Download gefunden",
+-  "download.open": "Öffnen",
+   "drive.confirmNewLoginPassword": "Neues Passwort bestätigen",
+   "drive.confirmNewPassword": "Neues Verschlüsselungspasswort bestätigen",
+   "drive.currentPassword": "Aktuelles Verschlüsselungspasswort",
+diff --git a/default/i18n/el/cli.json b/default/i18n/el/cli.json
+index 11b9d44e6..f89f2d928 100644
+--- a/default/i18n/el/cli.json
++++ b/default/i18n/el/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Επιλογή βάσης δεδομένων (return για εγκατάσταση, esc για ακύρωση)",
+   "done.failed": "Απέτυχε (κωδικός εξόδου %1)! Πάτα οποιοδήποτε πλήκτρο για κλείσιμο...",
+   "done.success": "Έγινε! Πάτα οποιοδήποτε πλήκτρο για κλείσιμο...",
+-  "download.complete": "Η λήψη ολοκληρώθηκε",
+-  "download.cut": "Αποκοπή",
+-  "download.failed": "Η λήψη απέτυχε",
+-  "download.none": "Δεν βρέθηκε βίντεο για λήψη",
+-  "download.open": "Άνοιγμα",
+   "drive.confirmNewLoginPassword": "Επιβεβαίωση νέου κωδικού",
+   "drive.confirmNewPassword": "Επιβεβαίωση νέου κωδικού κρυπτογράφησης",
+   "drive.currentPassword": "Τρέχων κωδικός κρυπτογράφησης",
+diff --git a/default/i18n/en/cli.json b/default/i18n/en/cli.json
+index 0cd8b98fc..03f5b2961 100644
+--- a/default/i18n/en/cli.json
++++ b/default/i18n/en/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Select database (return to install, esc to cancel)",
+   "done.failed": "Failed (exit code %1)! Press any key to close...",
+   "done.success": "Done! Press any key to close...",
+-  "download.complete": "Download complete",
+-  "download.cut": "Cut",
+-  "download.failed": "Download failed",
+-  "download.none": "No video found for download",
+-  "download.open": "Open",
+   "drive.confirmNewLoginPassword": "Confirm new password",
+   "drive.confirmNewPassword": "Confirm new encryption password",
+   "drive.currentPassword": "Current encryption password",
+diff --git a/default/i18n/es-MX/cli.json b/default/i18n/es-MX/cli.json
+index ff37162b4..43c335a78 100644
+--- a/default/i18n/es-MX/cli.json
++++ b/default/i18n/es-MX/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Selecciona una base de datos (Enter para instalar, Esc para cancelar)",
+   "done.failed": "¡Falló (código de salida %1)! Presiona cualquier tecla para cerrar...",
+   "done.success": "¡Listo! Presiona cualquier tecla para cerrar...",
+-  "download.complete": "Descarga completada",
+-  "download.cut": "Cortar",
+-  "download.failed": "La descarga falló",
+-  "download.none": "No se encontró ningún video para descargar",
+-  "download.open": "Abrir",
+   "drive.confirmNewLoginPassword": "Confirma la nueva contraseña",
+   "drive.confirmNewPassword": "Confirma la nueva contraseña de cifrado",
+   "drive.currentPassword": "Contraseña de cifrado actual",
+diff --git a/default/i18n/et/cli.json b/default/i18n/et/cli.json
+index ca2eed708..2021fd3bb 100644
+--- a/default/i18n/et/cli.json
++++ b/default/i18n/et/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Vali andmebaas (paigaldamiseks return, tühistamiseks esc)",
+   "done.failed": "Ebaõnnestus (väljundkood %1)! Sulgemiseks vajuta suvalist klahvi...",
+   "done.success": "Valmis! Sulgemiseks vajuta suvalist klahvi...",
+-  "download.complete": "Allalaadimine valmis",
+-  "download.cut": "Lõika",
+-  "download.failed": "Allalaadimine ebaõnnestus",
+-  "download.none": "Allalaadimiseks videot ei leitud",
+-  "download.open": "Ava",
+   "drive.confirmNewLoginPassword": "Kinnita uus parool",
+   "drive.confirmNewPassword": "Kinnita uus krüptimisparool",
+   "drive.currentPassword": "Praegune krüptimisparool",
+diff --git a/default/i18n/fa/cli.json b/default/i18n/fa/cli.json
+index 5d78c981b..5c725018d 100644
+--- a/default/i18n/fa/cli.json
++++ b/default/i18n/fa/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "پایگاه‌داده را انتخاب کنید (return برای نصب، esc برای لغو)",
+   "done.failed": "ناموفق بود (کد خروج %1)! برای بستن هر کلیدی را فشار دهید...",
+   "done.success": "انجام شد! برای بستن هر کلیدی را فشار دهید...",
+-  "download.complete": "دانلود کامل شد",
+-  "download.cut": "برش",
+-  "download.failed": "دانلود ناموفق بود",
+-  "download.none": "ویدیویی برای دانلود یافت نشد",
+-  "download.open": "باز کردن",
+   "drive.confirmNewLoginPassword": "گذرواژه جدید را تأیید کنید",
+   "drive.confirmNewPassword": "گذرواژه رمزگذاری جدید را تأیید کنید",
+   "drive.currentPassword": "گذرواژه رمزگذاری فعلی",
+diff --git a/default/i18n/fi/cli.json b/default/i18n/fi/cli.json
+index 64f75d2c3..9df5da89a 100644
+--- a/default/i18n/fi/cli.json
++++ b/default/i18n/fi/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Valitse tietokanta (Return asentaa, Esc peruuttaa)",
+   "done.failed": "Epäonnistui (poistumiskoodi %1)! Sulje painamalla mitä tahansa näppäintä...",
+   "done.success": "Valmis! Sulje painamalla mitä tahansa näppäintä...",
+-  "download.complete": "Lataus valmis",
+-  "download.cut": "Leikkaa",
+-  "download.failed": "Lataus epäonnistui",
+-  "download.none": "Ladattavaa videota ei löytynyt",
+-  "download.open": "Avaa",
+   "drive.confirmNewLoginPassword": "Vahvista uusi salasana",
+   "drive.confirmNewPassword": "Vahvista uusi salaussalasana",
+   "drive.currentPassword": "Nykyinen salaussalasana",
+diff --git a/default/i18n/fil/cli.json b/default/i18n/fil/cli.json
+index 876a50daa..7a7c5acd5 100644
+--- a/default/i18n/fil/cli.json
++++ b/default/i18n/fil/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Piliin ang database (return para i-install, esc para kanselahin)",
+   "done.failed": "Nabigo (exit code %1)! Pindutin ang anumang key para isara...",
+   "done.success": "Tapos na! Pindutin ang anumang key para isara...",
+-  "download.complete": "Tapos na ang pag-download",
+-  "download.cut": "Gupitin",
+-  "download.failed": "Nabigo ang pag-download",
+-  "download.none": "Walang nakitang video para i-download",
+-  "download.open": "Buksan",
+   "drive.confirmNewLoginPassword": "Kumpirmahin ang bagong password",
+   "drive.confirmNewPassword": "Kumpirmahin ang bagong encryption password",
+   "drive.currentPassword": "Kasalukuyang encryption password",
+diff --git a/default/i18n/fr/cli.json b/default/i18n/fr/cli.json
+index 101c48e94..94c103f72 100644
+--- a/default/i18n/fr/cli.json
++++ b/default/i18n/fr/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Sélectionner une base de données (Entrée pour installer, Échap pour annuler)",
+   "done.failed": "Échec (code de sortie %1) ! Appuyez sur une touche pour fermer...",
+   "done.success": "Terminé ! Appuyez sur une touche pour fermer...",
+-  "download.complete": "Téléchargement terminé",
+-  "download.cut": "Couper",
+-  "download.failed": "Échec du téléchargement",
+-  "download.none": "Aucune vidéo trouvée à télécharger",
+-  "download.open": "Ouvrir",
+   "drive.confirmNewLoginPassword": "Confirmez le nouveau mot de passe",
+   "drive.confirmNewPassword": "Confirmez le nouveau mot de passe de chiffrement",
+   "drive.currentPassword": "Mot de passe de chiffrement actuel",
+diff --git a/default/i18n/ga/cli.json b/default/i18n/ga/cli.json
+index 22615241f..acd94bdc6 100644
+--- a/default/i18n/ga/cli.json
++++ b/default/i18n/ga/cli.json
+@@ -135,11 +135,6 @@
+   "docker.selectDatabase": "Roghnaigh bunachar sonraí (return chun suiteáil, esc chun cealú)",
+   "done.failed": "Theip air (cód scoir %1)! Brúigh aon eochair chun dúnadh...",
+   "done.success": "Déanta! Brúigh aon eochair chun dúnadh...",
+-  "download.complete": "Íoslódáil críochnaithe",
+-  "download.cut": "Gearr",
+-  "download.failed": "Theip ar íoslódáil",
+-  "download.none": "Níor aimsíodh físeán le híoslódáil",
+-  "download.open": "Oscail",
+   "drive.confirmNewLoginPassword": "Deimhnigh pasfhocal nua",
+   "drive.confirmNewPassword": "Deimhnigh pasfhocal criptiúcháin nua",
+   "drive.currentPassword": "Pasfhocal criptiúcháin reatha",
+diff --git a/default/i18n/he/cli.json b/default/i18n/he/cli.json
+index d0cc1e5cc..825d98668 100644
+--- a/default/i18n/he/cli.json
++++ b/default/i18n/he/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "בחרו מסד נתונים (return להתקנה, esc לביטול)",
+   "done.failed": "נכשל (קוד יציאה %1)! הקישו על מקש כלשהו לסגירה...",
+   "done.success": "הושלם! הקישו על מקש כלשהו לסגירה...",
+-  "download.complete": "ההורדה הסתיימה",
+-  "download.cut": "גזור",
+-  "download.failed": "ההורדה נכשלה",
+-  "download.none": "לא נמצא סרטון להורדה",
+-  "download.open": "פתח",
+   "drive.confirmNewLoginPassword": "אישור הסיסמה החדשה",
+   "drive.confirmNewPassword": "אישור סיסמת ההצפנה החדשה",
+   "drive.currentPassword": "סיסמת ההצפנה הנוכחית",
+diff --git a/default/i18n/hi/cli.json b/default/i18n/hi/cli.json
+index 96d5a11f1..742c4e699 100644
+--- a/default/i18n/hi/cli.json
++++ b/default/i18n/hi/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "डेटाबेस चुनें (इंस्टॉल के लिए return, रद्द के लिए esc)",
+   "done.failed": "असफल (exit code %1)! बंद करने के लिए कोई भी कुंजी दबाएं...",
+   "done.success": "हो गया! बंद करने के लिए कोई भी कुंजी दबाएं...",
+-  "download.complete": "डाउनलोड पूर्ण",
+-  "download.cut": "काटें",
+-  "download.failed": "डाउनलोड असफल",
+-  "download.none": "डाउनलोड के लिए कोई वीडियो नहीं मिला",
+-  "download.open": "खोलें",
+   "drive.confirmNewLoginPassword": "नए पासवर्ड की पुष्टि करें",
+   "drive.confirmNewPassword": "नए एन्क्रिप्शन पासवर्ड की पुष्टि करें",
+   "drive.currentPassword": "वर्तमान एन्क्रिप्शन पासवर्ड",
+diff --git a/default/i18n/hr/cli.json b/default/i18n/hr/cli.json
+index 84972d6fa..af164e5ec 100644
+--- a/default/i18n/hr/cli.json
++++ b/default/i18n/hr/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Odaberite bazu podataka (return za instalaciju, esc za odustajanje)",
+   "done.failed": "Neuspješno (izlazni kod %1)! Pritisnite bilo koju tipku za zatvaranje...",
+   "done.success": "Gotovo! Pritisnite bilo koju tipku za zatvaranje...",
+-  "download.complete": "Preuzimanje dovršeno",
+-  "download.cut": "Izreži",
+-  "download.failed": "Preuzimanje nije uspjelo",
+-  "download.none": "Nije pronađen video za preuzimanje",
+-  "download.open": "Otvori",
+   "drive.confirmNewLoginPassword": "Potvrdite novu lozinku",
+   "drive.confirmNewPassword": "Potvrdite novu lozinku za šifriranje",
+   "drive.currentPassword": "Trenutna lozinka za šifriranje",
+diff --git a/default/i18n/hu/cli.json b/default/i18n/hu/cli.json
+index 43784b4b6..a6d1572ca 100644
+--- a/default/i18n/hu/cli.json
++++ b/default/i18n/hu/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Válassz adatbázist (return a telepítéshez, esc a megszakításhoz)",
+   "done.failed": "Sikertelen (kilépési kód: %1)! Nyomj meg egy billentyűt a bezáráshoz...",
+   "done.success": "Kész! Nyomj meg egy billentyűt a bezáráshoz...",
+-  "download.complete": "Letöltés kész",
+-  "download.cut": "Kivágás",
+-  "download.failed": "Letöltés sikertelen",
+-  "download.none": "Nem található letölthető videó",
+-  "download.open": "Megnyitás",
+   "drive.confirmNewLoginPassword": "Erősítsd meg az új jelszót",
+   "drive.confirmNewPassword": "Erősítsd meg az új titkosítási jelszót",
+   "drive.currentPassword": "Jelenlegi titkosítási jelszó",
+diff --git a/default/i18n/id/cli.json b/default/i18n/id/cli.json
+index b7b0a2902..e234d10bb 100644
+--- a/default/i18n/id/cli.json
++++ b/default/i18n/id/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "Pilih database (return untuk memasang, esc untuk membatalkan)",
+   "done.failed": "Gagal (kode keluar %1)! Tekan tombol apa pun untuk menutup...",
+   "done.success": "Selesai! Tekan tombol apa pun untuk menutup...",
+-  "download.complete": "Unduhan selesai",
+-  "download.cut": "Potong",
+-  "download.failed": "Unduhan gagal",
+-  "download.none": "Tidak ada video yang ditemukan untuk diunduh",
+-  "download.open": "Buka",
+   "drive.confirmNewLoginPassword": "Konfirmasi kata sandi baru",
+   "drive.confirmNewPassword": "Konfirmasi kata sandi enkripsi baru",
+   "drive.currentPassword": "Kata sandi enkripsi saat ini",
+diff --git a/default/i18n/is/cli.json b/default/i18n/is/cli.json
+index f0b893689..c722fcd04 100644
+--- a/default/i18n/is/cli.json
++++ b/default/i18n/is/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Veldu gagnagrunn (return til að setja upp, esc til að hætta við)",
+   "done.failed": "Mistókst (útkóði %1)! Ýttu á einhvern takka til að loka...",
+   "done.success": "Lokið! Ýttu á einhvern takka til að loka...",
+-  "download.complete": "Niðurhali lokið",
+-  "download.cut": "Klippa",
+-  "download.failed": "Niðurhal mistókst",
+-  "download.none": "Ekkert myndband fannst til niðurhals",
+-  "download.open": "Opna",
+   "drive.confirmNewLoginPassword": "Staðfestu nýtt lykilorð",
+   "drive.confirmNewPassword": "Staðfestu nýtt dulritunarlykilorð",
+   "drive.currentPassword": "Núverandi dulritunarlykilorð",
+diff --git a/default/i18n/it/cli.json b/default/i18n/it/cli.json
+index 94ee4e052..66765aef7 100644
+--- a/default/i18n/it/cli.json
++++ b/default/i18n/it/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Seleziona database (return per installare, esc per annullare)",
+   "done.failed": "Operazione non riuscita (codice di uscita %1)! Premi un tasto qualsiasi per chiudere...",
+   "done.success": "Fatto! Premi un tasto qualsiasi per chiudere...",
+-  "download.complete": "Download completato",
+-  "download.cut": "Taglia",
+-  "download.failed": "Download non riuscito",
+-  "download.none": "Nessun video da scaricare",
+-  "download.open": "Apri",
+   "drive.confirmNewLoginPassword": "Conferma nuova password",
+   "drive.confirmNewPassword": "Conferma nuova password di crittografia",
+   "drive.currentPassword": "Password di crittografia attuale",
+diff --git a/default/i18n/ja/cli.json b/default/i18n/ja/cli.json
+index 1b2ded7ce..0278d1163 100644
+--- a/default/i18n/ja/cli.json
++++ b/default/i18n/ja/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "データベースを選択（return でインストール、esc でキャンセル）",
+   "done.failed": "失敗しました（終了コード %1）！任意のキーを押して閉じてください...",
+   "done.success": "完了しました！任意のキーを押して閉じてください...",
+-  "download.complete": "ダウンロードが完了しました",
+-  "download.cut": "カット",
+-  "download.failed": "ダウンロードに失敗しました",
+-  "download.none": "ダウンロードできる動画が見つかりません",
+-  "download.open": "開く",
+   "drive.confirmNewLoginPassword": "新しいパスワードを確認",
+   "drive.confirmNewPassword": "新しい暗号化パスワードを確認",
+   "drive.currentPassword": "現在の暗号化パスワード",
+diff --git a/default/i18n/ko/cli.json b/default/i18n/ko/cli.json
+index f415f93bc..c9826807f 100644
+--- a/default/i18n/ko/cli.json
++++ b/default/i18n/ko/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "데이터베이스 선택 (return: 설치, esc: 취소)",
+   "done.failed": "실패했습니다 (종료 코드 %1)! 아무 키나 눌러 닫으세요...",
+   "done.success": "완료! 아무 키나 눌러 닫으세요...",
+-  "download.complete": "다운로드 완료",
+-  "download.cut": "자르기",
+-  "download.failed": "다운로드 실패",
+-  "download.none": "다운로드할 동영상을 찾을 수 없습니다",
+-  "download.open": "열기",
+   "drive.confirmNewLoginPassword": "새 비밀번호 확인",
+   "drive.confirmNewPassword": "새 암호화 비밀번호 확인",
+   "drive.currentPassword": "현재 암호화 비밀번호",
+diff --git a/default/i18n/lt/cli.json b/default/i18n/lt/cli.json
+index 123fd1cdc..bfd0e5406 100644
+--- a/default/i18n/lt/cli.json
++++ b/default/i18n/lt/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Pasirinkite duomenų bazę (return – įdiegti, esc – atšaukti)",
+   "done.failed": "Nepavyko (išeities kodas %1)! Paspauskite bet kurį klavišą, kad uždarytumėte...",
+   "done.success": "Atlikta! Paspauskite bet kurį klavišą, kad uždarytumėte...",
+-  "download.complete": "Atsisiuntimas baigtas",
+-  "download.cut": "Iškirpti",
+-  "download.failed": "Atsisiuntimas nepavyko",
+-  "download.none": "Vaizdo įrašo atsisiuntimui nerasta",
+-  "download.open": "Atidaryti",
+   "drive.confirmNewLoginPassword": "Patvirtinkite naują slaptažodį",
+   "drive.confirmNewPassword": "Patvirtinkite naują šifravimo slaptažodį",
+   "drive.currentPassword": "Dabartinis šifravimo slaptažodis",
+diff --git a/default/i18n/lv/cli.json b/default/i18n/lv/cli.json
+index d0ddc5022..12fff46bd 100644
+--- a/default/i18n/lv/cli.json
++++ b/default/i18n/lv/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Izvēlies datubāzi (return, lai instalētu, esc, lai atceltu)",
+   "done.failed": "Neizdevās (izejas kods %1)! Nospied jebkuru taustiņu, lai aizvērtu...",
+   "done.success": "Gatavs! Nospied jebkuru taustiņu, lai aizvērtu...",
+-  "download.complete": "Lejupielāde pabeigta",
+-  "download.cut": "Izgriezt",
+-  "download.failed": "Lejupielāde neizdevās",
+-  "download.none": "Nav atrasts neviens video lejupielādei",
+-  "download.open": "Atvērt",
+   "drive.confirmNewLoginPassword": "Apstiprini jauno paroli",
+   "drive.confirmNewPassword": "Apstiprini jauno šifrēšanas paroli",
+   "drive.currentPassword": "Pašreizējā šifrēšanas parole",
+diff --git a/default/i18n/ms/cli.json b/default/i18n/ms/cli.json
+index 1dca89203..ff36b00e6 100644
+--- a/default/i18n/ms/cli.json
++++ b/default/i18n/ms/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "Pilih pangkalan data (return untuk pasang, esc untuk batal)",
+   "done.failed": "Gagal (kod keluar %1)! Tekan sebarang kekunci untuk tutup...",
+   "done.success": "Selesai! Tekan sebarang kekunci untuk tutup...",
+-  "download.complete": "Muat turun selesai",
+-  "download.cut": "Potong",
+-  "download.failed": "Muat turun gagal",
+-  "download.none": "Tiada video ditemui untuk dimuat turun",
+-  "download.open": "Buka",
+   "drive.confirmNewLoginPassword": "Sahkan kata laluan baharu",
+   "drive.confirmNewPassword": "Sahkan kata laluan penyulitan baharu",
+   "drive.currentPassword": "Kata laluan penyulitan semasa",
+diff --git a/default/i18n/nl/cli.json b/default/i18n/nl/cli.json
+index b3606c393..9928d9592 100644
+--- a/default/i18n/nl/cli.json
++++ b/default/i18n/nl/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Selecteer database (return om te installeren, esc om te annuleren)",
+   "done.failed": "Mislukt (exitcode %1)! Druk op een toets om te sluiten...",
+   "done.success": "Klaar! Druk op een toets om te sluiten...",
+-  "download.complete": "Download voltooid",
+-  "download.cut": "Knippen",
+-  "download.failed": "Download mislukt",
+-  "download.none": "Geen video gevonden om te downloaden",
+-  "download.open": "Openen",
+   "drive.confirmNewLoginPassword": "Bevestig nieuw wachtwoord",
+   "drive.confirmNewPassword": "Bevestig nieuw versleutelingswachtwoord",
+   "drive.currentPassword": "Huidig versleutelingswachtwoord",
+diff --git a/default/i18n/no/cli.json b/default/i18n/no/cli.json
+index 8eaad468c..368491d92 100644
+--- a/default/i18n/no/cli.json
++++ b/default/i18n/no/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Velg database (return for å installere, esc for å avbryte)",
+   "done.failed": "Mislyktes (avslutningskode %1)! Trykk en tast for å lukke...",
+   "done.success": "Ferdig! Trykk en tast for å lukke...",
+-  "download.complete": "Nedlasting fullført",
+-  "download.cut": "Klipp ut",
+-  "download.failed": "Nedlasting mislyktes",
+-  "download.none": "Ingen video funnet for nedlasting",
+-  "download.open": "Åpne",
+   "drive.confirmNewLoginPassword": "Bekreft nytt passord",
+   "drive.confirmNewPassword": "Bekreft nytt krypteringspassord",
+   "drive.currentPassword": "Gjeldende krypteringspassord",
+diff --git a/default/i18n/pl/cli.json b/default/i18n/pl/cli.json
+index a16b92e73..d5ef93f91 100644
+--- a/default/i18n/pl/cli.json
++++ b/default/i18n/pl/cli.json
+@@ -134,11 +134,6 @@
+   "docker.selectDatabase": "Wybierz bazę danych (return, aby zainstalować, esc, aby anulować)",
+   "done.failed": "Niepowodzenie (kod wyjścia %1)! Naciśnij dowolny klawisz, aby zamknąć...",
+   "done.success": "Gotowe! Naciśnij dowolny klawisz, aby zamknąć...",
+-  "download.complete": "Pobieranie zakończone",
+-  "download.cut": "Wytnij",
+-  "download.failed": "Pobieranie nie powiodło się",
+-  "download.none": "Nie znaleziono wideo do pobrania",
+-  "download.open": "Otwórz",
+   "drive.confirmNewLoginPassword": "Potwierdź nowe hasło",
+   "drive.confirmNewPassword": "Potwierdź nowe hasło szyfrowania",
+   "drive.currentPassword": "Bieżące hasło szyfrowania",
+diff --git a/default/i18n/pt-BR/cli.json b/default/i18n/pt-BR/cli.json
+index ee23715e7..ac608af20 100644
+--- a/default/i18n/pt-BR/cli.json
++++ b/default/i18n/pt-BR/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Selecionar banco de dados (return para instalar, esc para cancelar)",
+   "done.failed": "Falhou (código de saída %1)! Pressione qualquer tecla para fechar...",
+   "done.success": "Pronto! Pressione qualquer tecla para fechar...",
+-  "download.complete": "Download concluído",
+-  "download.cut": "Recortar",
+-  "download.failed": "Falha no download",
+-  "download.none": "Nenhum vídeo encontrado para download",
+-  "download.open": "Abrir",
+   "drive.confirmNewLoginPassword": "Confirme a nova senha",
+   "drive.confirmNewPassword": "Confirme a nova senha de criptografia",
+   "drive.currentPassword": "Senha de criptografia atual",
+diff --git a/default/i18n/pt/cli.json b/default/i18n/pt/cli.json
+index 4ad15914b..89459bc23 100644
+--- a/default/i18n/pt/cli.json
++++ b/default/i18n/pt/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Seleciona a base de dados (Enter para instalar, Esc para cancelar)",
+   "done.failed": "Falhou (código de saída %1)! Prime qualquer tecla para fechar...",
+   "done.success": "Concluído! Prime qualquer tecla para fechar...",
+-  "download.complete": "Transferência concluída",
+-  "download.cut": "Cortar",
+-  "download.failed": "A transferência falhou",
+-  "download.none": "Nenhum vídeo encontrado para transferir",
+-  "download.open": "Abrir",
+   "drive.confirmNewLoginPassword": "Confirma a nova palavra-passe",
+   "drive.confirmNewPassword": "Confirma a nova palavra-passe de encriptação",
+   "drive.currentPassword": "Palavra-passe de encriptação atual",
+diff --git a/default/i18n/ro/cli.json b/default/i18n/ro/cli.json
+index 0a796ada3..05c427ba1 100644
+--- a/default/i18n/ro/cli.json
++++ b/default/i18n/ro/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Selectează baza de date (return pentru instalare, esc pentru anulare)",
+   "done.failed": "Eșuat (cod de ieșire %1)! Apasă orice tastă pentru a închide...",
+   "done.success": "Gata! Apasă orice tastă pentru a închide...",
+-  "download.complete": "Descărcare finalizată",
+-  "download.cut": "Decupează",
+-  "download.failed": "Descărcare eșuată",
+-  "download.none": "Nu s-a găsit niciun video de descărcat",
+-  "download.open": "Deschide",
+   "drive.confirmNewLoginPassword": "Confirmă noua parolă",
+   "drive.confirmNewPassword": "Confirmă noua parolă de criptare",
+   "drive.currentPassword": "Parola curentă de criptare",
+diff --git a/default/i18n/ru/cli.json b/default/i18n/ru/cli.json
+index d6b36b188..59e5b6dce 100644
+--- a/default/i18n/ru/cli.json
++++ b/default/i18n/ru/cli.json
+@@ -134,11 +134,6 @@
+   "docker.selectDatabase": "Выберите базу данных (return — установить, esc — отмена)",
+   "done.failed": "Ошибка (код выхода %1)! Нажмите любую клавишу для закрытия...",
+   "done.success": "Готово! Нажмите любую клавишу для закрытия...",
+-  "download.complete": "Загрузка завершена",
+-  "download.cut": "Вырезать",
+-  "download.failed": "Загрузка не удалась",
+-  "download.none": "Видео для загрузки не найдено",
+-  "download.open": "Открыть",
+   "drive.confirmNewLoginPassword": "Подтвердите новый пароль",
+   "drive.confirmNewPassword": "Подтвердите новый пароль шифрования",
+   "drive.currentPassword": "Текущий пароль шифрования",
+diff --git a/default/i18n/si/cli.json b/default/i18n/si/cli.json
+index 72721ce5b..aa271dbec 100644
+--- a/default/i18n/si/cli.json
++++ b/default/i18n/si/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "දත්ත සමුදාය තෝරන්න (ස්ථාපනයට return, අවලංගු කිරීමට esc)",
+   "done.failed": "අසමත් විය (නික්මීමේ කේතය %1)! වැසීමට ඕනෑම යතුරක් ඔබන්න...",
+   "done.success": "අවසන්! වැසීමට ඕනෑම යතුරක් ඔබන්න...",
+-  "download.complete": "බාගැනීම සම්පූර්ණයි",
+-  "download.cut": "කපන්න",
+-  "download.failed": "බාගැනීම අසාර්ථකයි",
+-  "download.none": "බාගැනීමට වීඩියෝවක් හමු නොවීය",
+-  "download.open": "විවෘත කරන්න",
+   "drive.confirmNewLoginPassword": "නව මුරපදය තහවුරු කරන්න",
+   "drive.confirmNewPassword": "නව සංකේතන මුරපදය තහවුරු කරන්න",
+   "drive.currentPassword": "වත්මන් සංකේතන මුරපදය",
+diff --git a/default/i18n/sk/cli.json b/default/i18n/sk/cli.json
+index 9a42c5ab9..9a7cd85e4 100644
+--- a/default/i18n/sk/cli.json
++++ b/default/i18n/sk/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Vyberte databázu (return = inštalovať, esc = zrušiť)",
+   "done.failed": "Zlyhalo (kód ukončenia %1)! Zavrite stlačením ľubovoľnej klávesy...",
+   "done.success": "Hotovo! Zavrite stlačením ľubovoľnej klávesy...",
+-  "download.complete": "Sťahovanie dokončené",
+-  "download.cut": "Vystrihnúť",
+-  "download.failed": "Sťahovanie zlyhalo",
+-  "download.none": "Nenašlo sa video na stiahnutie",
+-  "download.open": "Otvoriť",
+   "drive.confirmNewLoginPassword": "Potvrďte nové heslo",
+   "drive.confirmNewPassword": "Potvrďte nové šifrovacie heslo",
+   "drive.currentPassword": "Aktuálne šifrovacie heslo",
+diff --git a/default/i18n/sl/cli.json b/default/i18n/sl/cli.json
+index 1d1fde213..21574fbd8 100644
+--- a/default/i18n/sl/cli.json
++++ b/default/i18n/sl/cli.json
+@@ -134,11 +134,6 @@
+   "docker.selectDatabase": "Izberite podatkovno zbirko (return za namestitev, esc za preklic)",
+   "done.failed": "Ni uspelo (izhodna koda %1)! Pritisnite katero koli tipko za zaprtje...",
+   "done.success": "Končano! Pritisnite katero koli tipko za zaprtje...",
+-  "download.complete": "Prenos končan",
+-  "download.cut": "Izreži",
+-  "download.failed": "Prenos ni uspel",
+-  "download.none": "Ni najdenega videa za prenos",
+-  "download.open": "Odpri",
+   "drive.confirmNewLoginPassword": "Potrdite novo geslo",
+   "drive.confirmNewPassword": "Potrdite novo geslo za šifriranje",
+   "drive.currentPassword": "Trenutno geslo za šifriranje",
+diff --git a/default/i18n/sr/cli.json b/default/i18n/sr/cli.json
+index 1c849e328..9faccef9d 100644
+--- a/default/i18n/sr/cli.json
++++ b/default/i18n/sr/cli.json
+@@ -133,11 +133,6 @@
+   "docker.selectDatabase": "Изаберите базу података (return за инсталирање, esc за отказивање)",
+   "done.failed": "Неуспешно (код излаза %1)! Притисните било који тастер за затварање...",
+   "done.success": "Готово! Притисните било који тастер за затварање...",
+-  "download.complete": "Преузимање завршено",
+-  "download.cut": "Исеци",
+-  "download.failed": "Преузимање није успело",
+-  "download.none": "Нема видеа за преузимање",
+-  "download.open": "Отвори",
+   "drive.confirmNewLoginPassword": "Потврдите нову лозинку",
+   "drive.confirmNewPassword": "Потврдите нову лозинку за шифровање",
+   "drive.currentPassword": "Тренутна лозинка за шифровање",
+diff --git a/default/i18n/sv/cli.json b/default/i18n/sv/cli.json
+index c901f1de7..a4a91f258 100644
+--- a/default/i18n/sv/cli.json
++++ b/default/i18n/sv/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Välj databas (return för att installera, esc för att avbryta)",
+   "done.failed": "Misslyckades (avslutskod %1)! Tryck på valfri tangent för att stänga...",
+   "done.success": "Klart! Tryck på valfri tangent för att stänga...",
+-  "download.complete": "Nedladdning klar",
+-  "download.cut": "Klipp ut",
+-  "download.failed": "Nedladdningen misslyckades",
+-  "download.none": "Ingen video hittades för nedladdning",
+-  "download.open": "Öppna",
+   "drive.confirmNewLoginPassword": "Bekräfta nytt lösenord",
+   "drive.confirmNewPassword": "Bekräfta nytt krypteringslösenord",
+   "drive.currentPassword": "Nuvarande krypteringslösenord",
+diff --git a/default/i18n/sw/cli.json b/default/i18n/sw/cli.json
+index ebaf7ca1c..6bc3f69f9 100644
+--- a/default/i18n/sw/cli.json
++++ b/default/i18n/sw/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Chagua hifadhidata (return kusakinisha, esc kughairi)",
+   "done.failed": "Imeshindwa (msimbo wa kutoka %1)! Bonyeza kitufe chochote kufunga...",
+   "done.success": "Imekamilika! Bonyeza kitufe chochote kufunga...",
+-  "download.complete": "Upakuaji umekamilika",
+-  "download.cut": "Kata",
+-  "download.failed": "Upakuaji umeshindwa",
+-  "download.none": "Hakuna video iliyopatikana ya kupakua",
+-  "download.open": "Fungua",
+   "drive.confirmNewLoginPassword": "Thibitisha nenosiri jipya",
+   "drive.confirmNewPassword": "Thibitisha nenosiri jipya la usimbaji fiche",
+   "drive.currentPassword": "Nenosiri la sasa la usimbaji fiche",
+diff --git a/default/i18n/ta/cli.json b/default/i18n/ta/cli.json
+index 6105a1dd2..39354f556 100644
+--- a/default/i18n/ta/cli.json
++++ b/default/i18n/ta/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "தரவுத்தளத்தைத் தேர்ந்தெடுக்கவும் (நிறுவ return, ரத்து செய்ய esc)",
+   "done.failed": "தோல்வியடைந்தது (வெளியேற்றக் குறியீடு %1)! மூட ஏதேனும் ஒரு விசையை அழுத்தவும்...",
+   "done.success": "முடிந்தது! மூட ஏதேனும் ஒரு விசையை அழுத்தவும்...",
+-  "download.complete": "பதிவிறக்கம் முடிந்தது",
+-  "download.cut": "வெட்டு",
+-  "download.failed": "பதிவிறக்கம் தோல்வியடைந்தது",
+-  "download.none": "பதிவிறக்க காணொளி எதுவும் இல்லை",
+-  "download.open": "திற",
+   "drive.confirmNewLoginPassword": "புதிய கடவுச்சொல்லை உறுதிப்படுத்தவும்",
+   "drive.confirmNewPassword": "புதிய குறியாக்க கடவுச்சொல்லை உறுதிப்படுத்தவும்",
+   "drive.currentPassword": "தற்போதைய குறியாக்க கடவுச்சொல்",
+diff --git a/default/i18n/th/cli.json b/default/i18n/th/cli.json
+index 7dc8b63ff..7ef50c58d 100644
+--- a/default/i18n/th/cli.json
++++ b/default/i18n/th/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "เลือกฐานข้อมูล (return เพื่อติดตั้ง, esc เพื่อยกเลิก)",
+   "done.failed": "ล้มเหลว (exit code %1)! กดปุ่มใดก็ได้เพื่อปิด...",
+   "done.success": "เสร็จแล้ว! กดปุ่มใดก็ได้เพื่อปิด...",
+-  "download.complete": "ดาวน์โหลดเสร็จแล้ว",
+-  "download.cut": "ตัด",
+-  "download.failed": "ดาวน์โหลดไม่สำเร็จ",
+-  "download.none": "ไม่พบวิดีโอสำหรับดาวน์โหลด",
+-  "download.open": "เปิด",
+   "drive.confirmNewLoginPassword": "ยืนยันรหัสผ่านใหม่",
+   "drive.confirmNewPassword": "ยืนยันรหัสผ่านการเข้ารหัสใหม่",
+   "drive.currentPassword": "รหัสผ่านการเข้ารหัสปัจจุบัน",
+diff --git a/default/i18n/tr/cli.json b/default/i18n/tr/cli.json
+index 61d8b5cd5..f67f37def 100644
+--- a/default/i18n/tr/cli.json
++++ b/default/i18n/tr/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Veritabanı seçin (kurmak için return, iptal için esc)",
+   "done.failed": "Başarısız (çıkış kodu %1)! Kapatmak için bir tuşa basın...",
+   "done.success": "Tamamlandı! Kapatmak için bir tuşa basın...",
+-  "download.complete": "İndirme tamamlandı",
+-  "download.cut": "Kes",
+-  "download.failed": "İndirme başarısız",
+-  "download.none": "İndirilecek video bulunamadı",
+-  "download.open": "Aç",
+   "drive.confirmNewLoginPassword": "Yeni parolayı onaylayın",
+   "drive.confirmNewPassword": "Yeni şifreleme parolasını onaylayın",
+   "drive.currentPassword": "Mevcut şifreleme parolası",
+diff --git a/default/i18n/uk/cli.json b/default/i18n/uk/cli.json
+index 78b24828a..71e0c8003 100644
+--- a/default/i18n/uk/cli.json
++++ b/default/i18n/uk/cli.json
+@@ -134,11 +134,6 @@
+   "docker.selectDatabase": "Виберіть базу даних (return — встановити, esc — скасувати)",
+   "done.failed": "Помилка (код виходу %1)! Натисніть будь-яку клавішу, щоб закрити...",
+   "done.success": "Готово! Натисніть будь-яку клавішу, щоб закрити...",
+-  "download.complete": "Завантаження завершено",
+-  "download.cut": "Вирізати",
+-  "download.failed": "Завантаження не вдалося",
+-  "download.none": "Відео для завантаження не знайдено",
+-  "download.open": "Відкрити",
+   "drive.confirmNewLoginPassword": "Підтвердьте новий пароль",
+   "drive.confirmNewPassword": "Підтвердьте новий пароль шифрування",
+   "drive.currentPassword": "Поточний пароль шифрування",
+diff --git a/default/i18n/ur/cli.json b/default/i18n/ur/cli.json
+index 669e02b9e..a76c96e9d 100644
+--- a/default/i18n/ur/cli.json
++++ b/default/i18n/ur/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "ڈیٹا بیس منتخب کریں (انسٹال کرنے کے لیے return، منسوخ کرنے کے لیے esc)",
+   "done.failed": "ناکام ہو گیا (ایگزٹ کوڈ %1)! بند کرنے کے لیے کوئی بھی کلید دبائیں...",
+   "done.success": "ہو گیا! بند کرنے کے لیے کوئی بھی کلید دبائیں...",
+-  "download.complete": "ڈاؤن لوڈ مکمل",
+-  "download.cut": "کاٹیں",
+-  "download.failed": "ڈاؤن لوڈ ناکام",
+-  "download.none": "ڈاؤن لوڈ کے لیے کوئی ویڈیو نہیں ملی",
+-  "download.open": "کھولیں",
+   "drive.confirmNewLoginPassword": "نئے پاس ورڈ کی تصدیق کریں",
+   "drive.confirmNewPassword": "نئے خفیہ کاری پاس ورڈ کی تصدیق کریں",
+   "drive.currentPassword": "موجودہ خفیہ کاری پاس ورڈ",
+diff --git a/default/i18n/uz/cli.json b/default/i18n/uz/cli.json
+index bd8b405f1..3be06be90 100644
+--- a/default/i18n/uz/cli.json
++++ b/default/i18n/uz/cli.json
+@@ -132,11 +132,6 @@
+   "docker.selectDatabase": "Maʼlumotlar bazasini tanlang (oʻrnatish uchun return, bekor qilish uchun esc)",
+   "done.failed": "Muvaffaqiyatsiz (chiqish kodi %1)! Yopish uchun biron tugmani bosing...",
+   "done.success": "Tayyor! Yopish uchun biron tugmani bosing...",
+-  "download.complete": "Yuklab olish yakunlandi",
+-  "download.cut": "Kes",
+-  "download.failed": "Yuklab olish muvaffaqiyatsiz",
+-  "download.none": "Yuklab olish uchun video topilmadi",
+-  "download.open": "Och",
+   "drive.confirmNewLoginPassword": "Yangi parolni tasdiqlang",
+   "drive.confirmNewPassword": "Yangi shifrlash parolini tasdiqlang",
+   "drive.currentPassword": "Joriy shifrlash paroli",
+diff --git a/default/i18n/vi/cli.json b/default/i18n/vi/cli.json
+index ec38ecc01..aa49a884d 100644
+--- a/default/i18n/vi/cli.json
++++ b/default/i18n/vi/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "Chọn cơ sở dữ liệu (return để cài, esc để hủy)",
+   "done.failed": "Thất bại (mã thoát %1)! Nhấn phím bất kỳ để đóng...",
+   "done.success": "Hoàn tất! Nhấn phím bất kỳ để đóng...",
+-  "download.complete": "Tải xuống xong",
+-  "download.cut": "Cắt",
+-  "download.failed": "Tải xuống thất bại",
+-  "download.none": "Không tìm thấy video để tải",
+-  "download.open": "Mở",
+   "drive.confirmNewLoginPassword": "Xác nhận mật khẩu mới",
+   "drive.confirmNewPassword": "Xác nhận mật khẩu mã hóa mới",
+   "drive.currentPassword": "Mật khẩu mã hóa hiện tại",
+diff --git a/default/i18n/zh-CN/cli.json b/default/i18n/zh-CN/cli.json
+index b57dd8a38..3d39cd7ad 100644
+--- a/default/i18n/zh-CN/cli.json
++++ b/default/i18n/zh-CN/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "选择数据库（return 安装，esc 取消）",
+   "done.failed": "失败（退出码 %1）！按任意键关闭...",
+   "done.success": "完成！按任意键关闭...",
+-  "download.complete": "下载完成",
+-  "download.cut": "剪切",
+-  "download.failed": "下载失败",
+-  "download.none": "未找到可下载的视频",
+-  "download.open": "打开",
+   "drive.confirmNewLoginPassword": "确认新密码",
+   "drive.confirmNewPassword": "确认新加密密码",
+   "drive.currentPassword": "当前加密密码",
+diff --git a/default/i18n/zh-TW/cli.json b/default/i18n/zh-TW/cli.json
+index 211ad1bef..f7b807159 100644
+--- a/default/i18n/zh-TW/cli.json
++++ b/default/i18n/zh-TW/cli.json
+@@ -131,11 +131,6 @@
+   "docker.selectDatabase": "選擇資料庫（按 Return 安裝，按 Esc 取消）",
+   "done.failed": "失敗（結束代碼 %1）！按任意鍵關閉...",
+   "done.success": "完成！按任意鍵關閉...",
+-  "download.complete": "下載完成",
+-  "download.cut": "剪下",
+-  "download.failed": "下載失敗",
+-  "download.none": "找不到可下載的影片",
+-  "download.open": "開啟",
+   "drive.confirmNewLoginPassword": "確認新密碼",
+   "drive.confirmNewPassword": "確認新的加密密碼",
+   "drive.currentPassword": "目前的加密密碼",
+diff --git a/install/user/chromium.sh b/install/user/chromium.sh
+index c7a762c1b..1e44a39de 100644
+--- a/install/user/chromium.sh
++++ b/install/user/chromium.sh
+@@ -3,4 +3,3 @@
+ # applied. /etc/skel gives it its flags, but the native messaging hosts the
+ # bundled extensions talk to have to be registered here.
+ omarchy-install-chromium-copy-url
+-omarchy-install-chromium-ytdlp
+diff --git a/test/shell.d/chromium-extensions-test.sh b/test/shell.d/chromium-extensions-test.sh
+index fc9120d38..489cd426d 100644
+--- a/test/shell.d/chromium-extensions-test.sh
++++ b/test/shell.d/chromium-extensions-test.sh
+@@ -23,8 +23,6 @@ extension_id() {
+ # would orphan the same things, so the ids that shipped stay pinned here.
+ declare -A shipped_id=(
+   [copy-url]=bgpiichlckmfanooecilcjemknkcpngb
+-  [whatsapp-slim]=amhpgjbcfakkmkeojmoaoiochhifohdi
+-  [yt-dlp]=dedjgknigfeelejglamclffonmophnfl
+ )
+ declare -A extension_manifest
+ for manifest in "$ROOT"/default/chromium/extensions/*/manifest.json; do
+@@ -177,30 +175,3 @@ repair brave-origin || fail "a commented-out --load-extension switch can be repa
+   fail "the repair adds a live --load-extension switch" "$(<"$flags_file")"
+ pass "switching to a browser repairs the bundled extensions it lacks and keeps the user's own"
+ 
+-# --- WhatsApp Slim ---
+-
+-# The content script switches WhatsApp Web to its system theme mode, which it
+-# only reads at startup, so it reloads once; with the mode already set it must
+-# not reload again, or the page would never finish loading.
+-if command -v node >/dev/null; then
+-  reloads=$(node - "$ROOT/default/chromium/extensions/whatsapp-slim/system-theme.js" <<'JS'
+-const fs = require("fs")
+-const source = fs.readFileSync(process.argv[2], "utf8")
+-const values = new Map()
+-const reloads = []
+-global.localStorage = {
+-  getItem: key => values.get(key),
+-  setItem: (key, value) => values.set(key, value),
+-}
+-for (const run of [1, 2]) {
+-  global.location = { reload: () => reloads.push(run) }
+-  eval(source)
+-}
+-process.stdout.write(`${values.get("system-theme-mode")}:${reloads.join(",")}`)
+-JS
+-  )
+-  [[ $reloads == "true:1" ]] || fail "WhatsApp selects its system theme mode and reloads only once" "$reloads"
+-  pass "WhatsApp follows the system theme through its slim extension"
+-else
+-  skip "node is not installed; skipping the WhatsApp Slim content script check"
+-fi
+diff --git a/test/shell.d/chromium-ytdlp-test.sh b/test/shell.d/chromium-ytdlp-test.sh
+deleted file mode 100755
+index 0345a88aa..000000000
+--- a/test/shell.d/chromium-ytdlp-test.sh
++++ /dev/null
+@@ -1,338 +0,0 @@
+-#!/bin/bash
+-
+-set -euo pipefail
+-
+-source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
+-
+-TMPDIR=""
+-
+-export PATH="$ROOT/bin:$PATH"
+-
+-cleanup() {
+-  if [[ -n $TMPDIR && -d $TMPDIR ]]; then
+-    rm -rf "$TMPDIR"
+-  fi
+-}
+-trap cleanup EXIT
+-
+-require_command jq
+-
+-TMPDIR=$(mktemp -d)
+-
+-parse_result=$(bash -c '
+-  OMARCHY_PATH="$3"
+-  source "$1"
+-  parse_url "$2"
+-' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" '{"url":"https://example.test/watch?v=\"quoted\"&name=a\\b"}' "$ROOT")
+-
+-[[ $parse_result == "https://example.test/watch?v=\"quoted\"&name=a\\b" ]] ||
+-  fail "yt-dlp native host parses escaped JSON URLs" "$parse_result"
+-pass "yt-dlp native host parses escaped JSON URLs"
+-
+-bash -c '
+-  OMARCHY_PATH="$3"
+-  source "$1"
+-  valid_url "$2"
+-' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "javascript:alert(1)" "$ROOT" &&
+-  fail "yt-dlp native host rejects non-web URLs"
+-pass "yt-dlp native host rejects non-web URLs"
+-
+-host_fn() {
+-  OMARCHY_PATH="$ROOT" OMARCHY_YTDLP_DIR="${download_dir:-$TMPDIR}" bash -c '
+-    source "$1"
+-    shift
+-    "$@"
+-  ' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "$@"
+-}
+-
+-download_dir="$TMPDIR/videos"
+-mkdir -p "$download_dir" "$TMPDIR/outside"
+-good_file="$download_dir/clip [id].mp4"
+-printf 'x' >"$good_file"
+-printf 'x' >"$TMPDIR/outside/secret"
+-ln -s "$TMPDIR/outside/secret" "$download_dir/escape.mp4"
+-
+-resolved=$(host_fn resolve_download_file "$good_file")
+-expected=$(realpath -e -- "$good_file")
+-[[ $resolved == "$expected" ]] ||
+-  fail "yt-dlp native host accepts a regular file in the download dir" "$resolved"
+-pass "yt-dlp native host accepts a regular file in the download dir"
+-
+-host_fn resolve_download_file "--include=not-a-file" &&
+-  fail "yt-dlp native host rejects a forged option as the download path"
+-pass "yt-dlp native host rejects a forged option as the download path"
+-
+-host_fn resolve_download_file "$TMPDIR/outside/secret" &&
+-  fail "yt-dlp native host rejects a path outside the download dir"
+-pass "yt-dlp native host rejects a path outside the download dir"
+-
+-host_fn resolve_download_file "$download_dir/escape.mp4" &&
+-  fail "yt-dlp native host rejects a symlink that escapes the download dir"
+-pass "yt-dlp native host rejects a symlink that escapes the download dir"
+-
+-host_fn resolve_download_file $'clip.mp4\nOMARCHY_FILE\t--include=not-a-file' &&
+-  fail "yt-dlp native host rejects a path containing control characters"
+-pass "yt-dlp native host rejects a path containing control characters"
+-
+-newline_target="$download_dir/target"$'\n'
+-printf 'x' >"$newline_target"
+-# The decoy is the point: dropping the trailing newline lands on a real, different
+-# file, so a resolver that strips it resolves to the wrong one instead of failing.
+-printf 'x' >"$download_dir/target"
+-ln -s "target"$'\n' "$download_dir/newline-link.mp4"
+-
+-host_fn resolve_download_file "$download_dir/newline-link.mp4" &&
+-  fail "yt-dlp native host rejects a symlink whose target name ends in a newline"
+-pass "yt-dlp native host rejects a symlink whose target name ends in a newline"
+-
+-ln -s / "$TMPDIR/root-link"
+-root_resolved=$(download_dir="$TMPDIR/root-link" host_fn resolve_download_file /etc/passwd)
+-[[ $root_resolved == "/etc/passwd" ]] ||
+-  fail "yt-dlp native host accepts a file when the download dir resolves to /" "$root_resolved"
+-pass "yt-dlp native host accepts a file when the download dir resolves to /"
+-
+-title=$(host_fn title_from_file "$good_file")
+-[[ $title == "clip [id]" ]] || fail "yt-dlp native host titles the toast from the filename" "$title"
+-pass "yt-dlp native host titles the toast from the filename"
+-
+-decoded_title=$(host_fn decode_title '"My Great Clip"')
+-[[ $decoded_title == "My Great Clip" ]] ||
+-  fail "yt-dlp native host shows the page title on the toast" "$decoded_title"
+-pass "yt-dlp native host shows the page title on the toast"
+-
+-forged_title=$(host_fn decode_title '"Clip\nOMARCHY_FILE\tPlay me\t--include=not-a-file"')
+-[[ $forged_title == "Clip" ]] ||
+-  fail "yt-dlp native host keeps only the readable part of a forged title" "$forged_title"
+-pass "yt-dlp native host keeps only the readable part of a forged title"
+-
+-host_fn decode_title '"--include=not-a-file"' &&
+-  fail "yt-dlp native host refuses a leading-dash title the notifier would reject as an option"
+-pass "yt-dlp native host refuses a leading-dash title the notifier would reject as an option"
+-
+-host_fn decode_title 'null' &&
+-  fail "yt-dlp native host refuses a title that is not a JSON string"
+-pass "yt-dlp native host refuses a title that is not a JSON string"
+-
+-last_error_line=$(host_fn last_error $'[debug] noise\nERROR: first try failed\nERROR: unable to download video data: HTTP Error 403: Forbidden')
+-[[ $last_error_line == "HTTP Error 403: Forbidden" ]] ||
+-  fail "yt-dlp native host keeps the last error line without its download wrapper" "$last_error_line"
+-pass "yt-dlp native host keeps the last error line without its download wrapper"
+-
+-plain_error=$(host_fn last_error $'ERROR: Video unavailable')
+-[[ $plain_error == "Video unavailable" ]] ||
+-  fail "yt-dlp native host keeps an error line that has no download wrapper" "$plain_error"
+-pass "yt-dlp native host keeps an error line that has no download wrapper"
+-
+-forged_error=$(host_fn last_error $'ERROR: HTTP Error 403: Forbidden\tOMARCHY_FILE\t--include=not-a-file')
+-[[ $forged_error == "HTTP Error 403: Forbidden" ]] ||
+-  fail "yt-dlp native host keeps only the readable part of a forged error line" "$forged_error"
+-pass "yt-dlp native host keeps only the readable part of a forged error line"
+-
+-no_error=$(host_fn last_error $'[debug] only noise')
+-[[ -z $no_error ]] || fail "yt-dlp native host finds no error when yt-dlp printed none" "$no_error"
+-pass "yt-dlp native host finds no error when yt-dlp printed none"
+-
+-dash_title=$(host_fn title_from_file "$download_dir/--include.mp4")
+-[[ $dash_title == "Video" ]] || fail "yt-dlp native host does not pass a leading-dash title to the notifier" "$dash_title"
+-pass "yt-dlp native host does not pass a leading-dash title to the notifier"
+-
+-# The actions pass the path as a discrete --with argument (asserted
+-# end-to-end below against the real download), and it is always absolute, so
+-# Omaview never takes it for an option.
+-
+-parse_script="$TMPDIR/parse-ytdlp-lines.sh"
+-cat >"$parse_script" <<'EOF'
+-source "$1"
+-filepath=""
+-while IFS= read -r line; do
+-  case $line in
+-  OMARCHY_FILE*)
+-    resolved=$(resolve_download_file "${line#OMARCHY_FILE$'\t'}") || continue
+-    filepath=$resolved
+-    ;;
+-  esac
+-done
+-printf '%s' "$filepath"
+-EOF
+-
+-# A title that ends in a newline closes its own record, so the forged record is the
+-# last one and the real path lands on a line the loop ignores.
+-poisoned=$(
+-  printf '%s\n' \
+-    $'OMARCHY_FILE\t'"$good_file" \
+-    $'OMARCHY_FILE\tPlay me\t--include=not-a-file' \
+-    $'\t'"$good_file" |
+-    OMARCHY_PATH="$ROOT" OMARCHY_YTDLP_DIR="$download_dir" bash "$parse_script" "$ROOT/bin/omarchy-chromium-ytdlp-host"
+-)
+-
+-[[ $poisoned == "$expected" ]] ||
+-  fail "yt-dlp native host keeps a real file after a forged OMARCHY_FILE record" "$poisoned"
+-pass "yt-dlp native host keeps a real file after a forged OMARCHY_FILE record"
+-
+-# Everything above tests the helpers in isolation. Drive the real download_url with
+-# stubbed tools so the yt-dlp invocation and the toast's click command are covered
+-# too: a record template that carried the title again would pass every test above.
+-fake_root="$TMPDIR/fake"
+-mkdir -p "$fake_root/bin" "$fake_root/default"
+-# A real install root carries the i18n catalogs omarchy-i18n reads.
+-ln -s "$ROOT/default/i18n" "$fake_root/default/i18n"
+-fake_dir="$TMPDIR/fake-videos"
+-mkdir -p "$fake_dir"
+-fake_file="$fake_dir/Real_Clip [id].mp4"
+-printf 'x' >"$fake_file"
+-ytdlp_argv="$TMPDIR/ytdlp-argv"
+-notify_argv="$TMPDIR/notify-argv"
+-
+-cat >"$fake_root/bin/yt-dlp" <<'EOF'
+-#!/bin/bash
+-printf '%s\n' "$*" >>"$YTDLP_ARGV_LOG"
+-if [[ -n ${YTDLP_FAIL_SIMULATE:-} ]]; then
+-  printf 'ERROR: [youtube] abc: Video unavailable\n' >&2
+-  exit 1
+-fi
+-for arg in "$@"; do
+-  if [[ $arg == "--no-simulate" ]]; then
+-    if [[ -n ${YTDLP_FAIL_DOWNLOAD:-} ]]; then
+-      printf 'OMARCHY_PARTS\t616+251\n'
+-      printf 'OMARCHY_PROG\tfinished\t616\t100.0%%\n'
+-      printf 'ERROR: unable to download video data: HTTP Error 403: Forbidden\n' >&2
+-      exit 1
+-    fi
+-    if [[ -n ${YTDLP_PROGRESS:-} ]]; then
+-      # What YouTube serves: an HLS video whose first report is a bogus 100%,
+-      # then a separate audio stream. Paced past the host's redraw throttle.
+-      printf 'OMARCHY_PARTS\t616+251\n'
+-      for record in 'downloading 616 100.0%' 'downloading 616   0.2%' 'downloading 616  50.0%' \
+-        'downloading 616  40.0%' 'finished 616 100.0%' 'downloading 251   0.0%' \
+-        'downloading 251  50.0%' 'finished 251 100.0%'; do
+-        read -r status format pct <<<"$record"
+-        printf 'OMARCHY_PROG\t%s\t%s\t%s\n' "$status" "$format" "$pct"
+-        sleep 0.3
+-      done
+-    fi
+-    printf 'OMARCHY_FILE\t%s\n' "$YTDLP_FAKE_FILE"
+-    [[ -n ${YTDLP_SKIP_TITLE:-} ]] || printf 'OMARCHY_TITLE\t%s\n' '"My Great Clip"'
+-    exit 0
+-  fi
+-done
+-exit 0
+-EOF
+-
+-cat >"$fake_root/bin/omarchy-notification-send" <<'EOF'
+-#!/bin/bash
+-printf '%s\n' "$*" >>"$NOTIFY_ARGV_LOG"
+-EOF
+-
+-cat >"$fake_root/bin/omarchy-osd" <<'EOF'
+-#!/bin/bash
+-while (($#)); do
+-  [[ $1 == -p ]] && printf '%s\n' "$2" >>"${OSD_LOG:-/dev/null}"
+-  shift
+-done
+-EOF
+-
+-for stub in omarchy-shell ffmpeg; do
+-  printf '#!/bin/bash\nexit 0\n' >"$fake_root/bin/$stub"
+-done
+-chmod +x "$fake_root/bin/"*
+-
+-YTDLP_ARGV_LOG="$ytdlp_argv" NOTIFY_ARGV_LOG="$notify_argv" YTDLP_FAKE_FILE="$fake_file" \
+-  OMARCHY_PATH="$fake_root" OMARCHY_YTDLP_DIR="$fake_dir" \
+-  bash -c '
+-    source "$1"
+-    download_url "$2"
+-  ' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "https://example.test/watch" >/dev/null 2>&1
+-
+-(($(grep -c -- '--no-exec-before-download' "$ytdlp_argv") == 2)) ||
+-  fail "yt-dlp native host disarms configured exec hooks on both yt-dlp runs" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host disarms configured exec hooks on both yt-dlp runs"
+-
+-# The stub answers with a title record whatever it is asked for, so assert the request
+-# as well as the reply: without this the template could be dropped and nothing notice.
+-grep -qF -- $'OMARCHY_TITLE\t%(title)j' "$ytdlp_argv" ||
+-  fail "yt-dlp native host asks for the title JSON-encoded" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host asks for the title JSON-encoded"
+-
+-grep -qF -- "-o %(title)s.%(ext)s" "$ytdlp_argv" ||
+-  fail "yt-dlp native host names the saved file after the page title" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host names the saved file after the page title"
+-
+-grep -q -- '--restrict-filenames' "$ytdlp_argv" &&
+-  fail "yt-dlp native host keeps spaces in the saved filename" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host keeps spaces in the saved filename"
+-
+-grep -qF -- $'OMARCHY_FILE\t%(title)s' "$ytdlp_argv" &&
+-  fail "yt-dlp native host never prints the title into the file record" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host never prints the title into the file record"
+-
+-grep -qF -- "--action Open omaview open --action Cut omacut --with $fake_file" "$notify_argv" ||
+-  fail "yt-dlp native host offers Open in Omaview and Cut in Omacut for the download" "$(cat "$notify_argv")"
+-pass "yt-dlp native host offers Open in Omaview and Cut in Omacut for the download"
+-
+-grep -qF -- "Download complete My Great Clip" "$notify_argv" ||
+-  fail "yt-dlp native host toasts the page title, not the sanitised filename" "$(cat "$notify_argv")"
+-pass "yt-dlp native host toasts the page title, not the sanitised filename"
+-
+-# A page that gives no usable title falls back to the filename rather than an empty toast.
+-: >"$notify_argv"
+-: >"$ytdlp_argv"
+-YTDLP_ARGV_LOG="$ytdlp_argv" NOTIFY_ARGV_LOG="$notify_argv" YTDLP_FAKE_FILE="$fake_file" \
+-  YTDLP_SKIP_TITLE=1 OMARCHY_PATH="$fake_root" OMARCHY_YTDLP_DIR="$fake_dir" \
+-  bash -c '
+-    source "$1"
+-    download_url "$2"
+-  ' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "https://example.test/watch" >/dev/null 2>&1
+-
+-grep -qF -- "Download complete Real_Clip [id]" "$notify_argv" ||
+-  fail "yt-dlp native host falls back to the filename when no title record arrives" "$(cat "$notify_argv")"
+-pass "yt-dlp native host falls back to the filename when no title record arrives"
+-
+-# Video and audio download as separate streams, each 0-100%, and an HLS stream opens
+-# with a bogus 100%. The OSD shows them as one bar that only moves forward.
+-osd_log="$TMPDIR/osd-log"
+-YTDLP_ARGV_LOG="$ytdlp_argv" NOTIFY_ARGV_LOG="$notify_argv" YTDLP_FAKE_FILE="$fake_file" \
+-  YTDLP_PROGRESS=1 OSD_LOG="$osd_log" OMARCHY_PATH="$fake_root" OMARCHY_YTDLP_DIR="$fake_dir" \
+-  bash -c '
+-    source "$1"
+-    download_url "$2"
+-  ' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "https://example.test/watch" >/dev/null 2>&1
+-
+-shown=$(paste -sd' ' "$osd_log")
+-[[ $shown == "0 45 90 95 100" ]] ||
+-  fail "yt-dlp native host shows video and audio as one bar that only moves forward" "$shown"
+-pass "yt-dlp native host shows video and audio as one bar that only moves forward"
+-
+-# The stub replays progress records whatever it is asked for, so assert the requests.
+-grep -qF -- $'video:OMARCHY_PARTS\t%(format_id)s' "$ytdlp_argv" ||
+-  fail "yt-dlp native host asks which streams make up the download" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host asks which streams make up the download"
+-
+-grep -qF -- $'download:OMARCHY_PROG\t%(progress.status)s\t%(info.format_id)s\t%(progress._percent_str)s' "$ytdlp_argv" ||
+-  fail "yt-dlp native host tags each progress report with its status and stream" "$(cat "$ytdlp_argv")"
+-pass "yt-dlp native host tags each progress report with its status and stream"
+-
+-# A download that dies partway must say why instead of only repeating the URL.
+-: >"$notify_argv"
+-YTDLP_ARGV_LOG="$ytdlp_argv" NOTIFY_ARGV_LOG="$notify_argv" YTDLP_FAIL_DOWNLOAD=1 \
+-  OMARCHY_PATH="$fake_root" OMARCHY_YTDLP_DIR="$fake_dir" \
+-  bash -c '
+-    source "$1"
+-    download_url "$2"
+-  ' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "https://example.test/watch" >/dev/null 2>&1
+-
+-grep -qF -- "Download failed HTTP Error 403: Forbidden" "$notify_argv" ||
+-  fail "yt-dlp native host toasts why a failed download failed" "$(cat "$notify_argv")"
+-pass "yt-dlp native host toasts why a failed download failed"
+-
+-# So must a page yt-dlp refuses before any download starts.
+-: >"$notify_argv"
+-YTDLP_ARGV_LOG="$ytdlp_argv" NOTIFY_ARGV_LOG="$notify_argv" YTDLP_FAIL_SIMULATE=1 \
+-  OMARCHY_PATH="$fake_root" OMARCHY_YTDLP_DIR="$fake_dir" \
+-  bash -c '
+-    source "$1"
+-    download_url "$2"
+-  ' bash "$ROOT/bin/omarchy-chromium-ytdlp-host" "https://example.test/watch" >/dev/null 2>&1
+-
+-grep -qF -- "No video found for download [youtube] abc: Video unavailable" "$notify_argv" ||
+-  fail "yt-dlp native host toasts why yt-dlp found no video" "$(cat "$notify_argv")"
+-pass "yt-dlp native host toasts why yt-dlp found no video"
+diff --git a/test/shell.d/default-apps-test.sh b/test/shell.d/default-apps-test.sh
+index e743069f2..c4011f697 100755
+--- a/test/shell.d/default-apps-test.sh
++++ b/test/shell.d/default-apps-test.sh
+@@ -130,7 +130,6 @@ done
+ # depend on the machine running the test.
+ for setup_command in \
+   omarchy-install-chromium-copy-url \
+-  omarchy-install-chromium-ytdlp \
+   omarchy-install-video-decode \
+   omarchy-install-camera \
+   omarchy-theme-set-browser; do
+@@ -253,8 +252,6 @@ if grep -E 'groupadd|usermod|omarchy-browser-policy' "$setup_log" >/dev/null; th
+ fi
+ grep -Fxq 'omarchy-install-chromium-copy-url:' "$setup_log" ||
+   fail "Chromium browser installer registers the Copy URL host"
+-grep -Fxq 'omarchy-install-chromium-ytdlp:' "$setup_log" ||
+-  fail "Chromium browser installer registers the yt-dlp host"
+ grep -Fxq 'omarchy-theme-set-browser:' "$setup_log" ||
+   fail "Chromium browser installer applies the current theme"
+ pass "Chromium browser installer restores the complete Omarchy setup"
+diff --git a/test/shell.d/platform-app-hooks-test.sh b/test/shell.d/platform-app-hooks-test.sh
+index a431102e9..44bee2094 100644
+--- a/test/shell.d/platform-app-hooks-test.sh
++++ b/test/shell.d/platform-app-hooks-test.sh
+@@ -41,7 +41,7 @@ cp "$ROOT/config/chromium-flags.conf" "$omarchy_path/config/"
+ for command in omarchy-pkg-add omarchy-pkg-aur-add omarchy-pkg-drop omarchy-install-gaming-gpu-lib32; do
+   printf '#!/bin/bash\nprintf "%%s %%s\\n" "%s" "$*" >>"%s"\n' "$command" "$tmp/calls" >"$stub_bin/$command"
+ done
+-for command in omarchy-install-chromium-copy-url omarchy-install-chromium-ytdlp omarchy-theme-set-browser setsid; do
++for command in omarchy-install-chromium-copy-url omarchy-theme-set-browser setsid; do
+   printf '#!/bin/bash\nexit 0\n' >"$stub_bin/$command"
+ done
+ chmod +x "$stub_bin"/*
+-- 
+2.56.1
+

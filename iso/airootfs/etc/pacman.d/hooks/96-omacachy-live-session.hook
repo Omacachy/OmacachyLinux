@@ -1,0 +1,14 @@
+# remove from airootfs!
+# Runs once while mkarchiso installs the live image's packages: sets up the
+# Omarchy desktop for liveuser the way the installer does for a real user.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omacachy-settings
+
+[Action]
+Description = Setting up the Omarchy live session for liveuser...
+When = PostTransaction
+Depends = omacachy-settings
+Exec = /usr/share/omacachy-iso/live-session-setup

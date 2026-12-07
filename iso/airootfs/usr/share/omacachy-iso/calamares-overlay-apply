@@ -1,0 +1,18 @@
+#!/bin/bash
+# Apply the Omacachy Calamares overlay inside the image while mkarchiso installs
+# packages (95-omacachy-calamares-overlay.hook).
+
+set -euo pipefail
+
+overlay=/usr/share/omacachy-iso/calamares-overlay
+
+cp -a "$overlay/." /
+rm -rf "$overlay"
+
+# Name the product Omacachy on the installer's pages ("Omacachy has been
+# installed"). bootloaderEntryName stays CachyOS: the bootloader module uses it
+# and the base system is CachyOS.
+branding=/usr/share/calamares/branding/cachyos/branding.desc
+[[ -f $branding ]] || { echo "calamares-overlay-apply: $branding missing" >&2; exit 1; }
+sed -i -E 's/^(\s*(productName|shortProductName|versionedName|shortVersionedName):\s*).*/\1Omacachy/' "$branding"
+grep -qE '^\s*productName:\s*Omacachy$' "$branding" || { echo "calamares-overlay-apply: branding not renamed" >&2; exit 1; }

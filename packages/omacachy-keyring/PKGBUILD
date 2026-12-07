@@ -1,0 +1,24 @@
+# Maintainer: omacachy
+# The key [omacachy] is signed with, and the offline fallback for that
+# repository. When offline, pacman falls back to file:///var/cache/omacachy-repo,
+# which the hook keeps at the last database synced, so `pacman -Syu` still
+# updates CachyOS and Arch.
+# It also keeps [omacachy] first in pacman.conf (omacachy-repo-first), so the
+# packages it carries in place of CachyOS's win.
+pkgname=omacachy-keyring
+pkgver=20261125
+pkgrel=1
+pkgdesc='Omacachy repository keyring and offline fallback'
+arch=('any')
+license=('MIT')
+install=$pkgname.install
+source=('omacachy.gpg' 'omacachy-trusted' 'omacachy-revoked'
+        'omacachy-repo-fallback.hook' 'omacachy-repo-fallback' 'omacachy-repo-first')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 -t "$pkgdir/usr/share/pacman/keyrings/" omacachy{.gpg,-trusted,-revoked}
+  install -Dm644 omacachy-repo-fallback.hook "$pkgdir/usr/share/libalpm/hooks/omacachy-repo-fallback.hook"
+  install -Dm755 omacachy-repo-fallback "$pkgdir/usr/lib/omacachy/omacachy-repo-fallback"
+  install -Dm755 omacachy-repo-first "$pkgdir/usr/lib/omacachy/omacachy-repo-first"
+}

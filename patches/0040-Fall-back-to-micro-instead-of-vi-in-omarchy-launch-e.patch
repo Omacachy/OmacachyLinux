@@ -1,0 +1,64 @@
+From a5bb826aaf3cc83a07b9019016356d050153ca3b Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Tue, 24 Nov 2026 01:45:00 +0900
+Subject: [PATCH 40/46] Fall back to micro instead of vi in
+ omarchy-launch-editor
+
+---
+ bin/omarchy-launch-editor                       |  4 ++--
+ test/shell.d/command-operand-boundaries-test.sh | 14 +++++++-------
+ 2 files changed, 9 insertions(+), 9 deletions(-)
+
+diff --git a/bin/omarchy-launch-editor b/bin/omarchy-launch-editor
+index f89ed6b9f..951d8ce24 100755
+--- a/bin/omarchy-launch-editor
++++ b/bin/omarchy-launch-editor
+@@ -23,9 +23,9 @@ fi
+ 
+ omarchy-cmd-present "$editor" || editor="nvim"
+ 
+-# Plain is a window, so a session without a display (SSH, a TTY) edits in vi
++# Plain is a window, so a session without a display (SSH, a TTY) edits in micro
+ # instead, which every install has.
+-[[ ${editor##*/} == plain && -z ${WAYLAND_DISPLAY:-} ]] && editor="vi"
++[[ ${editor##*/} == plain && -z ${WAYLAND_DISPLAY:-} ]] && editor="micro"
+ 
+ case "${editor##*/}" in
+ plain)
+diff --git a/test/shell.d/command-operand-boundaries-test.sh b/test/shell.d/command-operand-boundaries-test.sh
+index ebac69c1f..ba81fb5be 100755
+--- a/test/shell.d/command-operand-boundaries-test.sh
++++ b/test/shell.d/command-operand-boundaries-test.sh
+@@ -240,22 +240,22 @@ setsid_argv=$(<"$setsid_calls")
+ [[ $setsid_argv == $'<uwsm-app>\n<-->\n<plain>\n<-->\n<-cquit>' ]] ||
+   fail "launch-editor opens Plain as an app when not inline" "$setsid_argv"
+ 
+-cat >"$mock_bin/vi" <<'STUB'
++cat >"$mock_bin/micro" <<'STUB'
+ #!/bin/bash
+ 
+ : "${OMARCHY_TEST_EDITOR_CALLS:?}"
+-printf '<vi>\n' >"$OMARCHY_TEST_EDITOR_CALLS"
++printf '<micro>\n' >"$OMARCHY_TEST_EDITOR_CALLS"
+ printf '<%s>\n' "$@" >>"$OMARCHY_TEST_EDITOR_CALLS"
+ STUB
+-chmod +x "$mock_bin/vi"
++chmod +x "$mock_bin/micro"
+ 
+ env -u WAYLAND_DISPLAY HOME="$fake_home" PATH="$mock_bin:$ROOT/bin:$PATH" OMARCHY_TEST_EDITOR_CALLS="$editor_calls" \
+   "$ROOT/bin/omarchy-launch-editor" --inline -cquit
+ editor_argv=$(<"$editor_calls")
+-[[ $editor_argv == $'<vi>\n<-->\n<-cquit>' ]] ||
+-  fail "launch-editor uses vi for Plain without a display" "$editor_argv"
+-rm -f "$mock_bin/vi"
+-pass "launch-editor defaults to Plain, inline for \$EDITOR, and vi without a display"
++[[ $editor_argv == $'<micro>\n<-->\n<-cquit>' ]] ||
++  fail "launch-editor uses micro for Plain without a display" "$editor_argv"
++rm -f "$mock_bin/micro"
++pass "launch-editor defaults to Plain, inline for \$EDITOR, and micro without a display"
+ 
+ hook_calls="$test_tmp/hook-calls"
+ hook_home="$test_tmp/hook-home"
+-- 
+2.56.1
+

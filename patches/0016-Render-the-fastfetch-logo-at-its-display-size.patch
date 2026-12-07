@@ -1,0 +1,40 @@
+From 86c833970144fdfaf56ec697a8e08b2d4b7037b4 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 21:01:47 +0900
+Subject: [PATCH 16/46] Render the fastfetch logo at its display size
+
+fastfetch's own resize to a cell box is coarse and leaves the logo
+blocky. Rendered at 400px, the width of Omarchy's 54-column logo at the
+default font, sixel terminals show it pixel for pixel.
+---
+ bin/omarchy-theme-set-fastfetch | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/bin/omarchy-theme-set-fastfetch b/bin/omarchy-theme-set-fastfetch
+index b3596b726..a44ac9ed2 100755
+--- a/bin/omarchy-theme-set-fastfetch
++++ b/bin/omarchy-theme-set-fastfetch
+@@ -4,7 +4,9 @@
+ # omarchy:hidden=true
+ 
+ # omarchy-theme-set-templates writes fastfetch-logo.svg in the theme's colours.
+-# Terminals take raster images, so publish a PNG next to it, atomically.
++# Terminals take raster images, so publish a PNG next to it, atomically. 400px
++# is the width of Omarchy's 54-column logo at the default 9pt font: sixel
++# terminals show it pixel for pixel, since fastfetch's own resize is coarse.
+ theme_dir="$HOME/.local/state/omarchy/current/theme"
+ svg="$theme_dir/fastfetch-logo.svg"
+ png="$theme_dir/fastfetch-logo.png"
+@@ -15,7 +17,7 @@ tmp=$(mktemp "$theme_dir/.fastfetch-logo.XXXXXX.png") || exit 1
+ trap 'rm -f "$tmp"' EXIT
+ 
+ if omarchy-cmd-present rsvg-convert; then
+-  rsvg-convert -w 480 -h 480 -o "$tmp" "$svg"
++  rsvg-convert -w 400 -h 400 -o "$tmp" "$svg"
+ else
+-  magick -background none -density 384 "$svg" -resize 480x480 "PNG32:$tmp"
++  magick -background none -density 384 "$svg" -resize 400x400 "PNG32:$tmp"
+ fi && mv -f "$tmp" "$png"
+-- 
+2.56.1
+

@@ -1,0 +1,33 @@
+#!/bin/bash
+
+# Make fish your interactive shell: bash stays the login shell and hands
+# interactive terminals to fish. --undo restores the newest backup.
+
+set -euo pipefail
+
+bashrc=$HOME/.bashrc
+template=/usr/share/omacachy-fish/templates/bashrc
+
+if [[ ${1:-} == "--undo" ]]; then
+  latest=$(ls -1t "$bashrc".backup-* 2>/dev/null | head -n1 || true)
+  if [[ -z $latest ]]; then
+    echo "No .bashrc backup to restore." >&2
+    exit 1
+  fi
+  cp -- "$latest" "$bashrc"
+  echo "Restored $latest. Open a new terminal for bash."
+  exit 0
+fi
+
+if [[ -f $bashrc ]] && cmp -s "$bashrc" "$template"; then
+  echo "fish is already your interactive shell."
+  exit 0
+fi
+
+if [[ -f $bashrc ]]; then
+  backup="$bashrc.backup-$(date +%Y%m%d-%H%M%S)"
+  cp -- "$bashrc" "$backup"
+  echo "Backed up .bashrc to $backup"
+fi
+cp -- "$template" "$bashrc"
+echo "fish is now your interactive shell. Open a new terminal."

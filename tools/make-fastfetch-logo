@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""Blend Omarchy's icon into CachyOS's logo along a diagonal, for fastfetch.
+
+Usage: tools/make-fastfetch-logo <style> [--band N] [--out FILE] [--plain]
+
+Lower-left is Omarchy, upper-right is CachyOS, and the change happens around
+the diagonal from the top-left corner to the bottom-right one.
+
+Styles:
+  split    hard edge on the diagonal
+  dither   a band either side of the diagonal mixes the two, more CachyOS
+           the further up and right
+  fade     Omarchy's blocks thin out (█ ▓ ▒ ░) across the band, then CachyOS
+
+Output uses fastfetch's colour slots: $1 Omarchy (theme colour), $2 CachyOS
+green, $3 CachyOS cyan, $4 CachyOS dark dots. --plain prints without them.
+"""
+import argparse
+import pathlib
+import re
+import subprocess
+
+root = pathlib.Path(__file__).resolve().parent.parent
+icon = (root / "omarchy/icon.txt").read_text().rstrip("\n").split("\n")
+W = max(len(l) for l in icon)
+H = len(icon)
+icon = [l.ljust(W) for l in icon]
+
+
+def cachyos_logo():
+    raw = subprocess.run(["fastfetch", "--logo", "cachyos", "--logo-type", "builtin",
+                          "--structure", "Title", "--pipe", "false"],
+                         capture_output=True, text=True).stdout
+    slot = {"32": "2", "36": "3", "30": "4"}
+    rows = []
+    for line in raw.split("\n")[:22]:
+        current, cells, i = "2", [], 0
+        while i < len(line):
+            m = re.match(r"\x1b\[([0-9;]*)m", line[i:])
+            if m:
+                for code in m.group(1).split(";"):
+                    current = slot.get(code, current)
+                i += m.end()
+                continue
+            cells.append((line[i], current))
+            i += 1
+        rows.append(cells)
+    # Keep only the logo columns: the info text starts after a wide gap.
+    width = max((len("".join(c for c, _ in r).rstrip()) for r in rows), default=0)
+    # The info column starts at 58; the logo itself is at most 56 wide.
+    logo = [r[:56] for r in rows]
+    while logo and not "".join(c for c, _ in logo[-1]).strip():
+        logo.pop()
+    return logo
+
+
+cachy = cachyos_logo()
+cH, cW = len(cachy), max(len(r) for r in cachy)
+
+
+def cachy_at(x, y):
+    """CachyOS cell scaled onto the Omarchy grid (nearest neighbour)."""
+    sy = min(cH - 1, int(y * cH / H))
+    sx = int(x * cW / W)
+    row = cachy[sy]
+    return row[sx] if sx < len(row) else (" ", "2")
+
+
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+FADE = ["█", "▓", "▒", "░"]
+
+
+def render(style, band, plain):
+    out = []
+    for y in range(H):
+        line, colour = [], None
+        for x in range(W):
+            # d is -1 at the bottom-left corner, +1 at the top-right one.
+            d = x / (W - 1) - y / (H - 1)
+            o = icon[y][x]
+            c, cslot = cachy_at(x, y)
+            if style == "split":
+                use_cachy = d > 0
+                glyph = None
+            else:
+                t = (d + band) / (2 * band)          # 0 → Omarchy, 1 → CachyOS
+                t = min(1.0, max(0.0, t))
+                if style == "dither":
+                    use_cachy = t * 16 > BAYER[y % 4][x % 4]
+                    glyph = None
+                else:  # fade
+                    use_cachy = t >= 0.999
+                    glyph = None
+                    if not use_cachy and o != " " and t > 0:
+                        glyph = FADE[min(len(FADE) - 1, int(t * len(FADE)))]
+                    if not use_cachy and o == " " and t > 0.75 and c != " ":
+                        use_cachy = True
+            if use_cachy:
+                ch, slot = c, cslot
+            else:
+                ch, slot = (glyph or o), "1"
+            if not plain and ch != " " and slot != colour:
+                line.append("$" + slot)
+                colour = slot
+            line.append(ch)
+        out.append("".join(line).rstrip())
+    return "\n".join(out)
+
+
+def overlay(a):
+    """Omarchy's square at its own size, CachyOS's logo shifted up and right
+    and free to break out of the square; a hard diagonal split decides which
+    one shows where they overlap."""
+    cw, ch = round(cW * a.scale), round(cH * a.scale)
+    ox, oy = max(0, -a.dx), max(0, -a.dy)            # Omarchy's square on the canvas
+    cx, cy = ox + a.dx, oy + a.dy                     # CachyOS's logo on the canvas
+    CW = max(ox + W, cx + cw)
+    CH = max(oy + H, cy + ch)
+    out = []
+    for y in range(CH):
+        line, colour = [], None
+        for x in range(CW):
+            o = icon[y - oy][x - ox] if 0 <= y - oy < H and 0 <= x - ox < W else " "
+            if 0 <= y - cy < ch and 0 <= x - cx < cw:
+                row = cachy[min(cH - 1, int((y - cy) / a.scale))]
+                sx = int((x - cx) / a.scale)
+                c, cslot = row[sx] if sx < len(row) else (" ", "2")
+            else:
+                c, cslot = " ", "2"
+            d = x / (CW - 1) - y / (CH - 1)           # -1 bottom-left, +1 top-right
+            if d > a.tilt:
+                chr_, slot = c, cslot
+            else:
+                chr_, slot = o, "1"
+            if not a.plain and chr_ != " " and slot != colour:
+                line.append("$" + slot)
+                colour = slot
+            line.append(chr_)
+        out.append("".join(line).rstrip())
+    while out and not out[0].strip():
+        out.pop(0)
+    return "\n".join(out)
+
+
+def breakout(a):
+    """Mockup 1 (hard diagonal split over Omarchy's square), but CachyOS keeps
+    its proportions and its full width, so its right side runs past the
+    square instead of being cut off. Everything right of the square is
+    CachyOS's."""
+    k = H / cH * a.scale                              # one factor for both axes
+    cw = round(cW * k)
+    CW = max(W, cw + a.dx)
+    out = []
+    for y in range(H):
+        line, colour = [], None
+        for x in range(CW):
+            o = icon[y][x] if x < W else " "
+            sy, sx = min(cH - 1, int(y / k)), int((x - a.dx) / k)
+            row = cachy[sy]
+            c, cslot = row[sx] if 0 <= sx < len(row) else (" ", "2")
+            d = x / (W - 1) - y / (H - 1)            # the split line runs over the square
+            if x >= W or d > a.tilt:
+                chr_, slot = c, cslot
+            else:
+                chr_, slot = o, "1"
+            if not a.plain and chr_ != " " and slot != colour:
+                line.append("$" + slot)
+                colour = slot
+            line.append(chr_)
+        out.append("".join(line).rstrip())
+    return "\n".join(out)
+
+
+# Quarter blocks indexed by (top-left, top-right, bottom-left, bottom-right).
+QUAD = " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█"
+
+
+def shrink(cells, width):
+    """Redraw a logo (rows of (char, slot)) at `width` columns with quarter
+    blocks. Terminal cells are twice as tall as wide, so a source cell is a
+    1x2 pixel and a target cell holds 2x2 pixels: height follows the logo's
+    own proportions."""
+    sh, sw = len(cells), max(len(r) for r in cells)
+    height = max(1, round(width * sh / sw / 2 * 2 / 2))  # rows: (sh*2 px tall)/(2 px per row) scaled
+    height = max(1, round(sh * width / sw))
+    out = []
+    for cy in range(height):
+        row = []
+        for cx in range(width):
+            bits, slots = 0, {}
+            for i, (px, py) in enumerate(((0, 0), (1, 0), (0, 1), (1, 1))):
+                sx = int((cx * 2 + px + 0.5) / (2 * width) * sw)
+                sy = int((cy * 2 + py + 0.5) / (2 * height) * sh)
+                r = cells[sy] if sy < sh else []
+                ch, slot = r[sx] if sx < len(r) else (" ", "1")
+                if ch not in " .":
+                    bits |= 1 << i
+                    slots[slot] = slots.get(slot, 0) + 1
+            slot = max(slots, key=slots.get) if slots else "1"
+            row.append((QUAD[bits], slot))
+        out.append(row)
+    return out
+
+
+def combo(a):
+    """Omarchy small in the lower left, a plus in the middle, CachyOS small in
+    the upper right."""
+    om = shrink([[(c, "1") for c in line] for line in icon], a.osize)
+    cy_logo = shrink(cachy, a.csize)
+    plus = [[(" ", "5"), ("▐", "5"), (" ", "5")],
+            [("▀", "5"), ("█", "5"), ("▀", "5")],
+            [(" ", "5"), (" ", "5"), (" ", "5")]]
+    plus = [[(" ", "5"), ("▗", "5"), ("▖", "5"), (" ", "5")],
+            [("▀", "5"), ("█", "5"), ("█", "5"), ("▀", "5")],
+            [(" ", "5"), ("▝", "5"), ("▘", "5"), (" ", "5")]]
+    g = a.gap
+    ow, oh = len(om[0]), len(om)
+    cw, chh = len(cy_logo[0]), len(cy_logo)
+    pw, ph = len(plus[0]), len(plus)
+    px, py = ow + g, chh - (ph // 2) - 1 + g // 2     # plus sits between the two
+    cx, cyy = px + pw + g, 0
+    ox, oy = 0, py + ph - 1 + (g + 1) // 2
+    CW, CH = max(cx + cw, ox + ow), max(cyy + chh, oy + oh)
+    grid = [[(" ", "1") for _ in range(CW)] for _ in range(CH)]
+    for logo, (lx, ly) in ((om, (ox, oy)), (plus, (px, py)), (cy_logo, (cx, cyy))):
+        for y, r in enumerate(logo):
+            for x, cell in enumerate(r):
+                if cell[0] != " ":
+                    grid[ly + y][lx + x] = cell
+    out = []
+    for r in grid:
+        line, colour = [], None
+        for ch, slot in r:
+            if not a.plain and ch != " " and slot != colour:
+                line.append("$" + slot)
+                colour = slot
+            line.append(ch)
+        out.append("".join(line).rstrip())
+    return "\n".join(out)
+
+
+p = argparse.ArgumentParser()
+p.add_argument("style", choices=["split", "dither", "fade", "overlay", "breakout", "combo"])
+p.add_argument("--band", type=float, default=0.25)
+p.add_argument("--out")
+p.add_argument("--plain", action="store_true")
+p.add_argument("--osize", type=int, default=14, help="combo: Omarchy logo width in columns")
+p.add_argument("--csize", type=int, default=18, help="combo: CachyOS logo width in columns")
+p.add_argument("--gap", type=int, default=1, help="combo: spacing around the plus")
+p.add_argument("--dx", type=int, default=14, help="overlay: CachyOS logo shift right of the Omarchy square")
+p.add_argument("--dy", type=int, default=-8, help="overlay: CachyOS logo shift down (negative is up)")
+p.add_argument("--scale", type=float, default=1.0, help="overlay: CachyOS logo scale")
+p.add_argument("--tilt", type=float, default=0.0, help="overlay: move the split line toward CachyOS (+) or Omarchy (-)")
+a = p.parse_args()
+if a.style == "combo":
+    text = combo(a)
+elif a.style == "overlay":
+    text = overlay(a)
+elif a.style == "breakout":
+    text = breakout(a)
+else:
+    text = render(a.style, a.band, a.plain)
+if a.out:
+    pathlib.Path(a.out).write_text(text + "\n")
+else:
+    print(text)

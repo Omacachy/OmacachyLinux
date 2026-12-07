@@ -1,0 +1,1944 @@
+From 35eac80cfacde5bcdd8225a8f782d777e614dcef Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 15:01:56 +0900
+Subject: [PATCH 03/46] Drop the preinstalled apps omacachy does not ship
+
+Unbind and unpin Omacalc, Omawrite, Obsidian, cliamp, Hype and
+Monologue. Bind the calculator keys and the Share menu (LocalSend) only
+when those apps are installed, so installing one brings its bindings
+back. Markdown falls back to the text/plain editor, Chromium no longer
+loads the yt-dlp extension, and screen recordings no longer offer to cut
+in Omacut. Orphaned catalog strings are pruned and the translation
+manifest is regenerated.
+---
+ bin/omarchy-capture-screenrecording    | 1 -
+ config/chrome-flags.conf               | 2 +-
+ config/chromium-flags.conf             | 2 +-
+ config/omarchy/shell.json              | 7 +------
+ default/applications/mimeapps.list     | 2 --
+ default/hypr/bindings/applications.lua | 9 ++++-----
+ default/hypr/bindings/utilities.lua    | 4 +++-
+ default/i18n/ar/cli.json               | 1 -
+ default/i18n/ar/keybindings.json       | 3 ---
+ default/i18n/bg/cli.json               | 1 -
+ default/i18n/bg/keybindings.json       | 3 ---
+ default/i18n/bn/cli.json               | 1 -
+ default/i18n/bn/keybindings.json       | 3 ---
+ default/i18n/ca/cli.json               | 1 -
+ default/i18n/ca/keybindings.json       | 3 ---
+ default/i18n/cs/cli.json               | 1 -
+ default/i18n/cs/keybindings.json       | 3 ---
+ default/i18n/da/cli.json               | 1 -
+ default/i18n/da/keybindings.json       | 3 ---
+ default/i18n/de/cli.json               | 1 -
+ default/i18n/de/keybindings.json       | 3 ---
+ default/i18n/el/cli.json               | 1 -
+ default/i18n/el/keybindings.json       | 3 ---
+ default/i18n/en/cli.json               | 1 -
+ default/i18n/en/keybindings.json       | 3 ---
+ default/i18n/es-MX/cli.json            | 1 -
+ default/i18n/es-MX/keybindings.json    | 3 ---
+ default/i18n/et/cli.json               | 1 -
+ default/i18n/et/keybindings.json       | 3 ---
+ default/i18n/fa/cli.json               | 1 -
+ default/i18n/fa/keybindings.json       | 3 ---
+ default/i18n/fi/cli.json               | 1 -
+ default/i18n/fi/keybindings.json       | 3 ---
+ default/i18n/fil/cli.json              | 1 -
+ default/i18n/fil/keybindings.json      | 3 ---
+ default/i18n/fr/cli.json               | 1 -
+ default/i18n/fr/keybindings.json       | 3 ---
+ default/i18n/ga/cli.json               | 1 -
+ default/i18n/ga/keybindings.json       | 3 ---
+ default/i18n/he/cli.json               | 1 -
+ default/i18n/he/keybindings.json       | 3 ---
+ default/i18n/hi/cli.json               | 1 -
+ default/i18n/hi/keybindings.json       | 3 ---
+ default/i18n/hr/cli.json               | 1 -
+ default/i18n/hr/keybindings.json       | 3 ---
+ default/i18n/hu/cli.json               | 1 -
+ default/i18n/hu/keybindings.json       | 3 ---
+ default/i18n/id/cli.json               | 1 -
+ default/i18n/id/keybindings.json       | 3 ---
+ default/i18n/is/cli.json               | 1 -
+ default/i18n/is/keybindings.json       | 3 ---
+ default/i18n/it/cli.json               | 1 -
+ default/i18n/it/keybindings.json       | 3 ---
+ default/i18n/ja/cli.json               | 1 -
+ default/i18n/ja/keybindings.json       | 3 ---
+ default/i18n/ko/cli.json               | 1 -
+ default/i18n/ko/keybindings.json       | 3 ---
+ default/i18n/lt/cli.json               | 1 -
+ default/i18n/lt/keybindings.json       | 3 ---
+ default/i18n/lv/cli.json               | 1 -
+ default/i18n/lv/keybindings.json       | 3 ---
+ default/i18n/ms/cli.json               | 1 -
+ default/i18n/ms/keybindings.json       | 3 ---
+ default/i18n/nl/cli.json               | 1 -
+ default/i18n/nl/keybindings.json       | 3 ---
+ default/i18n/no/cli.json               | 1 -
+ default/i18n/no/keybindings.json       | 3 ---
+ default/i18n/pl/cli.json               | 1 -
+ default/i18n/pl/keybindings.json       | 3 ---
+ default/i18n/pt-BR/cli.json            | 1 -
+ default/i18n/pt-BR/keybindings.json    | 3 ---
+ default/i18n/pt/cli.json               | 1 -
+ default/i18n/pt/keybindings.json       | 3 ---
+ default/i18n/ro/cli.json               | 1 -
+ default/i18n/ro/keybindings.json       | 3 ---
+ default/i18n/ru/cli.json               | 1 -
+ default/i18n/ru/keybindings.json       | 3 ---
+ default/i18n/si/cli.json               | 1 -
+ default/i18n/si/keybindings.json       | 3 ---
+ default/i18n/sk/cli.json               | 1 -
+ default/i18n/sk/keybindings.json       | 3 ---
+ default/i18n/sl/cli.json               | 1 -
+ default/i18n/sl/keybindings.json       | 3 ---
+ default/i18n/sr/cli.json               | 1 -
+ default/i18n/sr/keybindings.json       | 3 ---
+ default/i18n/sv/cli.json               | 1 -
+ default/i18n/sv/keybindings.json       | 3 ---
+ default/i18n/sw/cli.json               | 1 -
+ default/i18n/sw/keybindings.json       | 3 ---
+ default/i18n/ta/cli.json               | 1 -
+ default/i18n/ta/keybindings.json       | 3 ---
+ default/i18n/th/cli.json               | 1 -
+ default/i18n/th/keybindings.json       | 3 ---
+ default/i18n/tr/cli.json               | 1 -
+ default/i18n/tr/keybindings.json       | 3 ---
+ default/i18n/uk/cli.json               | 1 -
+ default/i18n/uk/keybindings.json       | 3 ---
+ default/i18n/ur/cli.json               | 1 -
+ default/i18n/ur/keybindings.json       | 3 ---
+ default/i18n/uz/cli.json               | 1 -
+ default/i18n/uz/keybindings.json       | 3 ---
+ default/i18n/vi/cli.json               | 1 -
+ default/i18n/vi/keybindings.json       | 3 ---
+ default/i18n/zh-CN/cli.json            | 1 -
+ default/i18n/zh-CN/keybindings.json    | 3 ---
+ default/i18n/zh-TW/cli.json            | 1 -
+ default/i18n/zh-TW/keybindings.json    | 3 ---
+ default/omarchy/omarchy-menu.jsonc     | 2 +-
+ 108 files changed, 11 insertions(+), 218 deletions(-)
+
+diff --git a/bin/omarchy-capture-screenrecording b/bin/omarchy-capture-screenrecording
+index cdc10cd28..a38318c9d 100755
+--- a/bin/omarchy-capture-screenrecording
++++ b/bin/omarchy-capture-screenrecording
+@@ -489,7 +489,6 @@ stop_screenrecording() {
+     omarchy-notification-send "$(omarchy-i18n capture.recordingSaved)" "$(recording_details "$filename")" \
+       -t 10000 "${image_args[@]}" \
+       --action "$(omarchy-i18n capture.recordingOpen)" omaview open \
+-      --action "$(omarchy-i18n capture.recordingCut)" omacut \
+       --with "$filename"
+ 
+     # The shell loads the preview into memory when the toast appears and never
+diff --git a/config/chrome-flags.conf b/config/chrome-flags.conf
+index aa13e0591..6d8f74285 100644
+--- a/config/chrome-flags.conf
++++ b/config/chrome-flags.conf
+@@ -2,6 +2,6 @@
+ --ozone-platform-hint=wayland
+ --password-store=gnome-libsecret
+ --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar
+---load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url,/usr/share/omarchy/default/chromium/extensions/yt-dlp,/usr/share/omarchy/default/chromium/extensions/whatsapp-slim
++--load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url,/usr/share/omarchy/default/chromium/extensions/whatsapp-slim
+ --no-default-browser-check
+ --no-first-run
+diff --git a/config/chromium-flags.conf b/config/chromium-flags.conf
+index aa13e0591..6d8f74285 100644
+--- a/config/chromium-flags.conf
++++ b/config/chromium-flags.conf
+@@ -2,6 +2,6 @@
+ --ozone-platform-hint=wayland
+ --password-store=gnome-libsecret
+ --enable-features=TouchpadOverscrollHistoryNavigation,OverlayScrollbar
+---load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url,/usr/share/omarchy/default/chromium/extensions/yt-dlp,/usr/share/omarchy/default/chromium/extensions/whatsapp-slim
++--load-extension=/usr/share/omarchy/default/chromium/extensions/copy-url,/usr/share/omarchy/default/chromium/extensions/whatsapp-slim
+ --no-default-browser-check
+ --no-first-run
+diff --git a/config/omarchy/shell.json b/config/omarchy/shell.json
+index 2b3e3d91f..744bfc0a1 100644
+--- a/config/omarchy/shell.json
++++ b/config/omarchy/shell.json
+@@ -73,12 +73,7 @@
+     "pinned": [
+       "io.github.lgse.Strata",
+       "omarchy-browser",
+-      "omarchy-terminal",
+-      "omacalc",
+-      "omawrite",
+-      "hype",
+-      "monologue",
+-      "cliamp"
++      "omarchy-terminal"
+     ]
+   },
+   "plugins": []
+diff --git a/default/applications/mimeapps.list b/default/applications/mimeapps.list
+index d20af6162..487ce5888 100644
+--- a/default/applications/mimeapps.list
++++ b/default/applications/mimeapps.list
+@@ -55,8 +55,6 @@ audio/opus=omaview.desktop
+ audio/x-vorbis+ogg=omaview.desktop
+ audio/x-matroska=omaview.desktop
+ 
+-text/markdown=omawrite.desktop
+-text/x-markdown=omawrite.desktop
+ 
+ text/plain=omarchy-launch-editor.desktop
+ text/english=omarchy-launch-editor.desktop
+diff --git a/default/hypr/bindings/applications.lua b/default/hypr/bindings/applications.lua
+index 89e9d3fdc..e9cced5e3 100644
+--- a/default/hypr/bindings/applications.lua
++++ b/default/hypr/bindings/applications.lua
+@@ -13,14 +13,13 @@ if o.preinstalled_bindings_enabled() then
+   -- Bindings for preinstalled Omarchy applications, TUIs, and web apps.
+   o.bind("SUPER + ALT + RETURN", "Tmux", { omarchy = "terminal-tmux" })
+   o.bind("SUPER + CTRL + RETURN", "Herdr", { omarchy = "terminal-herdr" })
+-  o.bind("SUPER + SHIFT + Q", "Calculator", "omacalc")
+-  o.bind("XF86Calculator", "Calculator", "omacalc")
+-  o.bind("SUPER + SHIFT + ALT + M", "Music TUI", { tui = "cliamp", focus = true })
++  if o.cmd_present("omacalc") then
++    o.bind("SUPER + SHIFT + Q", "Calculator", "omacalc")
++    o.bind("XF86Calculator", "Calculator", "omacalc")
++  end
+   if o.cmd_present("lazydocker") then
+     o.bind("SUPER + SHIFT + D", "Docker", { tui = "omarchy-launch-docker-tui" })
+   end
+-  o.bind("SUPER + SHIFT + O", "Obsidian", { launch = "obsidian", focus = "^obsidian$" })
+-  o.bind("SUPER + SHIFT + W", "Omawrite", { launch = "omawrite" })
+   o.bind("SUPER + SHIFT + " .. keyboard.key("SLASH"), "Passwords", { omarchy = "1password" })
+ 
+   -- Hotkeys for apps and web apps whose services depend on the region
+diff --git a/default/hypr/bindings/utilities.lua b/default/hypr/bindings/utilities.lua
+index ca9ee4177..1480ac177 100644
+--- a/default/hypr/bindings/utilities.lua
++++ b/default/hypr/bindings/utilities.lua
+@@ -103,7 +103,9 @@ hl.on("layer.closed", function(layer)
+   end
+ end)
+ 
+-o.bind("SUPER + CTRL + S", "Share", { menu = "share" })
++if o.cmd_present("localsend") then
++  o.bind("SUPER + CTRL + S", "Share", { menu = "share" })
++end
+ 
+ o.bind("SUPER + CTRL + " .. keyboard.key("PERIOD"), "Transcode", "omarchy-transcode")
+ 
+diff --git a/default/i18n/ar/cli.json b/default/i18n/ar/cli.json
+index f9b1ba711..582aa0b27 100644
+--- a/default/i18n/ar/cli.json
++++ b/default/i18n/ar/cli.json
+@@ -92,7 +92,6 @@
+   "capture.qrCopied": "نُسخ رمز QR إلى الحافظة",
+   "capture.qrHelp": "حدد منطقة تحتوي على رمز QR",
+   "capture.qrNone": "لم يُعثر على رمز QR",
+-  "capture.recordingCut": "قص",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "خطأ في تسجيل الشاشة",
+   "capture.recordingKilled": "اضطررنا لإنهاء عملية التسجيل بالقوة. قد يكون الفيديو تالفًا.",
+diff --git a/default/i18n/ar/keybindings.json b/default/i18n/ar/keybindings.json
+index b95aeaaad..01bd84064 100644
+--- a/default/i18n/ar/keybindings.json
++++ b/default/i18n/ar/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "نقل مساحة العمل إلى الشاشة على اليمين",
+   "Move workspace to up monitor": "نقل مساحة العمل إلى الشاشة بالأعلى",
+   "Music": "الموسيقى",
+-  "Music TUI": "الموسيقى TUI",
+   "Mute": "كتم الصوت",
+   "Mute microphone": "كتم الميكروفون",
+   "Network": "الشبكة",
+@@ -108,9 +107,7 @@
+   "Next track": "المقطع التالي",
+   "Next window in group": "النافذة التالية في المجموعة",
+   "Next workspace": "مساحة العمل التالية",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "قائمة Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "فتح سجل الإشعارات",
+   "Passwords": "كلمات المرور",
+   "Pause": "إيقاف مؤقت",
+diff --git a/default/i18n/bg/cli.json b/default/i18n/bg/cli.json
+index 662c1287f..413041909 100644
+--- a/default/i18n/bg/cli.json
++++ b/default/i18n/bg/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR кодът е копиран в клипборда",
+   "capture.qrHelp": "Избери област с QR код",
+   "capture.qrNone": "QR код не е намерен",
+-  "capture.recordingCut": "Изрежи",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Грешка при запис на екрана",
+   "capture.recordingKilled": "Процесът на запис трябваше да се прекрати принудително. Видеото може да е повредено.",
+diff --git a/default/i18n/bg/keybindings.json b/default/i18n/bg/keybindings.json
+index 27632c03a..3d9c63941 100644
+--- a/default/i18n/bg/keybindings.json
++++ b/default/i18n/bg/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Премести работното пространство на десния монитор",
+   "Move workspace to up monitor": "Премести работното пространство на горния монитор",
+   "Music": "Музика",
+-  "Music TUI": "Музика TUI",
+   "Mute": "Заглуши",
+   "Mute microphone": "Заглуши микрофона",
+   "Network": "Мрежа",
+@@ -108,9 +107,7 @@
+   "Next track": "Следваща песен",
+   "Next window in group": "Следващ прозорец в групата",
+   "Next workspace": "Следващо работно пространство",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Меню Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Отвори историята на известията",
+   "Passwords": "Пароли",
+   "Pause": "Пауза",
+diff --git a/default/i18n/bn/cli.json b/default/i18n/bn/cli.json
+index 78fa7247c..73eb08f9b 100644
+--- a/default/i18n/bn/cli.json
++++ b/default/i18n/bn/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR কোড ক্লিপবোর্ডে কপি হয়েছে",
+   "capture.qrHelp": "QR কোডসহ একটি এলাকা বেছে নিন",
+   "capture.qrNone": "কোনো QR কোড পাওয়া যায়নি",
+-  "capture.recordingCut": "কাটুন",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "স্ক্রিন রেকর্ডিং ত্রুটি",
+   "capture.recordingKilled": "রেকর্ডিং প্রসেস জোর করে বন্ধ করতে হয়েছে। ভিডিও নষ্ট হতে পারে।",
+diff --git a/default/i18n/bn/keybindings.json b/default/i18n/bn/keybindings.json
+index 9cf7c0cc4..04a220a8e 100644
+--- a/default/i18n/bn/keybindings.json
++++ b/default/i18n/bn/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "ওয়ার্কস্পেস ডান দিকের মনিটরে সরান",
+   "Move workspace to up monitor": "ওয়ার্কস্পেস উপরের মনিটরে সরান",
+   "Music": "সঙ্গীত",
+-  "Music TUI": "সঙ্গীত TUI",
+   "Mute": "নীরব করুন",
+   "Mute microphone": "মাইক্রোফোন নীরব করুন",
+   "Network": "নেটওয়ার্ক",
+@@ -108,9 +107,7 @@
+   "Next track": "পরের ট্র্যাক",
+   "Next window in group": "গ্রুপের পরের উইন্ডো",
+   "Next workspace": "পরের ওয়ার্কস্পেস",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy মেনু",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "বিজ্ঞপ্তির ইতিহাস খুলুন",
+   "Passwords": "পাসওয়ার্ড",
+   "Pause": "থামান",
+diff --git a/default/i18n/ca/cli.json b/default/i18n/ca/cli.json
+index a2c3cf923..77047bb95 100644
+--- a/default/i18n/ca/cli.json
++++ b/default/i18n/ca/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Codi QR copiat al porta-retalls",
+   "capture.qrHelp": "Selecciona una regió amb un codi QR",
+   "capture.qrNone": "No s'ha trobat cap codi QR",
+-  "capture.recordingCut": "Retalla",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Error de gravació de pantalla",
+   "capture.recordingKilled": "S'ha hagut de forçar l'aturada del procés de gravació. El vídeo pot estar malmès.",
+diff --git a/default/i18n/ca/keybindings.json b/default/i18n/ca/keybindings.json
+index 508f85ece..4fa5c2531 100644
+--- a/default/i18n/ca/keybindings.json
++++ b/default/i18n/ca/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Mou l'espai de treball al monitor de la dreta",
+   "Move workspace to up monitor": "Mou l'espai de treball al monitor de dalt",
+   "Music": "Música",
+-  "Music TUI": "Música TUI",
+   "Mute": "Silencia",
+   "Mute microphone": "Silencia el micròfon",
+   "Network": "Xarxa",
+@@ -108,9 +107,7 @@
+   "Next track": "Pista següent",
+   "Next window in group": "Finestra següent del grup",
+   "Next workspace": "Espai de treball següent",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menú Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Obre l'historial de notificacions",
+   "Passwords": "Contrasenyes",
+   "Pause": "Pausa",
+diff --git a/default/i18n/cs/cli.json b/default/i18n/cs/cli.json
+index 749f3fa5d..818f56b24 100644
+--- a/default/i18n/cs/cli.json
++++ b/default/i18n/cs/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "QR kód zkopírován do schránky",
+   "capture.qrHelp": "Vyberte oblast s QR kódem",
+   "capture.qrNone": "QR kód nenalezen",
+-  "capture.recordingCut": "Stříhat",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Chyba nahrávání obrazovky",
+   "capture.recordingKilled": "Proces nahrávání musel být násilně ukončen. Video může být poškozené.",
+diff --git a/default/i18n/cs/keybindings.json b/default/i18n/cs/keybindings.json
+index 62f0ba031..a9c74c415 100644
+--- a/default/i18n/cs/keybindings.json
++++ b/default/i18n/cs/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Přesunout pracovní plochu na pravý monitor",
+   "Move workspace to up monitor": "Přesunout pracovní plochu na horní monitor",
+   "Music": "Hudba",
+-  "Music TUI": "Hudba TUI",
+   "Mute": "Ztlumit",
+   "Mute microphone": "Ztlumit mikrofon",
+   "Network": "Síť",
+@@ -108,9 +107,7 @@
+   "Next track": "Další skladba",
+   "Next window in group": "Další okno ve skupině",
+   "Next workspace": "Další pracovní plocha",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Nabídka Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Otevřít historii oznámení",
+   "Passwords": "Hesla",
+   "Pause": "Pozastavit",
+diff --git a/default/i18n/da/cli.json b/default/i18n/da/cli.json
+index 8ef15c49f..cd0c29e40 100644
+--- a/default/i18n/da/cli.json
++++ b/default/i18n/da/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-kode kopieret til udklipsholderen",
+   "capture.qrHelp": "Vælg et område med en QR-kode",
+   "capture.qrNone": "Ingen QR-kode fundet",
+-  "capture.recordingCut": "Klip",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Fejl ved skærmoptagelse",
+   "capture.recordingKilled": "Optagelsesprocessen måtte tvangslukkes. Videoen kan være beskadiget.",
+diff --git a/default/i18n/da/keybindings.json b/default/i18n/da/keybindings.json
+index 1c87f2740..fd6ba0535 100644
+--- a/default/i18n/da/keybindings.json
++++ b/default/i18n/da/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Flyt arbejdsområde til skærm til højre",
+   "Move workspace to up monitor": "Flyt arbejdsområde til skærm ovenfor",
+   "Music": "Musik",
+-  "Music TUI": "Musik TUI",
+   "Mute": "Slå lyd fra",
+   "Mute microphone": "Slå mikrofon fra",
+   "Network": "Netværk",
+@@ -108,9 +107,7 @@
+   "Next track": "Næste nummer",
+   "Next window in group": "Næste vindue i gruppe",
+   "Next workspace": "Næste arbejdsområde",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy-menu",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Åbn notifikationshistorik",
+   "Passwords": "Adgangskoder",
+   "Pause": "Pause",
+diff --git a/default/i18n/de/cli.json b/default/i18n/de/cli.json
+index 2566d317f..7163d3c95 100644
+--- a/default/i18n/de/cli.json
++++ b/default/i18n/de/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-Code in Zwischenablage kopiert",
+   "capture.qrHelp": "Wähle einen Bereich mit einem QR-Code",
+   "capture.qrNone": "Kein QR-Code gefunden",
+-  "capture.recordingCut": "Schneiden",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Fehler bei Bildschirmaufnahme",
+   "capture.recordingKilled": "Aufnahmeprozess musste erzwungen beendet werden. Video könnte beschädigt sein.",
+diff --git a/default/i18n/de/keybindings.json b/default/i18n/de/keybindings.json
+index b60a56b20..ab0215ec0 100644
+--- a/default/i18n/de/keybindings.json
++++ b/default/i18n/de/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Arbeitsbereich auf rechten Monitor verschieben",
+   "Move workspace to up monitor": "Arbeitsbereich auf oberen Monitor verschieben",
+   "Music": "Musik",
+-  "Music TUI": "Musik TUI",
+   "Mute": "Stummschalten",
+   "Mute microphone": "Mikrofon stummschalten",
+   "Network": "Netzwerk",
+@@ -108,9 +107,7 @@
+   "Next track": "Nächster Titel",
+   "Next window in group": "Nächstes Fenster in Gruppe",
+   "Next workspace": "Nächster Arbeitsbereich",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy-Menü",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Benachrichtigungsverlauf öffnen",
+   "Passwords": "Passwörter",
+   "Pause": "Pausieren",
+diff --git a/default/i18n/el/cli.json b/default/i18n/el/cli.json
+index bacab7a9a..11b9d44e6 100644
+--- a/default/i18n/el/cli.json
++++ b/default/i18n/el/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "Ο κωδικός QR αντιγράφηκε στο πρόχειρο",
+   "capture.qrHelp": "Επίλεξε περιοχή με κωδικό QR",
+   "capture.qrNone": "Δεν βρέθηκε κωδικός QR",
+-  "capture.recordingCut": "Αποκοπή",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Σφάλμα εγγραφής οθόνης",
+   "capture.recordingKilled": "Η διαδικασία εγγραφής έπρεπε να τερματιστεί βίαια. Το βίντεο μπορεί να είναι κατεστραμμένο.",
+diff --git a/default/i18n/el/keybindings.json b/default/i18n/el/keybindings.json
+index 79e809651..24d0aa9f8 100644
+--- a/default/i18n/el/keybindings.json
++++ b/default/i18n/el/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Μετακίνηση χώρου εργασίας στη δεξιά οθόνη",
+   "Move workspace to up monitor": "Μετακίνηση χώρου εργασίας στην επάνω οθόνη",
+   "Music": "Μουσική",
+-  "Music TUI": "Μουσική TUI",
+   "Mute": "Σίγαση",
+   "Mute microphone": "Σίγαση μικροφώνου",
+   "Network": "Δίκτυο",
+@@ -108,9 +107,7 @@
+   "Next track": "Επόμενο κομμάτι",
+   "Next window in group": "Επόμενο παράθυρο στην ομάδα",
+   "Next workspace": "Επόμενος χώρος εργασίας",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Μενού Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Άνοιγμα ιστορικού ειδοποιήσεων",
+   "Passwords": "Κωδικοί πρόσβασης",
+   "Pause": "Παύση",
+diff --git a/default/i18n/en/cli.json b/default/i18n/en/cli.json
+index a2dd0d7b9..0cd8b98fc 100644
+--- a/default/i18n/en/cli.json
++++ b/default/i18n/en/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR code copied to clipboard",
+   "capture.qrHelp": "Select a region containing a QR code",
+   "capture.qrNone": "No QR code found",
+-  "capture.recordingCut": "Cut",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Screen recording error",
+   "capture.recordingKilled": "Recording process had to be force-killed. Video may be corrupted.",
+diff --git a/default/i18n/en/keybindings.json b/default/i18n/en/keybindings.json
+index 40ee6e365..f5e9bd464 100644
+--- a/default/i18n/en/keybindings.json
++++ b/default/i18n/en/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Move workspace to right monitor",
+   "Move workspace to up monitor": "Move workspace to up monitor",
+   "Music": "Music",
+-  "Music TUI": "Music TUI",
+   "Mute": "Mute",
+   "Mute microphone": "Mute microphone",
+   "Network": "Network",
+@@ -108,9 +107,7 @@
+   "Next track": "Next track",
+   "Next window in group": "Next window in group",
+   "Next workspace": "Next workspace",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy menu",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Open notification history",
+   "Passwords": "Passwords",
+   "Pause": "Pause",
+diff --git a/default/i18n/es-MX/cli.json b/default/i18n/es-MX/cli.json
+index 155a19dc6..ff37162b4 100644
+--- a/default/i18n/es-MX/cli.json
++++ b/default/i18n/es-MX/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Código QR copiado al portapapeles",
+   "capture.qrHelp": "Selecciona una región que contenga un código QR",
+   "capture.qrNone": "No se encontró ningún código QR",
+-  "capture.recordingCut": "Cortar",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Error al grabar la pantalla",
+   "capture.recordingKilled": "Se tuvo que forzar el cierre de la grabación. El video podría estar dañado.",
+diff --git a/default/i18n/es-MX/keybindings.json b/default/i18n/es-MX/keybindings.json
+index f59fc3eb4..f829f390d 100644
+--- a/default/i18n/es-MX/keybindings.json
++++ b/default/i18n/es-MX/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Mover espacio de trabajo al monitor derecho",
+   "Move workspace to up monitor": "Mover espacio de trabajo al monitor superior",
+   "Music": "Música",
+-  "Music TUI": "Música TUI",
+   "Mute": "Silenciar",
+   "Mute microphone": "Silenciar micrófono",
+   "Network": "Red",
+@@ -108,9 +107,7 @@
+   "Next track": "Pista siguiente",
+   "Next window in group": "Siguiente ventana del grupo",
+   "Next workspace": "Espacio de trabajo siguiente",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menú de Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Abrir historial de notificaciones",
+   "Passwords": "Contraseñas",
+   "Pause": "Pausar",
+diff --git a/default/i18n/et/cli.json b/default/i18n/et/cli.json
+index c005ff866..ca2eed708 100644
+--- a/default/i18n/et/cli.json
++++ b/default/i18n/et/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-kood kopeeritud lõikelauale",
+   "capture.qrHelp": "Vali QR-koodi sisaldav ala",
+   "capture.qrNone": "QR-koodi ei leitud",
+-  "capture.recordingCut": "Lõika",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Ekraanisalvestuse viga",
+   "capture.recordingKilled": "Salvestus tuli sunniviisiliselt lõpetada. Video võib olla rikutud.",
+diff --git a/default/i18n/et/keybindings.json b/default/i18n/et/keybindings.json
+index 45fa0c333..c3172b836 100644
+--- a/default/i18n/et/keybindings.json
++++ b/default/i18n/et/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Liiguta tööala parempoolsele monitorile",
+   "Move workspace to up monitor": "Liiguta tööala ülemisele monitorile",
+   "Music": "Muusika",
+-  "Music TUI": "Muusika TUI",
+   "Mute": "Vaigista",
+   "Mute microphone": "Vaigista mikrofon",
+   "Network": "Võrk",
+@@ -108,9 +107,7 @@
+   "Next track": "Järgmine lugu",
+   "Next window in group": "Järgmine aken rühmas",
+   "Next workspace": "Järgmine tööala",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy menüü",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Ava teatiste ajalugu",
+   "Passwords": "Paroolid",
+   "Pause": "Paus",
+diff --git a/default/i18n/fa/cli.json b/default/i18n/fa/cli.json
+index 3b0919e79..5d78c981b 100644
+--- a/default/i18n/fa/cli.json
++++ b/default/i18n/fa/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "کد QR در کلیپ‌بورد کپی شد",
+   "capture.qrHelp": "ناحیه‌ای دارای کد QR انتخاب کنید",
+   "capture.qrNone": "کد QR یافت نشد",
+-  "capture.recordingCut": "برش",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "خطای ضبط صفحه",
+   "capture.recordingKilled": "فرایند ضبط به‌اجبار متوقف شد. ویدیو ممکن است خراب شود.",
+diff --git a/default/i18n/fa/keybindings.json b/default/i18n/fa/keybindings.json
+index 4c683eb06..f66276448 100644
+--- a/default/i18n/fa/keybindings.json
++++ b/default/i18n/fa/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "انتقال فضای کاری به نمایشگر راست",
+   "Move workspace to up monitor": "انتقال فضای کاری به نمایشگر بالا",
+   "Music": "موسیقی",
+-  "Music TUI": "موسیقی TUI",
+   "Mute": "بی‌صدا",
+   "Mute microphone": "بی‌صدا کردن میکروفون",
+   "Network": "شبکه",
+@@ -108,9 +107,7 @@
+   "Next track": "قطعهٔ بعدی",
+   "Next window in group": "پنجرهٔ بعدی گروه",
+   "Next workspace": "فضای کاری بعدی",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "منوی Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "باز کردن سابقهٔ اعلان‌ها",
+   "Passwords": "گذرواژه‌ها",
+   "Pause": "مکث",
+diff --git a/default/i18n/fi/cli.json b/default/i18n/fi/cli.json
+index a2cb01d6a..64f75d2c3 100644
+--- a/default/i18n/fi/cli.json
++++ b/default/i18n/fi/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-koodi kopioitu leikepöydälle",
+   "capture.qrHelp": "Valitse alue, joka sisältää QR-koodin",
+   "capture.qrNone": "QR-koodia ei löytynyt",
+-  "capture.recordingCut": "Leikkaa",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Näytöntallennusvirhe",
+   "capture.recordingKilled": "Tallennusprosessi piti pakottaa loppumaan. Video voi olla vioittunut.",
+diff --git a/default/i18n/fi/keybindings.json b/default/i18n/fi/keybindings.json
+index b2f67fbad..7ecce29d8 100644
+--- a/default/i18n/fi/keybindings.json
++++ b/default/i18n/fi/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Siirrä työtila oikealle näytölle",
+   "Move workspace to up monitor": "Siirrä työtila ylemmälle näytölle",
+   "Music": "Musiikki",
+-  "Music TUI": "Musiikki TUI",
+   "Mute": "Mykistä",
+   "Mute microphone": "Mykistä mikrofoni",
+   "Network": "Verkko",
+@@ -108,9 +107,7 @@
+   "Next track": "Seuraava kappale",
+   "Next window in group": "Seuraava ikkuna ryhmässä",
+   "Next workspace": "Seuraava työtila",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy-valikko",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Avaa ilmoitushistoria",
+   "Passwords": "Salasanat",
+   "Pause": "Keskeytä",
+diff --git a/default/i18n/fil/cli.json b/default/i18n/fil/cli.json
+index eb59a8711..876a50daa 100644
+--- a/default/i18n/fil/cli.json
++++ b/default/i18n/fil/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "Nakopya ang QR code sa clipboard",
+   "capture.qrHelp": "Pumili ng rehiyon na may QR code",
+   "capture.qrNone": "Walang nakitang QR code",
+-  "capture.recordingCut": "Gupitin",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Error sa pag-record ng screen",
+   "capture.recordingKilled": "Kinailangang puwersahang patayin ang proseso ng pag-record. Maaaring sira ang video.",
+diff --git a/default/i18n/fil/keybindings.json b/default/i18n/fil/keybindings.json
+index e3a3878eb..f7957a56b 100644
+--- a/default/i18n/fil/keybindings.json
++++ b/default/i18n/fil/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Ilipat ang workspace sa kanang monitor",
+   "Move workspace to up monitor": "Ilipat ang workspace sa itaas na monitor",
+   "Music": "Musika",
+-  "Music TUI": "Musika TUI",
+   "Mute": "I-mute",
+   "Mute microphone": "I-mute ang mikropono",
+   "Network": "Network",
+@@ -108,9 +107,7 @@
+   "Next track": "Susunod na track",
+   "Next window in group": "Susunod na window sa grupo",
+   "Next workspace": "Susunod na workspace",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu ng Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Kasaysayan ng mga abiso",
+   "Passwords": "Mga password",
+   "Pause": "I-pause",
+diff --git a/default/i18n/fr/cli.json b/default/i18n/fr/cli.json
+index f791409b2..101c48e94 100644
+--- a/default/i18n/fr/cli.json
++++ b/default/i18n/fr/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Code QR copié dans le presse-papiers",
+   "capture.qrHelp": "Sélectionnez une zone contenant un code QR",
+   "capture.qrNone": "Aucun code QR trouvé",
+-  "capture.recordingCut": "Couper",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Erreur d'enregistrement d'écran",
+   "capture.recordingKilled": "Le processus d'enregistrement a dû être tué de force. La vidéo peut être corrompue.",
+diff --git a/default/i18n/fr/keybindings.json b/default/i18n/fr/keybindings.json
+index c3c53c6a5..50a948fb6 100644
+--- a/default/i18n/fr/keybindings.json
++++ b/default/i18n/fr/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Déplacer l'espace de travail vers l'écran de droite",
+   "Move workspace to up monitor": "Déplacer l'espace de travail vers l'écran du haut",
+   "Music": "Musique",
+-  "Music TUI": "Musique TUI",
+   "Mute": "Couper le son",
+   "Mute microphone": "Couper le micro",
+   "Network": "Réseau",
+@@ -108,9 +107,7 @@
+   "Next track": "Piste suivante",
+   "Next window in group": "Fenêtre suivante du groupe",
+   "Next workspace": "Espace de travail suivant",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Ouvrir l’historique des notifications",
+   "Passwords": "Mots de passe",
+   "Pause": "Pause",
+diff --git a/default/i18n/ga/cli.json b/default/i18n/ga/cli.json
+index 2eedb1b50..22615241f 100644
+--- a/default/i18n/ga/cli.json
++++ b/default/i18n/ga/cli.json
+@@ -91,7 +91,6 @@
+   "capture.qrCopied": "Cód QR cóipeáilte go dtí an ghearrthaisce",
+   "capture.qrHelp": "Roghnaigh réigiún ina bhfuil cód QR",
+   "capture.qrNone": "Níor aimsíodh cód QR",
+-  "capture.recordingCut": "Gearr",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Earráid taifeadta scáileáin",
+   "capture.recordingKilled": "Chaith an próiseas taifeadta a mharú d'fhórsa. Seans go bhfuil an físeán truaillithe.",
+diff --git a/default/i18n/ga/keybindings.json b/default/i18n/ga/keybindings.json
+index 2363b512b..5d7fb884a 100644
+--- a/default/i18n/ga/keybindings.json
++++ b/default/i18n/ga/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Bog spás oibre go monatóir ar dheis",
+   "Move workspace to up monitor": "Bog spás oibre go monatóir thuas",
+   "Music": "Ceol",
+-  "Music TUI": "Ceol TUI",
+   "Mute": "Balbhaigh",
+   "Mute microphone": "Balbhaigh micreafón",
+   "Network": "Líonra",
+@@ -108,9 +107,7 @@
+   "Next track": "An chéad traic eile",
+   "Next window in group": "An chéad fhuinneog eile sa ghrúpa",
+   "Next workspace": "An chéad spás oibre eile",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Roghchlár Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Oscail stair fógraí",
+   "Passwords": "Pasfhocail",
+   "Pause": "Sos",
+diff --git a/default/i18n/he/cli.json b/default/i18n/he/cli.json
+index bb70c7f87..d0cc1e5cc 100644
+--- a/default/i18n/he/cli.json
++++ b/default/i18n/he/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "קוד ה-QR הועתק ללוח",
+   "capture.qrHelp": "בחרו אזור המכיל קוד QR",
+   "capture.qrNone": "לא נמצא קוד QR",
+-  "capture.recordingCut": "גזירה",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "שגיאת הקלטת מסך",
+   "capture.recordingKilled": "תהליך ההקלטה הופסק בכוח. ייתכן שהסרטון פגום.",
+diff --git a/default/i18n/he/keybindings.json b/default/i18n/he/keybindings.json
+index e24262106..0e61c2ca3 100644
+--- a/default/i18n/he/keybindings.json
++++ b/default/i18n/he/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "העבר סביבת עבודה לצג מימין",
+   "Move workspace to up monitor": "העבר סביבת עבודה לצג למעלה",
+   "Music": "מוזיקה",
+-  "Music TUI": "מוזיקה TUI",
+   "Mute": "השתקה",
+   "Mute microphone": "השתקת מיקרופון",
+   "Network": "רשת",
+@@ -108,9 +107,7 @@
+   "Next track": "רצועה הבאה",
+   "Next window in group": "החלון הבא בקבוצה",
+   "Next workspace": "סביבת העבודה הבאה",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "תפריט Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "פתיחת היסטוריית התראות",
+   "Passwords": "סיסמאות",
+   "Pause": "השהיה",
+diff --git a/default/i18n/hi/cli.json b/default/i18n/hi/cli.json
+index 75c4f42c0..96d5a11f1 100644
+--- a/default/i18n/hi/cli.json
++++ b/default/i18n/hi/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR कोड क्लिपबोर्ड पर कॉपी किया गया",
+   "capture.qrHelp": "QR कोड वाला क्षेत्र चुनें",
+   "capture.qrNone": "कोई QR कोड नहीं मिला",
+-  "capture.recordingCut": "काटें",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "स्क्रीन रिकॉर्डिंग त्रुटि",
+   "capture.recordingKilled": "रिकॉर्डिंग प्रक्रिया को ज़बरदस्ती बंद करना पड़ा। वीडियो क्षतिग्रस्त हो सकता है।",
+diff --git a/default/i18n/hi/keybindings.json b/default/i18n/hi/keybindings.json
+index f02425cfc..a9f6a5dcd 100644
+--- a/default/i18n/hi/keybindings.json
++++ b/default/i18n/hi/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "वर्कस्पेस दाएँ मॉनीटर पर ले जाएँ",
+   "Move workspace to up monitor": "वर्कस्पेस ऊपर मॉनीटर पर ले जाएँ",
+   "Music": "संगीत",
+-  "Music TUI": "संगीत TUI",
+   "Mute": "म्यूट करें",
+   "Mute microphone": "माइक्रोफ़ोन म्यूट करें",
+   "Network": "नेटवर्क",
+@@ -108,9 +107,7 @@
+   "Next track": "अगला ट्रैक",
+   "Next window in group": "समूह में अगली विंडो",
+   "Next workspace": "अगला वर्कस्पेस",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy मेनू",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "सूचना इतिहास खोलें",
+   "Passwords": "पासवर्ड",
+   "Pause": "रोकें",
+diff --git a/default/i18n/hr/cli.json b/default/i18n/hr/cli.json
+index bdc9f5d07..84972d6fa 100644
+--- a/default/i18n/hr/cli.json
++++ b/default/i18n/hr/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "QR kod kopiran u međuspremnik",
+   "capture.qrHelp": "Odaberite područje s QR kodom",
+   "capture.qrNone": "QR kod nije pronađen",
+-  "capture.recordingCut": "Izreži",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Pogreška snimanja zaslona",
+   "capture.recordingKilled": "Proces snimanja morao je biti prisilno zaustavljen. Video može biti oštećen.",
+diff --git a/default/i18n/hr/keybindings.json b/default/i18n/hr/keybindings.json
+index 4bc1b9fa7..0f82c5023 100644
+--- a/default/i18n/hr/keybindings.json
++++ b/default/i18n/hr/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Premjesti radni prostor na desni monitor",
+   "Move workspace to up monitor": "Premjesti radni prostor na gornji monitor",
+   "Music": "Glazba",
+-  "Music TUI": "Glazba TUI",
+   "Mute": "Utišaj",
+   "Mute microphone": "Utišaj mikrofon",
+   "Network": "Mreža",
+@@ -108,9 +107,7 @@
+   "Next track": "Sljedeća pjesma",
+   "Next window in group": "Sljedeći prozor u grupi",
+   "Next workspace": "Sljedeći radni prostor",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy izbornik",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Otvori povijest obavijesti",
+   "Passwords": "Lozinke",
+   "Pause": "Pauziraj",
+diff --git a/default/i18n/hu/cli.json b/default/i18n/hu/cli.json
+index 69289e855..43784b4b6 100644
+--- a/default/i18n/hu/cli.json
++++ b/default/i18n/hu/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-kód a vágólapra másolva",
+   "capture.qrHelp": "Válassz ki egy QR-kódot tartalmazó területet",
+   "capture.qrNone": "Nem található QR-kód",
+-  "capture.recordingCut": "Vágás",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Képernyőfelvétel hibája",
+   "capture.recordingKilled": "A felvételi folyamatot kényszerrel le kellett állítani. A videó sérülhetett.",
+diff --git a/default/i18n/hu/keybindings.json b/default/i18n/hu/keybindings.json
+index 78ecd6fed..5dc056753 100644
+--- a/default/i18n/hu/keybindings.json
++++ b/default/i18n/hu/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Munkaterület áthelyezése a jobb monitorra",
+   "Move workspace to up monitor": "Munkaterület áthelyezése a felső monitorra",
+   "Music": "Zene",
+-  "Music TUI": "Zene TUI",
+   "Mute": "Némítás",
+   "Mute microphone": "Mikrofon némítása",
+   "Network": "Hálózat",
+@@ -108,9 +107,7 @@
+   "Next track": "Következő szám",
+   "Next window in group": "Következő ablak a csoportban",
+   "Next workspace": "Következő munkaterület",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy menü",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Értesítési előzmények megnyitása",
+   "Passwords": "Jelszavak",
+   "Pause": "Szünet",
+diff --git a/default/i18n/id/cli.json b/default/i18n/id/cli.json
+index 3e271e557..b7b0a2902 100644
+--- a/default/i18n/id/cli.json
++++ b/default/i18n/id/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "Kode QR disalin ke papan klip",
+   "capture.qrHelp": "Pilih area yang berisi kode QR",
+   "capture.qrNone": "Tidak ada kode QR yang ditemukan",
+-  "capture.recordingCut": "Potong",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Kesalahan perekaman layar",
+   "capture.recordingKilled": "Proses perekaman terpaksa dimatikan paksa. Video mungkin rusak.",
+diff --git a/default/i18n/id/keybindings.json b/default/i18n/id/keybindings.json
+index 89561e1ec..3d00922d4 100644
+--- a/default/i18n/id/keybindings.json
++++ b/default/i18n/id/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Pindahkan ruang kerja ke monitor kanan",
+   "Move workspace to up monitor": "Pindahkan ruang kerja ke monitor atas",
+   "Music": "Musik",
+-  "Music TUI": "Musik TUI",
+   "Mute": "Bisukan",
+   "Mute microphone": "Bisukan mikrofon",
+   "Network": "Jaringan",
+@@ -108,9 +107,7 @@
+   "Next track": "Lagu berikutnya",
+   "Next window in group": "Jendela berikutnya dalam grup",
+   "Next workspace": "Ruang kerja berikutnya",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Buka riwayat notifikasi",
+   "Passwords": "Kata sandi",
+   "Pause": "Jeda",
+diff --git a/default/i18n/is/cli.json b/default/i18n/is/cli.json
+index 57873e260..f0b893689 100644
+--- a/default/i18n/is/cli.json
++++ b/default/i18n/is/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-kóði afritaður á klippiborð",
+   "capture.qrHelp": "Veldu svæði sem inniheldur QR-kóða",
+   "capture.qrNone": "Enginn QR-kóði fannst",
+-  "capture.recordingCut": "Klippa",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Villa í skjáupptöku",
+   "capture.recordingKilled": "Þurfti að þvinga upptökuferlið til að hætta. Myndbandið gæti verið skemmt.",
+diff --git a/default/i18n/is/keybindings.json b/default/i18n/is/keybindings.json
+index c0d7dd810..0bc3a8511 100644
+--- a/default/i18n/is/keybindings.json
++++ b/default/i18n/is/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Færa vinnusvæði á hægri skjá",
+   "Move workspace to up monitor": "Færa vinnusvæði á efri skjá",
+   "Music": "Tónlist",
+-  "Music TUI": "Tónlist TUI",
+   "Mute": "Þagga",
+   "Mute microphone": "Þagga hljóðnema",
+   "Network": "Net",
+@@ -108,9 +107,7 @@
+   "Next track": "Næsta lag",
+   "Next window in group": "Næsti gluggi í hópi",
+   "Next workspace": "Næsta vinnusvæði",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy valmynd",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Opna tilkynningarferil",
+   "Passwords": "Lykilorð",
+   "Pause": "Gera hlé",
+diff --git a/default/i18n/it/cli.json b/default/i18n/it/cli.json
+index 9ed2874db..94ee4e052 100644
+--- a/default/i18n/it/cli.json
++++ b/default/i18n/it/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Codice QR copiato negli appunti",
+   "capture.qrHelp": "Seleziona un'area con un codice QR",
+   "capture.qrNone": "Nessun codice QR trovato",
+-  "capture.recordingCut": "Taglia",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Errore di registrazione schermo",
+   "capture.recordingKilled": "La registrazione è stata chiusa forzatamente. Il video potrebbe essere danneggiato.",
+diff --git a/default/i18n/it/keybindings.json b/default/i18n/it/keybindings.json
+index 77b72eac5..72ab3ea2f 100644
+--- a/default/i18n/it/keybindings.json
++++ b/default/i18n/it/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Sposta spazio di lavoro su monitor a destra",
+   "Move workspace to up monitor": "Sposta spazio di lavoro su monitor in alto",
+   "Music": "Musica",
+-  "Music TUI": "Musica TUI",
+   "Mute": "Silenzia",
+   "Mute microphone": "Silenzia microfono",
+   "Network": "Rete",
+@@ -108,9 +107,7 @@
+   "Next track": "Brano successivo",
+   "Next window in group": "Finestra successiva nel gruppo",
+   "Next workspace": "Spazio di lavoro successivo",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Apri cronologia notifiche",
+   "Passwords": "Password",
+   "Pause": "Pausa",
+diff --git a/default/i18n/ja/cli.json b/default/i18n/ja/cli.json
+index ff477289f..1b2ded7ce 100644
+--- a/default/i18n/ja/cli.json
++++ b/default/i18n/ja/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "QRコードをクリップボードにコピーしました",
+   "capture.qrHelp": "QRコードを含む領域を選択してください",
+   "capture.qrNone": "QRコードが見つかりません",
+-  "capture.recordingCut": "切り取り",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "画面録画エラー",
+   "capture.recordingKilled": "録画プロセスを強制終了しました。動画が破損している可能性があります。",
+diff --git a/default/i18n/ja/keybindings.json b/default/i18n/ja/keybindings.json
+index aaa9a8f3b..a610eafd6 100644
+--- a/default/i18n/ja/keybindings.json
++++ b/default/i18n/ja/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "ワークスペースを右のモニターに移動",
+   "Move workspace to up monitor": "ワークスペースを上のモニターに移動",
+   "Music": "ミュージック",
+-  "Music TUI": "ミュージック TUI",
+   "Mute": "ミュート",
+   "Mute microphone": "マイクをミュート",
+   "Network": "ネットワーク",
+@@ -108,9 +107,7 @@
+   "Next track": "次のトラック",
+   "Next window in group": "グループ内の次のウィンドウ",
+   "Next workspace": "次のワークスペース",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchyメニュー",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "通知履歴を開く",
+   "Passwords": "パスワード",
+   "Pause": "一時停止",
+diff --git a/default/i18n/ko/cli.json b/default/i18n/ko/cli.json
+index e7fcb0958..f415f93bc 100644
+--- a/default/i18n/ko/cli.json
++++ b/default/i18n/ko/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "QR 코드가 클립보드에 복사되었습니다",
+   "capture.qrHelp": "QR 코드가 있는 영역을 선택하세요",
+   "capture.qrNone": "QR 코드를 찾을 수 없습니다",
+-  "capture.recordingCut": "자르기",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "화면 녹화 오류",
+   "capture.recordingKilled": "녹화 프로세스를 강제 종료해야 했습니다. 동영상이 손상되었을 수 있습니다.",
+diff --git a/default/i18n/ko/keybindings.json b/default/i18n/ko/keybindings.json
+index 0a5dcbe3a..5de82035d 100644
+--- a/default/i18n/ko/keybindings.json
++++ b/default/i18n/ko/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "작업공간을 오른쪽 모니터로 이동",
+   "Move workspace to up monitor": "작업공간을 위쪽 모니터로 이동",
+   "Music": "음악",
+-  "Music TUI": "음악 TUI",
+   "Mute": "음소거",
+   "Mute microphone": "마이크 음소거",
+   "Network": "네트워크",
+@@ -108,9 +107,7 @@
+   "Next track": "다음 트랙",
+   "Next window in group": "그룹 다음 창",
+   "Next workspace": "다음 작업공간",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy 메뉴",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "알림 기록 열기",
+   "Passwords": "비밀번호",
+   "Pause": "일시 정지",
+diff --git a/default/i18n/lt/cli.json b/default/i18n/lt/cli.json
+index 30c7b31d1..123fd1cdc 100644
+--- a/default/i18n/lt/cli.json
++++ b/default/i18n/lt/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "QR kodas nukopijuotas į iškarpinę",
+   "capture.qrHelp": "Pasirinkite sritį su QR kodu",
+   "capture.qrNone": "QR kodo nerasta",
+-  "capture.recordingCut": "Iškirpti",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Ekrano įrašo klaida",
+   "capture.recordingKilled": "Įrašymo procesą teko nutraukti priverstinai. Vaizdo įrašas gali būti sugadintas.",
+diff --git a/default/i18n/lt/keybindings.json b/default/i18n/lt/keybindings.json
+index 4352b958c..388beb746 100644
+--- a/default/i18n/lt/keybindings.json
++++ b/default/i18n/lt/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Perkelti darbo sritį į dešinįjį monitorių",
+   "Move workspace to up monitor": "Perkelti darbo sritį į viršutinį monitorių",
+   "Music": "Muzika",
+-  "Music TUI": "Muzikos TUI",
+   "Mute": "Nutildyti",
+   "Mute microphone": "Nutildyti mikrofoną",
+   "Network": "Tinklas",
+@@ -108,9 +107,7 @@
+   "Next track": "Kitas takelis",
+   "Next window in group": "Kitas langas grupėje",
+   "Next workspace": "Kita darbo sritis",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy meniu",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Atidaryti pranešimų istoriją",
+   "Passwords": "Slaptažodžiai",
+   "Pause": "Pristabdyti",
+diff --git a/default/i18n/lv/cli.json b/default/i18n/lv/cli.json
+index f287e08ae..d0ddc5022 100644
+--- a/default/i18n/lv/cli.json
++++ b/default/i18n/lv/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "QR kods nokopēts starpliktuvē",
+   "capture.qrHelp": "Atlasi apgabalu ar QR kodu",
+   "capture.qrNone": "QR kods nav atrasts",
+-  "capture.recordingCut": "Izgriezt",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Kļūda ekrāna ierakstā",
+   "capture.recordingKilled": "Ieraksta process bija jāaptur piespiedu kārtā. Video var būt bojāts.",
+diff --git a/default/i18n/lv/keybindings.json b/default/i18n/lv/keybindings.json
+index 51205031f..6653c17c7 100644
+--- a/default/i18n/lv/keybindings.json
++++ b/default/i18n/lv/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Pārvietot darbvietu uz labo monitoru",
+   "Move workspace to up monitor": "Pārvietot darbvietu uz augšējo monitoru",
+   "Music": "Mūzika",
+-  "Music TUI": "Mūzikas TUI",
+   "Mute": "Apklusināt",
+   "Mute microphone": "Apklusināt mikrofonu",
+   "Network": "Tīkls",
+@@ -108,9 +107,7 @@
+   "Next track": "Nākamais skaņdarbs",
+   "Next window in group": "Nākamais logs grupā",
+   "Next workspace": "Nākamā darbvieta",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy izvēlne",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Atvērt paziņojumu vēsturi",
+   "Passwords": "Paroles",
+   "Pause": "Pauzēt",
+diff --git a/default/i18n/ms/cli.json b/default/i18n/ms/cli.json
+index 9e087a0c3..1dca89203 100644
+--- a/default/i18n/ms/cli.json
++++ b/default/i18n/ms/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "Kod QR disalin ke papan keratan",
+   "capture.qrHelp": "Pilih kawasan yang mengandungi kod QR",
+   "capture.qrNone": "Tiada kod QR ditemui",
+-  "capture.recordingCut": "Potong",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Ralat rakaman skrin",
+   "capture.recordingKilled": "Proses rakaman terpaksa dimatikan paksa. Video mungkin rosak.",
+diff --git a/default/i18n/ms/keybindings.json b/default/i18n/ms/keybindings.json
+index b6838a9d9..d8d66a8a3 100644
+--- a/default/i18n/ms/keybindings.json
++++ b/default/i18n/ms/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Alihkan ruang kerja ke monitor di kanan",
+   "Move workspace to up monitor": "Alihkan ruang kerja ke monitor di atas",
+   "Music": "Muzik",
+-  "Music TUI": "Muzik TUI",
+   "Mute": "Senyapkan",
+   "Mute microphone": "Senyapkan mikrofon",
+   "Network": "Rangkaian",
+@@ -108,9 +107,7 @@
+   "Next track": "Trek seterusnya",
+   "Next window in group": "Tetingkap seterusnya dalam kumpulan",
+   "Next workspace": "Ruang kerja seterusnya",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Buka sejarah pemberitahuan",
+   "Passwords": "Kata laluan",
+   "Pause": "Jeda",
+diff --git a/default/i18n/nl/cli.json b/default/i18n/nl/cli.json
+index 9153bda45..b3606c393 100644
+--- a/default/i18n/nl/cli.json
++++ b/default/i18n/nl/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-code gekopieerd naar klembord",
+   "capture.qrHelp": "Selecteer een gebied met een QR-code",
+   "capture.qrNone": "Geen QR-code gevonden",
+-  "capture.recordingCut": "Knippen",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Fout bij schermopname",
+   "capture.recordingKilled": "Opnameproces moest geforceerd worden beëindigd. Video kan beschadigd zijn.",
+diff --git a/default/i18n/nl/keybindings.json b/default/i18n/nl/keybindings.json
+index 20a496472..1dad6cd96 100644
+--- a/default/i18n/nl/keybindings.json
++++ b/default/i18n/nl/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Werkruimte naar rechtermonitor verplaatsen",
+   "Move workspace to up monitor": "Werkruimte naar bovenste monitor verplaatsen",
+   "Music": "Muziek",
+-  "Music TUI": "Muziek TUI",
+   "Mute": "Dempen",
+   "Mute microphone": "Microfoon dempen",
+   "Network": "Netwerk",
+@@ -108,9 +107,7 @@
+   "Next track": "Volgende nummer",
+   "Next window in group": "Volgende venster in groep",
+   "Next workspace": "Volgende werkruimte",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy-menu",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Meldingsgeschiedenis openen",
+   "Passwords": "Wachtwoorden",
+   "Pause": "Pauzeren",
+diff --git a/default/i18n/no/cli.json b/default/i18n/no/cli.json
+index 00f2d61e3..8eaad468c 100644
+--- a/default/i18n/no/cli.json
++++ b/default/i18n/no/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-kode kopiert til utklippstavlen",
+   "capture.qrHelp": "Velg et område som inneholder en QR-kode",
+   "capture.qrNone": "Ingen QR-kode funnet",
+-  "capture.recordingCut": "Klipp",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Feil ved skjermopptak",
+   "capture.recordingKilled": "Opptaksprosessen måtte tvangsavsluttes. Videoen kan være ødelagt.",
+diff --git a/default/i18n/no/keybindings.json b/default/i18n/no/keybindings.json
+index 3e25b965b..65f3ba177 100644
+--- a/default/i18n/no/keybindings.json
++++ b/default/i18n/no/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Flytt arbeidsområde til høyre skjerm",
+   "Move workspace to up monitor": "Flytt arbeidsområde til øvre skjerm",
+   "Music": "Musikk",
+-  "Music TUI": "Musikk TUI",
+   "Mute": "Demp",
+   "Mute microphone": "Demp mikrofon",
+   "Network": "Nettverk",
+@@ -108,9 +107,7 @@
+   "Next track": "Neste spor",
+   "Next window in group": "Neste vindu i gruppen",
+   "Next workspace": "Neste arbeidsområde",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy-meny",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Åpne varslingshistorikk",
+   "Passwords": "Passord",
+   "Pause": "Sett på pause",
+diff --git a/default/i18n/pl/cli.json b/default/i18n/pl/cli.json
+index 234e4a33b..a16b92e73 100644
+--- a/default/i18n/pl/cli.json
++++ b/default/i18n/pl/cli.json
+@@ -90,7 +90,6 @@
+   "capture.qrCopied": "Kod QR skopiowany do schowka",
+   "capture.qrHelp": "Wybierz obszar zawierający kod QR",
+   "capture.qrNone": "Nie znaleziono kodu QR",
+-  "capture.recordingCut": "Przytnij",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Błąd nagrywania ekranu",
+   "capture.recordingKilled": "Proces nagrywania musiał zostać zakończony siłą. Wideo może być uszkodzone.",
+diff --git a/default/i18n/pl/keybindings.json b/default/i18n/pl/keybindings.json
+index 97c10ee55..7579f4e63 100644
+--- a/default/i18n/pl/keybindings.json
++++ b/default/i18n/pl/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Przenieś obszar roboczy na prawy monitor",
+   "Move workspace to up monitor": "Przenieś obszar roboczy na górny monitor",
+   "Music": "Muzyka",
+-  "Music TUI": "Muzyka TUI",
+   "Mute": "Wycisz",
+   "Mute microphone": "Wycisz mikrofon",
+   "Network": "Sieć",
+@@ -108,9 +107,7 @@
+   "Next track": "Następny utwór",
+   "Next window in group": "Następne okno w grupie",
+   "Next workspace": "Następny obszar roboczy",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Otwórz historię powiadomień",
+   "Passwords": "Hasła",
+   "Pause": "Wstrzymaj",
+diff --git a/default/i18n/pt-BR/cli.json b/default/i18n/pt-BR/cli.json
+index a6a66b213..ee23715e7 100644
+--- a/default/i18n/pt-BR/cli.json
++++ b/default/i18n/pt-BR/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Código QR copiado para a área de transferência",
+   "capture.qrHelp": "Selecione uma região com um código QR",
+   "capture.qrNone": "Nenhum código QR encontrado",
+-  "capture.recordingCut": "Cortar",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Erro na gravação de tela",
+   "capture.recordingKilled": "O processo de gravação precisou ser encerrado à força. O vídeo pode estar corrompido.",
+diff --git a/default/i18n/pt-BR/keybindings.json b/default/i18n/pt-BR/keybindings.json
+index facc1ca17..726bb403c 100644
+--- a/default/i18n/pt-BR/keybindings.json
++++ b/default/i18n/pt-BR/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Mover espaço de trabalho para o monitor da direita",
+   "Move workspace to up monitor": "Mover espaço de trabalho para o monitor de cima",
+   "Music": "Música",
+-  "Music TUI": "Música TUI",
+   "Mute": "Silenciar",
+   "Mute microphone": "Silenciar microfone",
+   "Network": "Rede",
+@@ -108,9 +107,7 @@
+   "Next track": "Próxima faixa",
+   "Next window in group": "Próxima janela do grupo",
+   "Next workspace": "Próximo espaço de trabalho",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu do Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Abrir histórico de notificações",
+   "Passwords": "Senhas",
+   "Pause": "Pausar",
+diff --git a/default/i18n/pt/cli.json b/default/i18n/pt/cli.json
+index 924874bf9..4ad15914b 100644
+--- a/default/i18n/pt/cli.json
++++ b/default/i18n/pt/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Código QR copiado para a área de transferência",
+   "capture.qrHelp": "Seleciona uma região com um código QR",
+   "capture.qrNone": "Nenhum código QR encontrado",
+-  "capture.recordingCut": "Cortar",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Erro na gravação de ecrã",
+   "capture.recordingKilled": "O processo de gravação teve de ser terminado à força. O vídeo pode estar danificado.",
+diff --git a/default/i18n/pt/keybindings.json b/default/i18n/pt/keybindings.json
+index df53144ad..4a771e72e 100644
+--- a/default/i18n/pt/keybindings.json
++++ b/default/i18n/pt/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Mover espaço de trabalho para o ecrã da direita",
+   "Move workspace to up monitor": "Mover espaço de trabalho para o ecrã de cima",
+   "Music": "Música",
+-  "Music TUI": "Música TUI",
+   "Mute": "Silenciar",
+   "Mute microphone": "Silenciar microfone",
+   "Network": "Rede",
+@@ -108,9 +107,7 @@
+   "Next track": "Faixa seguinte",
+   "Next window in group": "Janela seguinte no grupo",
+   "Next workspace": "Espaço de trabalho seguinte",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Abrir histórico de notificações",
+   "Passwords": "Palavras-passe",
+   "Pause": "Pausar",
+diff --git a/default/i18n/ro/cli.json b/default/i18n/ro/cli.json
+index 3282439cb..0a796ada3 100644
+--- a/default/i18n/ro/cli.json
++++ b/default/i18n/ro/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "Cod QR copiat în clipboard",
+   "capture.qrHelp": "Selectează o regiune cu un cod QR",
+   "capture.qrNone": "Nu s-a găsit niciun cod QR",
+-  "capture.recordingCut": "Taie",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Eroare la înregistrarea ecranului",
+   "capture.recordingKilled": "Procesul de înregistrare a fost oprit forțat. Videoclipul poate fi corupt.",
+diff --git a/default/i18n/ro/keybindings.json b/default/i18n/ro/keybindings.json
+index f325c369d..421f2b02b 100644
+--- a/default/i18n/ro/keybindings.json
++++ b/default/i18n/ro/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Mută spațiul de lucru pe monitorul din dreapta",
+   "Move workspace to up monitor": "Mută spațiul de lucru pe monitorul de sus",
+   "Music": "Muzică",
+-  "Music TUI": "Muzică TUI",
+   "Mute": "Dezactivează sunetul",
+   "Mute microphone": "Dezactivează microfonul",
+   "Network": "Rețea",
+@@ -108,9 +107,7 @@
+   "Next track": "Piesa următoare",
+   "Next window in group": "Fereastra următoare din grup",
+   "Next workspace": "Spațiul de lucru următor",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Meniu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Deschide istoricul notificărilor",
+   "Passwords": "Parole",
+   "Pause": "Pauză",
+diff --git a/default/i18n/ru/cli.json b/default/i18n/ru/cli.json
+index 4a6fe272f..d6b36b188 100644
+--- a/default/i18n/ru/cli.json
++++ b/default/i18n/ru/cli.json
+@@ -90,7 +90,6 @@
+   "capture.qrCopied": "QR-код скопирован в буфер обмена",
+   "capture.qrHelp": "Выделите область с QR-кодом",
+   "capture.qrNone": "QR-код не найден",
+-  "capture.recordingCut": "Обрезать",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Ошибка записи экрана",
+   "capture.recordingKilled": "Процесс записи пришлось принудительно завершить. Видео может быть повреждено.",
+diff --git a/default/i18n/ru/keybindings.json b/default/i18n/ru/keybindings.json
+index 9659b3925..f227e026c 100644
+--- a/default/i18n/ru/keybindings.json
++++ b/default/i18n/ru/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Переместить рабочее пространство на правый монитор",
+   "Move workspace to up monitor": "Переместить рабочее пространство на верхний монитор",
+   "Music": "Музыка",
+-  "Music TUI": "Музыка TUI",
+   "Mute": "Выключить звук",
+   "Mute microphone": "Выключить микрофон",
+   "Network": "Сеть",
+@@ -108,9 +107,7 @@
+   "Next track": "Следующий трек",
+   "Next window in group": "Следующее окно в группе",
+   "Next workspace": "Следующее рабочее пространство",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Меню Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Открыть историю уведомлений",
+   "Passwords": "Пароли",
+   "Pause": "Пауза",
+diff --git a/default/i18n/si/cli.json b/default/i18n/si/cli.json
+index 707f027c8..72721ce5b 100644
+--- a/default/i18n/si/cli.json
++++ b/default/i18n/si/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR කේතය ක්ලිප්බෝඩයට පිටපත් කළා",
+   "capture.qrHelp": "QR කේතයක් ඇති ප්‍රදේශයක් තෝරන්න",
+   "capture.qrNone": "QR කේතයක් හමු නොවීය",
+-  "capture.recordingCut": "කපන්න",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "තිර පටිගත කිරීමේ දෝෂය",
+   "capture.recordingKilled": "පටිගත කිරීමේ ක්‍රියාවලිය බලහත්කාරයෙන් නැවැත්වීමට සිදුවිය. වීඩියෝව දූෂිත විය හැක.",
+diff --git a/default/i18n/si/keybindings.json b/default/i18n/si/keybindings.json
+index bc074745f..730b26d8d 100644
+--- a/default/i18n/si/keybindings.json
++++ b/default/i18n/si/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "වැඩබිම දකුණු මොනිටරයට ගෙන යන්න",
+   "Move workspace to up monitor": "වැඩබිම ඉහළ මොනිටරයට ගෙන යන්න",
+   "Music": "සංගීතය",
+-  "Music TUI": "සංගීත TUI",
+   "Mute": "නිහඬ කරන්න",
+   "Mute microphone": "මයික්‍රොෆෝනය නිහඬ කරන්න",
+   "Network": "ජාලය",
+@@ -108,9 +107,7 @@
+   "Next track": "ඊළඟ ගීතය",
+   "Next window in group": "කණ්ඩායමේ ඊළඟ කවුළුව",
+   "Next workspace": "ඊළඟ වැඩබිම",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy මෙනුව",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "දැනුම්දීම් ඉතිහාසය විවෘත කරන්න",
+   "Passwords": "මුරපද",
+   "Pause": "විරාමය",
+diff --git a/default/i18n/sk/cli.json b/default/i18n/sk/cli.json
+index a20d08d17..9a42c5ab9 100644
+--- a/default/i18n/sk/cli.json
++++ b/default/i18n/sk/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "QR kód skopírovaný do schránky",
+   "capture.qrHelp": "Vyberte oblasť obsahujúcu QR kód",
+   "capture.qrNone": "QR kód sa nenašiel",
+-  "capture.recordingCut": "Vystrihnúť",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Chyba nahrávania obrazovky",
+   "capture.recordingKilled": "Proces nahrávania musel byť násilne ukončený. Video môže byť poškodené.",
+diff --git a/default/i18n/sk/keybindings.json b/default/i18n/sk/keybindings.json
+index ef1fcec34..84ebca977 100644
+--- a/default/i18n/sk/keybindings.json
++++ b/default/i18n/sk/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Presunúť pracovný priestor na pravý monitor",
+   "Move workspace to up monitor": "Presunúť pracovný priestor na horný monitor",
+   "Music": "Hudba",
+-  "Music TUI": "Hudba TUI",
+   "Mute": "Stlmiť",
+   "Mute microphone": "Stlmiť mikrofón",
+   "Network": "Sieť",
+@@ -108,9 +107,7 @@
+   "Next track": "Ďalšia skladba",
+   "Next window in group": "Ďalšie okno v skupine",
+   "Next workspace": "Ďalší pracovný priestor",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Ponuka Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Otvoriť históriu oznámení",
+   "Passwords": "Heslá",
+   "Pause": "Pozastaviť",
+diff --git a/default/i18n/sl/cli.json b/default/i18n/sl/cli.json
+index 14018b9a7..1d1fde213 100644
+--- a/default/i18n/sl/cli.json
++++ b/default/i18n/sl/cli.json
+@@ -90,7 +90,6 @@
+   "capture.qrCopied": "Koda QR kopirana v odložišče",
+   "capture.qrHelp": "Izberite območje s kodo QR",
+   "capture.qrNone": "Ni najdene kode QR",
+-  "capture.recordingCut": "Izreži",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Napaka pri snemanju zaslona",
+   "capture.recordingKilled": "Proces snemanja je bilo treba prisilno končati. Video je lahko poškodovan.",
+diff --git a/default/i18n/sl/keybindings.json b/default/i18n/sl/keybindings.json
+index 455cd7a24..e4085b598 100644
+--- a/default/i18n/sl/keybindings.json
++++ b/default/i18n/sl/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Premakni delovni prostor na desni monitor",
+   "Move workspace to up monitor": "Premakni delovni prostor na zgornji monitor",
+   "Music": "Glasba",
+-  "Music TUI": "Glasba TUI",
+   "Mute": "Utišaj",
+   "Mute microphone": "Utišaj mikrofon",
+   "Network": "Omrežje",
+@@ -108,9 +107,7 @@
+   "Next track": "Naslednja skladba",
+   "Next window in group": "Naslednje okno v skupini",
+   "Next workspace": "Naslednji delovni prostor",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Meni Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Odpri zgodovino obvestil",
+   "Passwords": "Gesla",
+   "Pause": "Premor",
+diff --git a/default/i18n/sr/cli.json b/default/i18n/sr/cli.json
+index a4081bac9..1c849e328 100644
+--- a/default/i18n/sr/cli.json
++++ b/default/i18n/sr/cli.json
+@@ -89,7 +89,6 @@
+   "capture.qrCopied": "QR код копиран у клипборд",
+   "capture.qrHelp": "Изаберите област са QR кодом",
+   "capture.qrNone": "QR код није пронађен",
+-  "capture.recordingCut": "Исеци",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Грешка снимања екрана",
+   "capture.recordingKilled": "Процес снимања је морао бити присилно заустављен. Видео је можда оштећен.",
+diff --git a/default/i18n/sr/keybindings.json b/default/i18n/sr/keybindings.json
+index eb404fc22..bd448b218 100644
+--- a/default/i18n/sr/keybindings.json
++++ b/default/i18n/sr/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Премести радни простор на десни монитор",
+   "Move workspace to up monitor": "Премести радни простор на горњи монитор",
+   "Music": "Музика",
+-  "Music TUI": "Музика TUI",
+   "Mute": "Утишај",
+   "Mute microphone": "Утишај микрофон",
+   "Network": "Мрежа",
+@@ -108,9 +107,7 @@
+   "Next track": "Следећа песма",
+   "Next window in group": "Следећи прозор у групи",
+   "Next workspace": "Следећи радни простор",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy мени",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Отвори историју обавештења",
+   "Passwords": "Лозинке",
+   "Pause": "Паузирај",
+diff --git a/default/i18n/sv/cli.json b/default/i18n/sv/cli.json
+index 32e69514a..c901f1de7 100644
+--- a/default/i18n/sv/cli.json
++++ b/default/i18n/sv/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR-kod kopierad till urklipp",
+   "capture.qrHelp": "Välj ett område med en QR-kod",
+   "capture.qrNone": "Ingen QR-kod hittades",
+-  "capture.recordingCut": "Klipp",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Fel vid skärminspelning",
+   "capture.recordingKilled": "Inspelningen tvingades avslutas. Videon kan vara skadad.",
+diff --git a/default/i18n/sv/keybindings.json b/default/i18n/sv/keybindings.json
+index 90dbe13f3..1ed811438 100644
+--- a/default/i18n/sv/keybindings.json
++++ b/default/i18n/sv/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Flytta arbetsyta till högra skärm",
+   "Move workspace to up monitor": "Flytta arbetsyta till övre skärm",
+   "Music": "Musik",
+-  "Music TUI": "Musik TUI",
+   "Mute": "Tysta",
+   "Mute microphone": "Tysta mikrofonen",
+   "Network": "Nätverk",
+@@ -108,9 +107,7 @@
+   "Next track": "Nästa spår",
+   "Next window in group": "Nästa fönster i gruppen",
+   "Next workspace": "Nästa arbetsyta",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy-meny",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Öppna aviseringshistorik",
+   "Passwords": "Lösenord",
+   "Pause": "Pausa",
+diff --git a/default/i18n/sw/cli.json b/default/i18n/sw/cli.json
+index bd2b7d7d8..ebaf7ca1c 100644
+--- a/default/i18n/sw/cli.json
++++ b/default/i18n/sw/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "Msimbo wa QR umenakiliwa kwenye ubao wa kunakili",
+   "capture.qrHelp": "Chagua eneo lenye msimbo wa QR",
+   "capture.qrNone": "Hakuna msimbo wa QR uliopatikana",
+-  "capture.recordingCut": "Kata",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Hitilafu ya kurekodi skrini",
+   "capture.recordingKilled": "Mchakato wa kurekodi ulilazimika kusimamishwa kwa nguvu. Video inaweza kuwa imeharibika.",
+diff --git a/default/i18n/sw/keybindings.json b/default/i18n/sw/keybindings.json
+index f33cf86d0..5909340d5 100644
+--- a/default/i18n/sw/keybindings.json
++++ b/default/i18n/sw/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Hamisha eneo la kazi kwenye monita ya kulia",
+   "Move workspace to up monitor": "Hamisha eneo la kazi kwenye monita ya juu",
+   "Music": "Muziki",
+-  "Music TUI": "Muziki TUI",
+   "Mute": "Nyamazisha",
+   "Mute microphone": "Nyamazisha maikrofoni",
+   "Network": "Mtandao",
+@@ -108,9 +107,7 @@
+   "Next track": "Wimbo unaofuata",
+   "Next window in group": "Dirisha linalofuata katika kikundi",
+   "Next workspace": "Eneo la kazi linalofuata",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menyu ya Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Fungua historia ya arifa",
+   "Passwords": "Nywila",
+   "Pause": "Sitisha",
+diff --git a/default/i18n/ta/cli.json b/default/i18n/ta/cli.json
+index cb34a1c60..6105a1dd2 100644
+--- a/default/i18n/ta/cli.json
++++ b/default/i18n/ta/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR குறியீடு கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது",
+   "capture.qrHelp": "QR குறியீடு உள்ள பகுதியைத் தேர்ந்தெடுக்கவும்",
+   "capture.qrNone": "QR குறியீடு எதுவும் இல்லை",
+-  "capture.recordingCut": "வெட்டு",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "திரைப்பதிவு பிழை",
+   "capture.recordingKilled": "பதிவு செயல்முறை வலுக்கட்டாயமாக நிறுத்தப்பட்டது. காணொளி சிதைந்திருக்கலாம்.",
+diff --git a/default/i18n/ta/keybindings.json b/default/i18n/ta/keybindings.json
+index e87cfba45..90c187d89 100644
+--- a/default/i18n/ta/keybindings.json
++++ b/default/i18n/ta/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "பணியிடத்தை வலது திரைக்கு நகர்த்து",
+   "Move workspace to up monitor": "பணியிடத்தை மேல் திரைக்கு நகர்த்து",
+   "Music": "இசை",
+-  "Music TUI": "இசை TUI",
+   "Mute": "ஒலியடக்கு",
+   "Mute microphone": "ஒலிவாங்கியை ஒலியடக்கு",
+   "Network": "பிணையம்",
+@@ -108,9 +107,7 @@
+   "Next track": "அடுத்த பாடல்",
+   "Next window in group": "குழுவில் அடுத்த சாளரம்",
+   "Next workspace": "அடுத்த பணியிடம்",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy மெனு",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "அறிவிப்பு வரலாற்றைத் திற",
+   "Passwords": "கடவுச்சொற்கள்",
+   "Pause": "இடைநிறுத்து",
+diff --git a/default/i18n/th/cli.json b/default/i18n/th/cli.json
+index 8d4e62ada..7dc8b63ff 100644
+--- a/default/i18n/th/cli.json
++++ b/default/i18n/th/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "คัดลอก QR code ไปคลิปบอร์ดแล้ว",
+   "capture.qrHelp": "เลือกพื้นที่ที่มี QR code",
+   "capture.qrNone": "ไม่พบ QR code",
+-  "capture.recordingCut": "ตัด",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "เกิดข้อผิดพลาดในการอัดหน้าจอ",
+   "capture.recordingKilled": "ต้องบังคับปิดโปรเซสอัดวิดีโอ วิดีโออาจเสียหาย",
+diff --git a/default/i18n/th/keybindings.json b/default/i18n/th/keybindings.json
+index c96c2444f..95d157cce 100644
+--- a/default/i18n/th/keybindings.json
++++ b/default/i18n/th/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "ย้ายพื้นที่ทำงานไปจอขวา",
+   "Move workspace to up monitor": "ย้ายพื้นที่ทำงานไปจอบน",
+   "Music": "เพลง",
+-  "Music TUI": "เพลง TUI",
+   "Mute": "ปิดเสียง",
+   "Mute microphone": "ปิดเสียงไมโครโฟน",
+   "Network": "เครือข่าย",
+@@ -108,9 +107,7 @@
+   "Next track": "เพลงถัดไป",
+   "Next window in group": "หน้าต่างถัดไปในกลุ่ม",
+   "Next workspace": "พื้นที่ทำงานถัดไป",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "เมนู Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "เปิดประวัติการแจ้งเตือน",
+   "Passwords": "รหัสผ่าน",
+   "Pause": "หยุดชั่วคราว",
+diff --git a/default/i18n/tr/cli.json b/default/i18n/tr/cli.json
+index 714a321aa..61d8b5cd5 100644
+--- a/default/i18n/tr/cli.json
++++ b/default/i18n/tr/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR kodu panoya kopyalandı",
+   "capture.qrHelp": "QR kodu içeren bir bölge seçin",
+   "capture.qrNone": "QR kodu bulunamadı",
+-  "capture.recordingCut": "Kes",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Ekran kaydı hatası",
+   "capture.recordingKilled": "Kayıt işlemi zorla sonlandırılmak zorunda kaldı. Video bozuk olabilir.",
+diff --git a/default/i18n/tr/keybindings.json b/default/i18n/tr/keybindings.json
+index b4858a1a4..5cf5f0399 100644
+--- a/default/i18n/tr/keybindings.json
++++ b/default/i18n/tr/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Çalışma alanını sağ monitöre taşı",
+   "Move workspace to up monitor": "Çalışma alanını üst monitöre taşı",
+   "Music": "Müzik",
+-  "Music TUI": "Müzik TUI",
+   "Mute": "Sessize al",
+   "Mute microphone": "Mikrofonu sessize al",
+   "Network": "Ağ",
+@@ -108,9 +107,7 @@
+   "Next track": "Sonraki parça",
+   "Next window in group": "Gruptaki sonraki pencere",
+   "Next workspace": "Sonraki çalışma alanı",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy menüsü",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Bildirim geçmişini aç",
+   "Passwords": "Parolalar",
+   "Pause": "Duraklat",
+diff --git a/default/i18n/uk/cli.json b/default/i18n/uk/cli.json
+index 88bbff809..78b24828a 100644
+--- a/default/i18n/uk/cli.json
++++ b/default/i18n/uk/cli.json
+@@ -90,7 +90,6 @@
+   "capture.qrCopied": "QR-код скопійовано до буфера обміну",
+   "capture.qrHelp": "Виберіть ділянку з QR-кодом",
+   "capture.qrNone": "QR-код не знайдено",
+-  "capture.recordingCut": "Вирізати",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Помилка запису екрана",
+   "capture.recordingKilled": "Процес запису довелося примусово завершити. Відео може бути пошкоджене.",
+diff --git a/default/i18n/uk/keybindings.json b/default/i18n/uk/keybindings.json
+index aae058c8d..d4beb0d5e 100644
+--- a/default/i18n/uk/keybindings.json
++++ b/default/i18n/uk/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Перемістити робочий простір на правий монітор",
+   "Move workspace to up monitor": "Перемістити робочий простір на верхній монітор",
+   "Music": "Музика",
+-  "Music TUI": "Музика TUI",
+   "Mute": "Вимкнути звук",
+   "Mute microphone": "Вимкнути мікрофон",
+   "Network": "Мережа",
+@@ -108,9 +107,7 @@
+   "Next track": "Наступний трек",
+   "Next window in group": "Наступне вікно у групі",
+   "Next workspace": "Наступний робочий простір",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Меню Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Відкрити історію сповіщень",
+   "Passwords": "Паролі",
+   "Pause": "Пауза",
+diff --git a/default/i18n/ur/cli.json b/default/i18n/ur/cli.json
+index acd901eb3..669e02b9e 100644
+--- a/default/i18n/ur/cli.json
++++ b/default/i18n/ur/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR کوڈ کلپ بورڈ پر کاپی ہو گیا",
+   "capture.qrHelp": "QR کوڈ والا حصہ منتخب کریں",
+   "capture.qrNone": "کوئی QR کوڈ نہیں ملا",
+-  "capture.recordingCut": "کاٹیں",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "اسکرین ریکارڈنگ خرابی",
+   "capture.recordingKilled": "ریکارڈنگ کو زبردستی بند کرنا پڑا۔ ویڈیو خراب ہو سکتی ہے۔",
+diff --git a/default/i18n/ur/keybindings.json b/default/i18n/ur/keybindings.json
+index 81b6c86db..c02960201 100644
+--- a/default/i18n/ur/keybindings.json
++++ b/default/i18n/ur/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "ورک اسپیس کو دائیں والے مانیٹر میں بھیجیں",
+   "Move workspace to up monitor": "ورک اسپیس کو اوپر والے مانیٹر میں بھیجیں",
+   "Music": "موسیقی",
+-  "Music TUI": "موسیقی TUI",
+   "Mute": "خاموش کریں",
+   "Mute microphone": "مائیکروفون خاموش کریں",
+   "Network": "نیٹ ورک",
+@@ -108,9 +107,7 @@
+   "Next track": "اگلا ٹریک",
+   "Next window in group": "گروپ کی اگلی ونڈو",
+   "Next workspace": "اگلا ورک اسپیس",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy مینو",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "اطلاعات کی تاریخ کھولیں",
+   "Passwords": "پاس ورڈز",
+   "Pause": "روکیں",
+diff --git a/default/i18n/uz/cli.json b/default/i18n/uz/cli.json
+index 6c735404f..bd8b405f1 100644
+--- a/default/i18n/uz/cli.json
++++ b/default/i18n/uz/cli.json
+@@ -88,7 +88,6 @@
+   "capture.qrCopied": "QR kod buferga nusxalandi",
+   "capture.qrHelp": "QR kod bor hududni tanlang",
+   "capture.qrNone": "QR kod topilmadi",
+-  "capture.recordingCut": "Kesish",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Ekran yozuvi xatosi",
+   "capture.recordingKilled": "Yozuv jarayoni majburan toʻxtatildi. Video buzilgan boʻlishi mumkin.",
+diff --git a/default/i18n/uz/keybindings.json b/default/i18n/uz/keybindings.json
+index c2d163e39..e914c6069 100644
+--- a/default/i18n/uz/keybindings.json
++++ b/default/i18n/uz/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Ish maydonini o‘ngdagi monitorga ko‘chirish",
+   "Move workspace to up monitor": "Ish maydonini yuqoridagi monitorga ko‘chirish",
+   "Music": "Musiqa",
+-  "Music TUI": "Musiqa TUI",
+   "Mute": "Ovozni o‘chirish",
+   "Mute microphone": "Mikrofonni o‘chirish",
+   "Network": "Tarmoq",
+@@ -108,9 +107,7 @@
+   "Next track": "Keyingi trek",
+   "Next window in group": "Guruhdagi keyingi oyna",
+   "Next workspace": "Keyingi ish maydoni",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy menyusi",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Bildirishnomalar tarixini ochish",
+   "Passwords": "Parollar",
+   "Pause": "Pauza",
+diff --git a/default/i18n/vi/cli.json b/default/i18n/vi/cli.json
+index 23593e525..ec38ecc01 100644
+--- a/default/i18n/vi/cli.json
++++ b/default/i18n/vi/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "Đã sao chép mã QR vào bảng nhớ tạm",
+   "capture.qrHelp": "Chọn vùng chứa mã QR",
+   "capture.qrNone": "Không tìm thấy mã QR",
+-  "capture.recordingCut": "Cắt",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "Lỗi ghi màn hình",
+   "capture.recordingKilled": "Đã buộc dừng tiến trình ghi. Video có thể bị lỗi.",
+diff --git a/default/i18n/vi/keybindings.json b/default/i18n/vi/keybindings.json
+index f070e7a49..19f5d66be 100644
+--- a/default/i18n/vi/keybindings.json
++++ b/default/i18n/vi/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "Chuyển không gian làm việc tới màn hình bên phải",
+   "Move workspace to up monitor": "Chuyển không gian làm việc tới màn hình bên trên",
+   "Music": "Nhạc",
+-  "Music TUI": "Nhạc TUI",
+   "Mute": "Tắt tiếng",
+   "Mute microphone": "Tắt tiếng micrô",
+   "Network": "Mạng",
+@@ -108,9 +107,7 @@
+   "Next track": "Bài tiếp theo",
+   "Next window in group": "Cửa sổ tiếp theo trong nhóm",
+   "Next workspace": "Không gian làm việc tiếp theo",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Menu Omarchy",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "Mở lịch sử thông báo",
+   "Passwords": "Mật khẩu",
+   "Pause": "Tạm dừng",
+diff --git a/default/i18n/zh-CN/cli.json b/default/i18n/zh-CN/cli.json
+index a407b4cf5..b57dd8a38 100644
+--- a/default/i18n/zh-CN/cli.json
++++ b/default/i18n/zh-CN/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "QR 码已复制到剪贴板",
+   "capture.qrHelp": "选择包含 QR 码的区域",
+   "capture.qrNone": "未找到 QR 码",
+-  "capture.recordingCut": "剪切",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "录屏错误",
+   "capture.recordingKilled": "录制进程必须被强制终止。视频可能已损坏。",
+diff --git a/default/i18n/zh-CN/keybindings.json b/default/i18n/zh-CN/keybindings.json
+index 5b3bb0002..88b66ec6d 100644
+--- a/default/i18n/zh-CN/keybindings.json
++++ b/default/i18n/zh-CN/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "将工作区移至右侧显示器",
+   "Move workspace to up monitor": "将工作区移至上方显示器",
+   "Music": "音乐",
+-  "Music TUI": "音乐 TUI",
+   "Mute": "静音",
+   "Mute microphone": "静音麦克风",
+   "Network": "网络",
+@@ -108,9 +107,7 @@
+   "Next track": "下一首",
+   "Next window in group": "分组中下一个窗口",
+   "Next workspace": "下一个工作区",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy 菜单",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "打开通知历史",
+   "Passwords": "密码",
+   "Pause": "暂停",
+diff --git a/default/i18n/zh-TW/cli.json b/default/i18n/zh-TW/cli.json
+index d43ed5e9d..211ad1bef 100644
+--- a/default/i18n/zh-TW/cli.json
++++ b/default/i18n/zh-TW/cli.json
+@@ -87,7 +87,6 @@
+   "capture.qrCopied": "QR 碼已複製到剪貼簿",
+   "capture.qrHelp": "選取含有 QR 碼的區域",
+   "capture.qrNone": "找不到 QR 碼",
+-  "capture.recordingCut": "剪輯",
+   "capture.recordingDetails": "%1 · %2",
+   "capture.recordingError": "螢幕錄影錯誤",
+   "capture.recordingKilled": "錄影處理程序被迫強制結束，影片可能損毀。",
+diff --git a/default/i18n/zh-TW/keybindings.json b/default/i18n/zh-TW/keybindings.json
+index 834c0879e..9fb9a1394 100644
+--- a/default/i18n/zh-TW/keybindings.json
++++ b/default/i18n/zh-TW/keybindings.json
+@@ -100,7 +100,6 @@
+   "Move workspace to right monitor": "將工作區移至右方顯示器",
+   "Move workspace to up monitor": "將工作區移至上方顯示器",
+   "Music": "音樂",
+-  "Music TUI": "音樂 TUI",
+   "Mute": "靜音",
+   "Mute microphone": "麥克風靜音",
+   "Network": "網路",
+@@ -108,9 +107,7 @@
+   "Next track": "下一首",
+   "Next window in group": "群組中的下一個視窗",
+   "Next workspace": "下一個工作區",
+-  "Obsidian": "Obsidian",
+   "Omarchy menu": "Omarchy 選單",
+-  "Omawrite": "Omawrite",
+   "Open notification history": "開啟通知紀錄",
+   "Passwords": "密碼",
+   "Pause": "暫停",
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index d07f3b238..f936ea0f8 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -156,7 +156,7 @@
+   "trigger.capture.screenrecord.microphone": {"icon":"","label":"With desktop + microphone audio","action":"omarchy-capture-screenrecording --with-desktop-audio --with-microphone-audio"},
+   "trigger.capture.screenrecord.webcam": {"icon":"","label":"With desktop + microphone audio + webcam","when":"omarchy-hw-webcam","action":"omarchy-capture-screenrecording-with-webcam"},
+   "trigger.transcode": {"icon":"󰧸","label":"Transcode","action":"omarchy-transcode"},
+-  "trigger.share": {"icon":"","label":"Share","aliases":["share"]},
++  "trigger.share": {"icon":"","label":"Share","aliases":["share"],"when":"omarchy-cmd-present localsend"},
+   "trigger.hardware": {"icon":"","label":"Hardware","aliases":["hardware","hw"]},
+   "trigger.tests": {"icon":"󰓅","label":"Speed Test"},
+   "trigger.hardware.laptop-display-on": {"icon":"󰛧","label":"Laptop Display On","when":"omarchy-hw-laptop && omarchy-hyprland-toggle-enabled internal-monitor-disable","action":"omarchy-hyprland-monitor-internal toggle"},
+-- 
+2.56.1
+

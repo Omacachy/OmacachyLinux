@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Fetch and verify all pinned upstream repositories (Omarchy and CachyOS).
+#
+# Reads:
+#   profiles/omarchy-pin    pinned commit for omarchy/
+#   profiles/upstreams.tsv  pinned commits for vendor/*
+#
+# Usage: tools/sync-upstreams [--check]
+#
+#   --check   Verify every upstream exists at its pinned commit without mutating
+#   -h,--help Show this help message
+#
+# Examples:
+#   tools/sync-upstreams
+#   tools/sync-upstreams --check
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+check_only=0
+
+usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+while (($#)); do
+  case "$1" in
+    --check) check_only=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+done
+
+say() { printf '\e[32m==>\e[0m %s\n' "$*"; }
+warn() { printf '\e[33mwarning:\e[0m %s\n' "$*" >&2; }
+die() { printf '\e[31mError:\e[0m %s\n' "$*" >&2; exit 1; }
+
+omarchy_url="https://github.com/omacom/omarchy.git"
+omarchy_pin=$(tr -d '[:space:]' <"$root/profiles/omarchy-pin")
+[[ $omarchy_pin =~ ^[0-9a-f]{40}$ ]] || die "profiles/omarchy-pin must contain a 40-char commit SHA"
+
+drift=0
+
+sync_omarchy() {
+  local dir="$root/omarchy"
+  if (( check_only )); then
+    if [[ ! -d "$dir/.git" ]]; then
+      echo "MISSING: omarchy/ (expected commit $omarchy_pin)" >&2
+      drift=1
+      return
+    fi
+    if ! git -C "$dir" rev-parse --verify --quiet "$omarchy_pin^{commit}" >/dev/null; then
+      echo "DRIFT: omarchy/ does not contain pinned commit $omarchy_pin" >&2
+      drift=1
+      return
+    fi
+    echo "OK: omarchy/ has pinned commit ${omarchy_pin:0:12}"
+    return
+  fi
+
+  if [[ ! -d "$dir/.git" ]]; then
+    say "Cloning omarchy/ (blobless partial clone)"
+    git clone --filter=blob:none --no-checkout "$omarchy_url" "$dir"
+    git -C "$dir" fetch --tags origin
+    git -C "$dir" checkout --quiet --detach "$omarchy_pin"
+    return
+  fi
+
+  if ! git -C "$dir" rev-parse --verify --quiet "$omarchy_pin^{commit}" >/dev/null; then
+    say "Fetching pinned omarchy commit ${omarchy_pin:0:12}"
+    git -C "$dir" fetch --tags origin "$omarchy_pin" || git -C "$dir" fetch --tags origin
+    git -C "$dir" rev-parse --verify --quiet "$omarchy_pin^{commit}" >/dev/null ||
+      die "omarchy commit $omarchy_pin not found on origin"
+  fi
+  if [[ -n $(git -C "$dir" status --porcelain) ]]; then
+    warn "omarchy/ has uncommitted changes (leaving working tree untouched)"
+  fi
+}
+
+sync_vendor() {
+  local rel=$1 url=$2 commit=$3 branch=$4
+  local dir="$root/$rel"
+
+  if (( check_only )); then
+    if [[ ! -d "$dir/.git" ]]; then
+      echo "MISSING: $rel (expected $commit)" >&2
+      drift=1
+      return
+    fi
+    local head
+    head=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
+    if [[ $head != "$commit" ]]; then
+      echo "DRIFT: $rel is at ${head:-unknown}, expected $commit" >&2
+      drift=1
+      return
+    fi
+    echo "OK: $rel at ${commit:0:12}"
+    return
+  fi
+
+  local fresh=0
+  if [[ ! -d "$dir/.git" ]]; then
+    say "Cloning $rel at ${commit:0:12}"
+    mkdir -p "$(dirname "$dir")"
+    git clone --filter=blob:none --no-checkout "$url" "$dir"
+    fresh=1
+  fi
+
+  if (( ! fresh )) && [[ -n $(git -C "$dir" status --porcelain) ]]; then
+    die "$rel has uncommitted changes; clean or stash before syncing"
+  fi
+
+  local head
+  head=$(git -C "$dir" rev-parse HEAD 2>/dev/null || true)
+  if [[ $head == "$commit" ]]; then
+    return
+  fi
+
+  if ! git -C "$dir" rev-parse --verify --quiet "$commit^{commit}" >/dev/null; then
+    say "Fetching $rel ($branch / ${commit:0:12})"
+    git -C "$dir" fetch --quiet origin "$commit" 2>/dev/null || git -C "$dir" fetch --quiet origin "$branch"
+  fi
+  git -C "$dir" checkout --quiet --detach "$commit"
+}
+
+sync_omarchy
+
+while IFS=$'\t' read -r rel url commit branch role; do
+  [[ -z $rel || $rel == \#* ]] && continue
+  sync_vendor "$rel" "$url" "$commit" "$branch"
+done <"$root/profiles/upstreams.tsv"
+
+if (( check_only )); then
+  (( drift == 0 )) || die "upstream check failed; run tools/sync-upstreams"
+  say "All upstreams match their pinned commits"
+else
+  say "All upstreams synced"
+fi

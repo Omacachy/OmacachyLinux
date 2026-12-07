@@ -1,0 +1,986 @@
+#!/usr/bin/env bash
+# Install Omacachy from the offline ISO: ask language, keyboard, timezone,
+# user, password, hostname and storage upfront (or read --answers), write the
+# prebuilt Squashfs image (omacachy/rootfs.sfs) with omarchy-image-write,
+# install hardware drivers, set up the user/desktop in parallel with Limine
+# (using a prebuilt generic initramfs), and boot straight to SDDM.
+#
+# Usage: omacachy-offline-install [--answers FILE]
+#
+#   --answers FILE  Install without questions. FILE holds KEY=value lines:
+#                   disk, username, password, timezone, and optionally
+#                   luks_password (defaults to password), language (en),
+#                   keyboard (us), hostname (generated), encrypt (no|yes),
+#                   install (full|free). Nothing is confirmed: for automated
+#                   tests.
+#
+# Examples:
+#   omacachy-offline-install
+#   omacachy-offline-install --answers /root/answers.env
+
+set -euo pipefail
+
+TARGET=/mnt
+LOG=/var/log/omacachy-offline-install.log
+SHARE=/usr/share/omacachy-offline
+FORM_ROOT=$SHARE/omarchy
+ISO_MNT=/run/omacachy-iso
+SFS_MNT=/run/omacachy-sfs
+MIN_DISK_BYTES=$((32 * 1024 ** 3))
+ESP_BYTES=$((4 * 1024 ** 3))
+KERNEL_PARAMS="quiet nowatchdog splash rw"
+CRYPT_NAME=omacachy-root
+ROOT_TYPE=4f68bce3-e8cd-4db1-96e7-fbcaf984b709 # Linux x86-64 root (/), sgdisk's 8304
+PROGRESS=/run/omacachy-progress
+WRITE_PROGRESS=/run/omacachy-write-progress
+USER_GROUPS=wheel,rfkill,sys,users,lp,video,network,storage,audio
+PRELOAD_PID=""
+KEYRING_PID=""
+LUKS_PID=""
+DD_PID=""
+USER_PID=""
+HWCLOCK_PID=""
+DIE_PREFIX="Install failed"
+DIE_HINT="Press Alt+F2 for another console, or run omacachy-offline-install to start over."
+
+answers=""
+encrypt=no
+install_mode=full
+luks_password=""
+language=en
+keyboard=us
+keyboard_input_method=none
+keyboard_xkb_layout=""
+hostname=""
+generated_hostname=""
+while (($#)); do
+  case "$1" in
+    --answers) answers=${2:-}; shift 2 ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "Unknown option: $1 (see --help)" >&2; exit 1 ;;
+  esac
+done
+
+# shellcheck source=/dev/null
+source "$SHARE/lib-tui.sh"
+
+in_target() { run arch-chroot "$TARGET" "$@"; }
+
+# The first screen: the logo in the middle and one line under it. Drawn again
+# when the console changes size while it waits.
+greeter() {
+  local size status top
+  while true; do
+    measure
+    size="$ROWS $COLS"
+    top=$(((ROWS - LOGO_H - 2) / 2))
+    ((top > 0)) || top=1
+    {
+      printf '\e[0m\e[?25l\e[H\e[2J'
+      draw_logo "$top"
+      center $((top + LOGO_H + 2)) 2 "Press Enter to start the install"
+    } >/dev/tty
+    while true; do
+      status=0
+      IFS= read -r -t 0.5 _ </dev/tty || status=$?
+      ((status > 128)) || break 2
+      [[ $(stty size </dev/tty 2>/dev/null) == "$size" ]] || break
+    done
+  done
+  printf '\e[?25h' >/dev/tty
+}
+
+# ---------------------------------------------------------------- payload
+
+# The image and the driver repo sit on the ISO beside the live system, at
+# /run/archiso/bootmnt. Booted with copytoram=y, archiso unmounts the ISO, so
+# then it is mounted again by the UUID the boot loader passed.
+find_payload() {
+  local dir uuid dev
+  for dir in /run/archiso/bootmnt "$ISO_MNT"; do
+    [[ -f $dir/omacachy/rootfs.sfs ]] && { PAYLOAD=$dir/omacachy; return 0; }
+  done
+  uuid=$(sed -n 's/.*archisosearchuuid=\([^ ]*\).*/\1/p' /proc/cmdline)
+  [[ -n $uuid ]] || return 1
+  dev=$(blkid -U "$uuid" 2>/dev/null) || return 1
+  mkdir -p "$ISO_MNT"
+  mount -o ro "$dev" "$ISO_MNT" 2>>"$LOG" || return 1
+  [[ -f $ISO_MNT/omacachy/rootfs.sfs ]] || return 1
+  PAYLOAD=$ISO_MNT/omacachy
+}
+
+# The disk the installer itself runs from, so it is never offered as a
+# target. The mount can sit on a partition, a whole disk (dd'ed ISO) or a
+# device-mapper device (Ventoy maps the ISO from its data partition), so
+# follow the chain down (lsblk -s) to every whole disk under it.
+iso_disks() {
+  local src
+  src=$(findmnt -no SOURCE "$ISO_MNT" 2>/dev/null) || src=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null) || return 0
+  [[ -n $src ]] || return 0
+  lsblk -nspo PATH,TYPE "$src" 2>/dev/null | awk '$2 == "disk" { print $1 }'
+}
+
+preflight() {
+  ((EUID == 0)) || die "run as root"
+  [[ -d /sys/firmware/efi ]] ||
+    die "this PC booted the installer in legacy BIOS mode. Omacachy installs for UEFI only: enable UEFI boot in the firmware settings and boot the USB again."
+  /lib/ld-linux-x86-64.so.2 --help | grep -q 'x86-64-v3 (supported' ||
+    die "this CPU lacks x86-64-v3 (AVX2), which the Omacachy image is built for. CPUs from about 2013 (Intel Haswell) and 2015 (AMD Excavator) on have it."
+  find_payload || die "the Omacachy image (omacachy/rootfs.sfs) is not on this ISO"
+  [[ -f $PAYLOAD/rootfs.sfs.size ]] || die "the image size file (omacachy/rootfs.sfs.size) is missing"
+  [[ -f $PAYLOAD/drivers/omacachy-drivers.db ]] || die "the driver repo (omacachy/drivers) is not on this ISO"
+}
+
+# ---------------------------------------------------------------- questions
+
+# Omarchy's setup form for interactive prompts and --answers validation.
+load_form() {
+  export OMARCHY_PATH=$FORM_ROOT
+  # shellcheck source=/dev/null
+  source "$FORM_ROOT/install/provisioning/setup-form.sh"
+  omarchy_form_use_language "${language:-en}"
+}
+
+ask() {
+  screen
+  "$@"
+}
+
+prompt_hostname() {
+  local status value previous=${generated_hostname:-}
+  if [[ -z ${hostname:-} || $hostname == "$previous" ]]; then
+    omarchy_generate_hostname
+    generated_hostname=$hostname
+  fi
+  while true; do
+    value=$(gum input --value "$hostname" --prompt.foreground="#845DF9" \
+      --prompt "$(omarchy_form_text setupForm.hostnamePrompt)") && status=0 || status=$?
+    ((status == 0)) || return $status
+    if [[ $value =~ $OMARCHY_HOSTNAME_PATTERN ]]; then
+      hostname=$value
+      return 0
+    fi
+    notice "$(omarchy_form_text setupForm.hostnameInvalid)" 2
+  done
+}
+
+ask_form() {
+  local status
+  load_form
+  while true; do
+    status=0
+    ask omarchy_prompt_language || status=$?
+    if ((status != 0)); then
+      confirm_quit
+      continue
+    fi
+    ask omarchy_prompt_keyboard || status=$?
+    if ((status == 0)); then
+      loadkeys "$keyboard" >>"$LOG" 2>&1 || true
+      ask omarchy_prompt_timezone || status=$?
+    fi
+    ((status)) || { ask omarchy_prompt_username || status=$?; }
+    ((status)) || { ask omarchy_prompt_password || status=$?; }
+    ((status)) || { ask prompt_hostname || status=$?; }
+    if ((status == 0)); then
+      screen
+      omarchy_form_review "$PAD_SPACES" && return 0 || status=$?
+    fi
+    ((status == 130)) && confirm_quit
+  done
+}
+
+prompt_luks_password() {
+  local status p1 p2
+  while true; do
+    screen
+    p1=$(gum input --password --prompt.foreground="#845DF9" \
+      --prompt "Encryption password: " --placeholder "Enter disk encryption password") && status=0 || status=$?
+    ((status == 0)) || return $status
+    p2=$(gum input --password --prompt.foreground="#845DF9" \
+      --prompt "Confirm password: " --placeholder "Re-enter disk encryption password") && status=0 || status=$?
+    ((status == 0)) || return $status
+    if [[ -n $p1 && $p1 == "$p2" ]]; then
+      luks_password=$p1
+      return 0
+    elif [[ -z $p1 ]]; then
+      notice "Password cannot be blank" 1
+    else
+      notice "Passwords do not match" 1
+    fi
+  done
+}
+
+confirm_quit() {
+  echo
+  gum confirm --default=false "Quit the installer?" && exit 130 || true
+}
+
+# Disks worth installing to: whole disks, writable, big enough, not the ISO.
+candidate_disks() {
+  local skip name size ro type tran model
+  skip=$(iso_disks | tr '\n' ' ')
+  while IFS=$'\t' read -r name size ro type tran model; do
+    [[ $type == disk && $ro == false ]] || continue
+    [[ $name == /dev/zram* || $name == /dev/loop* || $name == /dev/sr* ]] && continue
+    [[ " $skip " == *" $name "* ]] && continue
+    ((size >= MIN_DISK_BYTES)) || continue
+    printf '%s\t%s\t%s\t%s\n' "$name" "$(numfmt --to=iec --suffix=B "$size")" "${tran:--}" "${model:-}"
+  done < <(lsblk -dbpJ -o NAME,SIZE,RO,TYPE,TRAN,MODEL |
+    jq -r '.blockdevices[] | [.name, .size, (.ro | tostring), .type, (.tran // ""), (.model // "" | gsub("\\s+$"; ""))] | @tsv')
+}
+
+gib() { printf '%d GB' $(($1 / 1000 ** 3)); }
+
+# The largest free region of a GPT disk, in whole MiB: FREE_START and
+# FREE_SIZE in bytes (0 when the disk has no GPT or no free space).
+free_region() {
+  local start size end mib=$((1024 ** 2))
+  FREE_START=0 FREE_SIZE=0
+  [[ $(blkid -p -s PTTYPE -o value "$disk" 2>/dev/null) == gpt ]] || return 0
+  read -r start size < <(parted -ms "$disk" unit B print free </dev/null 2>/dev/null |
+    awk -F: '$NF ~ /free/ { s = $2; z = $4; sub(/B$/, "", s); sub(/B$/, "", z); if (z + 0 > max + 0) { max = z; at = s } }
+      END { print at + 0, max + 0 }') || return 0
+  end=$(((start + size) / mib * mib))
+  start=$(((start + mib - 1) / mib * mib))
+  ((end > start)) || return 0
+  FREE_START=$start FREE_SIZE=$((end - start))
+}
+
+# Where to install: the disk (asked only when there is a choice), encryption,
+# the whole disk or its free space (asked only when there is enough), and a
+# last screen with all of it, which defaults to Back.
+ask_storage() {
+  local disks choice
+  while true; do
+    disks=$(candidate_disks)
+    [[ -n $disks ]] || die "no disk of at least $(gib $MIN_DISK_BYTES) to install to"
+    if [[ $disks == *$'\n'* ]]; then
+      screen
+      choice=$(column -t -s $'\t' <<<"$disks" | gum choose --header "Install Omacachy on which disk?") ||
+        { confirm_quit; continue; }
+      disk=${choice%% *}
+    else
+      disk=${disks%%$'\t'*}
+    fi
+    disk_label=$(awk -F'\t' -v d="$disk" '$1 == d { print $1 "  " $2 "  " $4 }' <<<"$disks")
+
+    screen
+    choice=$(gum choose --header "Encrypt the disk?" \
+      "No encryption" "Encrypt with your password (asked at every start)") || { confirm_quit; continue; }
+    if [[ $choice == No* ]]; then
+      encrypt=no
+      luks_password=""
+    else
+      encrypt=yes
+      prompt_luks_password || { confirm_quit; continue; }
+    fi
+
+    install_mode=full
+    free_region
+    if ((FREE_SIZE >= MIN_DISK_BYTES + ESP_BYTES)); then
+      screen
+      choice=$(gum choose --header "How should Omacachy use $disk?" \
+        "Erase the whole disk" "Use its $(gib "$FREE_SIZE") of free space and keep everything else") ||
+        { confirm_quit; continue; }
+      [[ $choice == Erase* ]] || install_mode=free
+    fi
+
+    confirm_storage && return 0
+  done
+}
+
+confirm_storage() {
+  local where warning status
+  if [[ $install_mode == full ]]; then
+    where="The whole disk"
+    warning="Everything on $disk will be erased. This cannot be undone."
+  else
+    where="$(gib "$FREE_SIZE") of free space"
+    warning="The partitions already on $disk are kept: Omacachy uses only the free space."
+  fi
+  screen
+  printf '%s\t%s\n' "Disk" "$disk_label" "Install to" "$where" \
+    "Encryption" "$([[ $encrypt == yes ]] && echo "On, with your password" || echo "Off")" |
+    gum table -s $'\t' --print --border normal -c "Storage,Choice" | sed "s/^/$PAD_SPACES/"
+  echo
+  gum style --foreground "$([[ $install_mode == full ]] && echo 1 || echo 3)" --padding "0 0 0 $PAD" "$warning"
+  echo
+  gum confirm --default=false --affirmative "Install" --negative "Back" "Install Omacachy?" && return 0 || status=$?
+  ((status == 130)) && confirm_quit
+  return 1
+}
+
+# KEY=value lines, read as data, never sourced.
+read_answers() {
+  load_form
+  parse_answers_file "$answers"
+  language=${language:-en}
+  keyboard=${keyboard:-us}
+  keyboard_input_method=none
+  keyboard_xkb_layout=""
+  luks_password=${luks_password:-${password:-}}
+  [[ -n ${disk:-} && -b $disk ]] || die "answers: disk '${disk:-}' is not a block device"
+  [[ ${username:-} =~ $OMARCHY_USERNAME_PATTERN && ! $username =~ $OMARCHY_RESERVED_USERNAMES ]] ||
+    die "answers: invalid username '${username:-}'"
+  [[ -n ${password:-} ]] || die "answers: password is empty"
+  [[ -e /usr/share/zoneinfo/${timezone:-} ]] || die "answers: unknown timezone '${timezone:-}'"
+  [[ -n ${hostname:-} ]] || omarchy_generate_hostname
+  [[ $hostname =~ $OMARCHY_HOSTNAME_PATTERN ]] || die "answers: invalid hostname '$hostname'"
+  [[ $encrypt == yes || $encrypt == no ]] || die "answers: encrypt is yes or no, not '$encrypt'"
+  [[ $encrypt == no || -n ${luks_password:-} ]] || die "answers: luks_password/password is empty"
+  case $install_mode in
+    full) ;;
+    free)
+      free_region
+      ((FREE_SIZE >= MIN_DISK_BYTES + ESP_BYTES)) || die "answers: $disk has $(gib "$FREE_SIZE") free, too little"
+      ;;
+    *) die "answers: install is full or free, not '$install_mode'" ;;
+  esac
+}
+
+# ---------------------------------------------------------------- install steps
+
+part_path() { [[ $1 =~ [0-9]$ ]] && echo "${1}p$2" || echo "$1$2"; }
+
+release_disk() {
+  umount -R "$TARGET" 2>/dev/null || true
+  cryptsetup close "$CRYPT_NAME" 2>/dev/null || true
+}
+
+# Whole disk: GPT, a 4 GiB EFI system partition at /boot (Limine keeps kernels
+# there, and snapshots' kernels too), and the rest for the image's Btrfs.
+partition_disk() {
+  step 0 "Partitioning $disk"
+  release_disk
+  run wipefs -af "$disk"
+  # One sfdisk call (sgdisk waits a second per call).
+  printf '+ [%s] sfdisk %s (GPT: ESP 4 GiB, root)\n' "$(since_start)" "$disk" >>"$LOG"
+  sfdisk --wipe always --wipe-partitions always -q "$disk" >>"$LOG" 2>&1 <<EOF || die "partitioning $disk failed"
+label: gpt
+start=1MiB, size=4GiB, type=uefi, name="EFI system partition"
+type=$ROOT_TYPE, name="Omacachy"
+EOF
+  run udevadm settle
+  esp=$(part_path "$disk" 1)
+  root=$(part_path "$disk" 2)
+  [[ -b $esp && -b $root ]] || die "partitions $esp and $root did not appear"
+  run wipefs -af "$esp" "$root"
+  [[ $disk != /dev/nvme* ]] || blkdiscard -f "$root" </dev/null >>"$LOG" 2>&1 || true
+  run mkfs.fat -F 32 -n EFI "$esp"
+}
+
+# Free space: the same two partitions, added in the largest free region; the
+# partitions already there are not touched. Omacachy gets an EFI partition of
+# its own, as Omarchy does: another system's (Windows' is often 100 MB) is too
+# small for Limine's kernels and could be rewritten by that system. Limine
+# lists the other system's boot loader (FIND_BOOTLOADERS).
+partition_free() {
+  local ss start esp_start root_start
+  step 0 "Adding partitions to the free space on $disk"
+  release_disk
+  ss=$(blockdev --getss "$disk")
+  esp_start=$((FREE_START / ss))
+  root_start=$(((FREE_START + ESP_BYTES) / ss))
+  printf '+ [%s] sfdisk --append %s (ESP 4 GiB at %d, root at %d, sectors of %d)\n' \
+    "$(since_start)" "$disk" "$esp_start" "$root_start" "$ss" >>"$LOG"
+  sfdisk --append --wipe-partitions always -q "$disk" >>"$LOG" 2>&1 <<EOF || die "adding partitions to $disk failed"
+start=$esp_start, size=$((ESP_BYTES / ss)), type=uefi, name="Omacachy EFI"
+start=$root_start, size=$(((FREE_SIZE - ESP_BYTES) / ss)), type=$ROOT_TYPE, name="Omacachy"
+EOF
+  run udevadm settle
+  esp=$(sfdisk -J "$disk" | jq -r --argjson s "$esp_start" '.partitiontable.partitions[] | select(.start == $s) | .node')
+  root=$(sfdisk -J "$disk" | jq -r --argjson s "$root_start" '.partitiontable.partitions[] | select(.start == $s) | .node')
+  [[ -b $esp && -b $root ]] || die "the new partitions on $disk did not appear"
+  run wipefs -af "$esp" "$root"
+  [[ $disk != /dev/nvme* ]] || blkdiscard -f "$root" </dev/null >>"$LOG" 2>&1 || true
+  run mkfs.fat -F 32 -n OMACACHY "$esp"
+}
+
+# LUKS2 on the root partition, with the user's password, as Omarchy does; the
+# image is then written into it. Otherwise the image goes straight on the
+# partition.
+#
+# The password's keyslot is argon2id tuned to take about 2 s, and making it
+# benchmarks first: 15 s or more, which would hold up the image write. So the
+# header is made with a volume key of this install's own and a throwaway
+# keyslot (a random 32-byte passphrase, so its cheap derivation does not
+# matter), the device is opened with the volume key, and the password's
+# keyslot is added in the background while the image is written. Then the
+# throwaway keyslot is destroyed and the password is checked; finish_encryption
+# waits for that. The end state is one keyslot, the password's.
+CRYPT_TMP=/run/omacachy-luks
+setup_encryption() {
+  rootdev=$root
+  [[ $encrypt == yes ]] || return 0
+  step 2 "Encrypting the disk"
+  rm -rf "$CRYPT_TMP"
+  (umask 077 && mkdir "$CRYPT_TMP")
+  head -c 64 /dev/urandom >"$CRYPT_TMP/volume-key"
+  head -c 32 /dev/urandom >"$CRYPT_TMP/throwaway"
+  printf '%s' "$luks_password" >"$CRYPT_TMP/password"
+  run cryptsetup luksFormat --type luks2 --batch-mode --label "$CRYPT_NAME" --key-size 512 \
+    --volume-key-file "$CRYPT_TMP/volume-key" --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
+    --key-file "$CRYPT_TMP/throwaway" "$root"
+  run cryptsetup open --volume-key-file "$CRYPT_TMP/volume-key" "$root" "$CRYPT_NAME"
+  LUKS_UUID=$(cryptsetup luksUUID "$root")
+  rootdev=/dev/mapper/$CRYPT_NAME
+  printf '+ [%s] cryptsetup luksAddKey (password, argon2id); luksKillSlot 0; open --test-passphrase (in the background)\n' \
+    "$(since_start)" >>"$LOG"
+  {
+    cryptsetup luksAddKey --batch-mode --pbkdf argon2id --volume-key-file "$CRYPT_TMP/volume-key" \
+      "$root" "$CRYPT_TMP/password" &&
+      cryptsetup luksKillSlot --batch-mode "$root" 0 &&
+      cryptsetup open --test-passphrase --key-file "$CRYPT_TMP/password" "$root"
+  } </dev/null >"$LOG.luks" 2>&1 &
+  LUKS_PID=$!
+}
+
+finish_encryption() {
+  local status=0 slots
+  [[ $encrypt == yes ]] || return 0
+  step 98 "Securing the encryption key"
+  wait "$LUKS_PID" || status=$?
+  cat "$LOG.luks" >>"$LOG"
+  rm -f "$LOG.luks"
+  shred -u "$CRYPT_TMP"/* 2>/dev/null || true
+  rm -rf "$CRYPT_TMP"
+  printf '+ [%s] password keyslot ready (status %d)\n' "$(since_start)" "$status" >>"$LOG"
+  ((status == 0)) || die "could not add the password to the encrypted disk (status $status)"
+  slots=$(cryptsetup luksDump --dump-json-metadata "$root" | jq -r '.keyslots | keys | join(" ")')
+  [[ $slots != 0 && $slots != *" "* ]] || die "the encrypted disk has keyslots '$slots', not only the password's"
+}
+
+unmount_sfs() {
+  if mountpoint -q "$SFS_MNT" 2>/dev/null; then
+    umount "$SFS_MNT" 2>/dev/null || true
+  fi
+  rmdir "$SFS_MNT" 2>/dev/null || true
+}
+
+cleanup() {
+  local pid
+  stop_progress
+  for pid in "${KEYRING_PID:-}" "${LUKS_PID:-}" "${DD_PID:-}" "${USER_PID:-}" "${HWCLOCK_PID:-}"; do
+    [[ -n $pid ]] || continue
+    kill "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+  done
+  if [[ -n ${PRELOAD_PID:-} ]]; then
+    kill -TERM -- -"$PRELOAD_PID" 2>/dev/null || kill "$PRELOAD_PID" 2>/dev/null || true
+    wait "$PRELOAD_PID" 2>/dev/null || true
+  fi
+  exec 8<&- 2>/dev/null || true
+  mountpoint -q "$TARGET/usr/bin/mkinitcpio" 2>/dev/null && umount "$TARGET/usr/bin/mkinitcpio" 2>/dev/null || true
+  unmount_sfs
+  gpgconf --homedir "$GNUPG_BUILD" --kill all 2>/dev/null || true
+  rm -rf "$GNUPG_BUILD" "$TARGET/var/tmp/.omacachy-pw" "$LOG.keyring" "$LOG.luks" "$LOG.preload" "$LOG.user" "$LOG.hwclock"
+}
+
+# Warm installer binaries and, when MemAvailable allows, read this machine's
+# hardware driver packages first, then rootfs.sfs and remaining drivers into
+# Linux page cache while the user fills out the forms. omarchy-image-write
+# probes page residency with mincore() and decodes cached frames in parallel
+# with zero USB reads during write_image.
+preload_vendor_globs() {
+  local vendors
+  vendors=$(cat /sys/bus/pci/devices/*/vendor 2>/dev/null | sort -u || true)
+  printf '%s\n' "*cachyos-drm-awaiter*.pkg.tar.zst"
+  if grep -qx '0x10de' <<<"$vendors"; then
+    printf '%s\n' "*nvidia*.pkg.tar.zst" "*egl-wayland*.pkg.tar.zst" "*vulkan-icd-loader*.pkg.tar.zst"
+  fi
+  if grep -qx '0x8086' <<<"$vendors"; then
+    printf '%s\n' "*intel*.pkg.tar.zst" "*mesa*.pkg.tar.zst" "*vpl-gpu-rt*.pkg.tar.zst" "*gst-plugin-va*.pkg.tar.zst"
+  fi
+  if grep -qx '0x1002' <<<"$vendors"; then
+    printf '%s\n' "*amd*.pkg.tar.zst" "*radeon*.pkg.tar.zst" "*mesa*.pkg.tar.zst" "*gst-plugin-va*.pkg.tar.zst"
+  fi
+  if grep -qx '0x14e4' <<<"$vendors"; then
+    printf '%s\n' "*broadcom*.pkg.tar.zst"
+  fi
+  if grep -qE '^(0x1234|0x1af4)$' <<<"$vendors"; then
+    printf '%s\n' "*qemu*.pkg.tar.zst" "*spice-vdagent*.pkg.tar.zst" "*virtio*.pkg.tar.zst" "*gtkmm3*.pkg.tar.zst"
+  fi
+}
+
+start_preload() {
+  local avail_kb half_kb headroom_kb budget_kb sfs_kb size_kb pkg bin path globs
+  avail_kb=$(awk '/^MemAvailable:/ { print $2; exit }' /proc/meminfo)
+  [[ -n ${avail_kb:-} ]] || return 0
+  ((avail_kb > 2097152)) || return 0
+
+  for bin in omarchy-image-write cryptsetup parted sfdisk wipefs mkfs.fat mkfs.btrfs \
+    btrfs btrfstune snapper chwd limine limine-install limine-mkinitcpio pacman \
+    pacman-key arch-chroot systemd-firstboot systemd-machine-id-setup useradd \
+    chpasswd runuser hwclock unshare findmnt lsblk blkid; do
+    path=$(command -v "$bin" 2>/dev/null) || continue
+    cat -- "$path" >/dev/null 2>&1 || true
+  done
+  cat "$PAYLOAD/drivers/omacachy-drivers.db" >/dev/null 2>&1 || true
+
+  half_kb=$((avail_kb / 2))
+  headroom_kb=$((avail_kb - 2097152))
+  budget_kb=$((headroom_kb > half_kb ? headroom_kb : half_kb))
+  sfs_kb=$(du -k -- "$PAYLOAD/rootfs.sfs" | cut -f1)
+  globs=$(preload_vendor_globs | awk '!seen[$0]++' | tr '\n' ' ')
+
+  printf '+ [%s] warming hardware drivers then rootfs.sfs (%d MiB, budget %d MiB)\n' \
+    "$(since_start)" $((sfs_kb / 1024)) $((budget_kb / 1024)) >>"$LOG"
+  setsid bash -c '
+    spent_kb=0 budget_kb=$1 payload=$2 sfs_kb=$3 globs=$4
+    declare -A warmed=()
+    shopt -s nullglob
+    for pat in $globs; do
+      for pkg in "$payload"/drivers/$pat; do
+        [[ -n ${warmed[$pkg]:-} ]] && continue
+        [[ $pat == *nvidia* && ($pkg == *-470xx-* || $pkg == *-580xx-*) ]] && continue
+        size_kb=$(du -k -- "$pkg" | cut -f1)
+        ((spent_kb + size_kb > budget_kb)) && continue
+        cat -- "$pkg" >/dev/null 2>&1 || true
+        warmed[$pkg]=1
+        spent_kb=$((spent_kb + size_kb))
+      done
+    done
+    if ((spent_kb + sfs_kb <= budget_kb)); then
+      cat -- "$payload/rootfs.sfs" >/dev/null 2>&1 || exit 0
+      spent_kb=$((spent_kb + sfs_kb))
+    fi
+    while read -r size_kb pkg; do
+      [[ -n ${warmed[$pkg]:-} ]] && continue
+      ((spent_kb + size_kb > budget_kb)) && continue
+      cat -- "$pkg" >/dev/null 2>&1 || true
+      spent_kb=$((spent_kb + size_kb))
+    done < <(du -k "$payload"/drivers/*.pkg.tar.zst 2>/dev/null | sort -rn)
+  ' _ "$budget_kb" "$PAYLOAD" "$sfs_kb" "$globs" </dev/null >"$LOG.preload" 2>&1 &
+  PRELOAD_PID=$!
+}
+
+# The image is a sealed 256 KiB zstd Squashfs carrying a shrunk, fstrim'd Btrfs
+# filesystem with CachyOS's subvolumes. omarchy-image-write writes cached frames
+# first across all CPU cores via O_DIRECT, skips zero blocks, and falls back
+# cleanly to sparse dd if it declines (exit 2). Hold an exclusive whole-disk
+# flock across the write and btrfstune -f -m so systemd-udevd waits until the
+# new FSID is on disk before probing partitions.
+SUBVOLUMES=(home:@home root:@root srv:@srv var/cache:@cache var/tmp:@tmp var/log:@log)
+write_image() {
+  local sfs_size fs_size part_size status=0 pos
+  sfs_size=$(stat -c %s "$PAYLOAD/rootfs.sfs")
+  fs_size=$(<"$PAYLOAD/rootfs.sfs.size")
+  part_size=$(blockdev --getsize64 "$rootdev")
+  ((part_size >= fs_size)) || die "the partition ($part_size bytes) is smaller than the image ($fs_size bytes)"
+
+  if [[ -n ${PRELOAD_PID:-} ]]; then
+    if kill -0 "$PRELOAD_PID" 2>/dev/null; then
+      kill -TERM -- -"$PRELOAD_PID" 2>/dev/null || kill "$PRELOAD_PID" 2>/dev/null || true
+    fi
+    wait "$PRELOAD_PID" 2>/dev/null || true
+    PRELOAD_PID=""
+    rm -f "$LOG.preload"
+  fi
+
+  step 3-60 "Writing Omacachy to the disk"
+  : >"$WRITE_PROGRESS"
+  exec 8<"$disk"
+  flock -x 8
+
+  printf '+ [%s] omarchy-image-write write-squashfs %s (%s) -> %s\n' \
+    "$(since_start)" "$PAYLOAD/rootfs.sfs" "$(numfmt --to=iec "$sfs_size")" "$rootdev" >>"$LOG"
+  OMARCHY_IMAGE_WRITE_PROGRESS="$WRITE_PROGRESS" \
+    omarchy-image-write write-squashfs "$PAYLOAD/rootfs.sfs" "$rootdev" </dev/null >>"$LOG" 2>&1 || status=$?
+
+  if ((status == 2)); then
+    printf '+ [%s] omarchy-image-write refused (exit 2), falling back to sparse dd\n' "$(since_start)" >>"$LOG"
+    status=0
+    mkdir -p "$SFS_MNT"
+    mount -t squashfs -o loop,ro "$PAYLOAD/rootfs.sfs" "$SFS_MNT" >>"$LOG" 2>&1 ||
+      die "could not mount $PAYLOAD/rootfs.sfs for fallback copy"
+    dd if="$SFS_MNT/rootfs.img" of="$rootdev" bs=2M iflag=fullblock conv=sparse,fsync oflag=direct status=none 2>>"$LOG" &
+    DD_PID=$!
+    while kill -0 "$DD_PID" 2>/dev/null; do
+      pos=$(awk '/^pos:/ { print $2; exit }' "/proc/$DD_PID/fdinfo/0" 2>/dev/null || echo 0)
+      pos=${pos:-0}
+      echo "$pos $fs_size" >>"$WRITE_PROGRESS"
+      sleep 0.25
+    done
+    wait "$DD_PID" || status=$?
+    DD_PID=""
+    unmount_sfs
+  fi
+  ((status == 0)) || { flock -u 8; exec 8<&-; die "writing the image failed (status $status)"; }
+  echo "100 100" >>"$WRITE_PROGRESS"
+
+  run btrfstune -f -m "$rootdev"
+  flock -u 8
+  exec 8<&-
+  run udevadm settle
+  # CachyOS's mount.conf: compress=zstd, zstd:1 on NVMe (for what is written later).
+  btrfs_opts=defaults,noatime,compress=zstd
+  [[ $disk == /dev/nvme* ]] && btrfs_opts=defaults,noatime,compress=zstd:1
+  run mount -t btrfs -o "$btrfs_opts" "$rootdev" "$TARGET"
+  run btrfs filesystem resize max "$TARGET"
+  [[ -x $TARGET/@/usr/bin/pacman ]] || die "the image did not arrive"
+  run umount "$TARGET"
+}
+
+mount_target() {
+  local entry
+  run mount -t btrfs -o "subvol=/@,$btrfs_opts" "$rootdev" "$TARGET"
+  for entry in "${SUBVOLUMES[@]}"; do
+    run mount -t btrfs -o "subvol=/${entry#*:},$btrfs_opts" "$rootdev" "$TARGET/${entry%%:*}"
+  done
+}
+
+# The image's /boot (microcode images) goes onto the ESP, which is FAT and
+# takes no owners or modes, so it is copied, not moved.
+place_boot() {
+  run mv "$TARGET/boot" "$TARGET/boot.image"
+  run mkdir -m 0755 "$TARGET/boot"
+  run mount -t vfat -o umask=0077 "$esp" "$TARGET/boot"
+  run cp -rT --no-preserve=mode,ownership "$TARGET/boot.image" "$TARGET/boot"
+  run rm -rf "$TARGET/boot.image"
+}
+
+write_fstab() {
+  local esp_uuid root_uuid mountpoint
+  esp_uuid=$(blkid -p -s UUID -o value "$esp")
+  root_uuid=$(blkid -p -s UUID -o value "$rootdev")
+  {
+    echo "# /etc/fstab: static file system information."
+    echo "#"
+    echo "# <file system>             <mount point>  <type>  <options>  <dump>  <pass>"
+    printf '%-41s %-14s %-7s %s 0 2\n' "UUID=$esp_uuid" /boot vfat defaults,umask=0077
+    for mountpoint in /:@ /home:@home /root:@root /srv:@srv /var/cache:@cache /var/tmp:@tmp /var/log:@log; do
+      printf '%-41s %-14s %-7s %s 0 0\n' "UUID=$root_uuid" "${mountpoint%%:*}" btrfs "subvol=/${mountpoint#*:},$btrfs_opts"
+    done
+  } >"$TARGET/etc/fstab"
+  ROOT_UUID=$root_uuid
+}
+
+# The keyring takes seconds and only pacman needs it (chwd, then first boot),
+# so the live system makes it while the user answers storage questions or while
+# the image is written. It goes into the target before chwd runs.
+GNUPG_BUILD=/run/omacachy-gnupg
+start_keyring() {
+  rm -rf "$GNUPG_BUILD"
+  printf '+ [%s] pacman-key --init; pacman-key --populate (in the background)\n' "$(since_start)" >>"$LOG"
+  {
+    pacman-key --gpgdir "$GNUPG_BUILD" --init &&
+      pacman-key --gpgdir "$GNUPG_BUILD" --populate-from "$SHARE/keyrings" --populate &&
+      gpgconf --homedir "$GNUPG_BUILD" --kill all
+  } </dev/null >"$LOG.keyring" 2>&1 &
+  KEYRING_PID=$!
+}
+
+wait_keyring() {
+  local status=0
+  step 66 "Initializing the package keyring"
+  wait "$KEYRING_PID" || status=$?
+  KEYRING_PID=""
+  cat "$LOG.keyring" >>"$LOG"
+  rm -f "$LOG.keyring"
+  printf '+ [%s] keyring ready (status %d)\n' "$(since_start)" "$status" >>"$LOG"
+  ((status == 0)) || die "the package keyring could not be set up (status $status)"
+  find "$GNUPG_BUILD" -type s -delete
+  run rm -rf "$TARGET/etc/pacman.d/gnupg"
+  run cp -a "$GNUPG_BUILD" "$TARGET/etc/pacman.d/gnupg"
+  run rm -rf "$GNUPG_BUILD"
+}
+
+# chwd picks this machine's drivers, as in Calamares, from the driver repo on
+# the ISO instead of the mirrors.
+#
+# The initramfs is built once, at the end (install_bootloader). Here its
+# builders and mid-install snapshot hooks are masked (HookDir replaces
+# /etc/pacman.d/hooks, and /dev/null links mask /usr/share/libalpm/hooks);
+# first_snapshot takes the single installation snapshot once setup completes.
+DRIVER_HOOKS=(90-mkinitcpio-install.hook 60-mkinitcpio-remove.hook 80-limine-efi-deploy.hook
+  60-limine-mkinitcpio-remove-pre.hook 90-limine-mkinitcpio-remove-post.hook
+  05-snap-pac-pre.hook zz-snap-pac-post.hook 10-limine-snapper-lock.hook
+  cachyos-plymouth-initramfs.hook)
+install_drivers() {
+  local status hook bin repo=/var/cache/omacachy-drivers conf=/etc/omacachy-drivers.conf hooks=/etc/omacachy-drivers-hooks
+  step 68 "Installing drivers for this hardware"
+  run mkdir -p "$TARGET$repo" "$TARGET$hooks"
+  run mount --bind -o ro "$PAYLOAD/drivers" "$TARGET$repo"
+  for hook in "${DRIVER_HOOKS[@]}"; do
+    ln -sf /dev/null "$TARGET$hooks/$hook"
+  done
+  for bin in /usr/local/bin/mkinitcpio /usr/bin/mkinitcpio; do
+    [[ -e $TARGET$bin ]] && run mount --bind "$TARGET/usr/bin/true" "$TARGET$bin"
+  done
+  cat >"$TARGET$conf" <<EOF
+[options]
+Architecture = auto
+SigLevel = Required DatabaseOptional
+LocalFileSigLevel = Optional
+HookDir = $hooks/
+
+[omacachy-drivers]
+Server = file://$repo
+EOF
+  printf '+ [%s] chwd --autoconfigure\n' "$(since_start)" >>"$LOG"
+  status=0
+  arch-chroot "$TARGET" chwd --autoconfigure --pmconfig "$conf" </dev/null >>"$LOG" 2>&1 || status=$?
+  for bin in /usr/local/bin/mkinitcpio /usr/bin/mkinitcpio; do
+    mountpoint -q "$TARGET$bin" && run umount "$TARGET$bin"
+  done
+  ((status == 0)) || die "chwd could not install the drivers (status $status)"
+  run umount "$TARGET$repo"
+  run rmdir "$TARGET$repo"
+  run rm -rf "$TARGET$conf" "$TARGET$hooks" "$TARGET/var/lib/pacman/sync/omacachy-drivers.db"
+  find "$TARGET/var/cache/pacman/pkg" -mindepth 1 -delete 2>>"$LOG" || true
+}
+
+# What the Calamares bootloader module and bootloader-post-setup write for
+# Limine. Written before chwd runs, which installs kernel modules. An
+# encrypted root adds systemd's unlock (sd-encrypt, after the splash, which
+# asks for the password) and names the LUKS partition on the command line.
+write_boot_config() {
+  local machine_id cmdline splash=/usr/share/wallpapers/cachyos-wallpapers/limine-splash.png
+  machine_id=$(<"$TARGET/etc/machine-id")
+  cmdline="$KERNEL_PARAMS rootflags=subvol=/@ root=UUID=$ROOT_UUID"
+  if [[ $encrypt == yes ]]; then
+    cmdline="rd.luks.name=$LUKS_UUID=$CRYPT_NAME $cmdline"
+    run sed -i '/^HOOKS=/ s/ filesystems/ sd-encrypt filesystems/' "$TARGET/etc/mkinitcpio.conf"
+    grep -q '^HOOKS=.*sd-encrypt filesystems' "$TARGET/etc/mkinitcpio.conf" ||
+      die "could not add sd-encrypt to the initramfs hooks"
+  fi
+  cat >"$TARGET/etc/default/limine" <<EOF
+ESP_PATH="/boot"
+KERNEL_CMDLINE[default]+="$cmdline"
+BOOT_ORDER="*, *lts, *fallback, Snapshots"
+EOF
+  {
+    printf 'timeout: 5\ndefault_entry: 2\nremember_last_entry: yes\n\n'
+    if [[ -f $TARGET$splash ]]; then
+      cp "$TARGET$splash" "$TARGET/boot/"
+      printf '%s\n' "# CachyOS Limine theme" \
+        "term_palette: 1e1e2e;f38ba8;a6e3a1;f9e2af;89b4fa;f5c2e7;94e2d5;cdd6f4" \
+        "term_palette_bright: 585b70;f38ba8;a6e3a1;f9e2af;89b4fa;f5c2e7;94e2d5;cdd6f4" \
+        "term_background: ffffffff" "term_foreground: cdd6f4" \
+        "term_background_bright: ffffffff" "term_foreground_bright: cdd6f4" \
+        "interface_branding:" "wallpaper: boot():/${splash##*/}" ""
+    fi
+    printf 'comment: machine-id=%s\n/+CachyOS\n' "$machine_id"
+  } >"$TARGET/boot/limine.conf"
+}
+
+# Install Limine using the generic initramfs images prebuilt into the image
+# (iso-offline/image-setup) so install time skips mkinitcpio unless an
+# encrypted install chose a non-US keyboard (whose early unlock keymap differs).
+install_bootloader() {
+  local kver generic="$TARGET/usr/share/omacachy-offline/generic-initramfs"
+  step 85 "Installing the Limine boot loader"
+  in_target limine-install
+  run mkdir -p "$TARGET$PREBUILT"
+  if [[ $encrypt != yes || $keyboard == us ]]; then
+    for kver in "$TARGET"/usr/lib/modules/*/; do
+      kver=$(basename "$kver")
+      [[ -f $TARGET/usr/lib/modules/$kver/vmlinuz ]] || continue
+      [[ -f $generic/$kver ]] || die "prebuilt generic initramfs missing for $kver (rebuild the offline image)"
+      run mv "$generic/$kver" "$TARGET$PREBUILT/$kver"
+    done
+  fi
+  run rm -rf "$generic"
+  install_limine_initramfs
+}
+
+start_hwclock() {
+  printf '+ [%s] hwclock --systohc --utc (in the background)\n' "$(since_start)" >>"$LOG"
+  hwclock --systohc --utc </dev/null >"$LOG.hwclock" 2>&1 &
+  HWCLOCK_PID=$!
+}
+
+wait_hwclock() {
+  local status=0
+  [[ -n ${HWCLOCK_PID:-} ]] || return 0
+  wait "$HWCLOCK_PID" || status=$?
+  HWCLOCK_PID=""
+  [[ -s $LOG.hwclock ]] && cat "$LOG.hwclock" >>"$LOG"
+  rm -f "$LOG.hwclock"
+  ((status == 0)) || die "hwclock --systohc exited with status $status"
+}
+
+configure_system() {
+  local layout variant options kmscon_sh="$FORM_ROOT/install/provisioning/kmscon.sh"
+  step 64 "Setting up hostname, time, language and keyboard"
+  printf '%s\n' "$hostname" >"$TARGET/etc/hostname"
+  printf '127.0.0.1\tlocalhost\n::1\t\tlocalhost\n127.0.1.1\t%s.localdomain\t%s\n' \
+    "$hostname" "$hostname" >"$TARGET/etc/hosts"
+  run ln -sf "/usr/share/zoneinfo/$timezone" "$TARGET/etc/localtime"
+
+  mkdir -p "$TARGET/etc/omarchy"
+  if [[ $language != en ]]; then
+    if in_target omarchy-locale-generate "$language"; then
+      printf '%s\n' "$language" >"$TARGET/etc/omarchy/language"
+    else
+      printf 'No locale for %s: the desktop stays in English\n' "$language" >>"$LOG"
+    fi
+  fi
+
+  run systemd-firstboot --root="$TARGET" --keymap="$keyboard" --force
+  if ! grep -q '^XKBLAYOUT=.' "$TARGET/etc/vconsole.conf" && [[ -r $kmscon_sh ]]; then
+    # shellcheck source=/dev/null
+    source <(sed -n '/^omarchy_keymap_xkb_extra() {/,/^}/p' "$kmscon_sh")
+    if read -r layout variant options < <(omarchy_keymap_xkb_extra "$keyboard"); then
+      [[ $options != "-" ]] || options=""
+      {
+        printf 'XKBLAYOUT=%s\nXKBMODEL=pc105\n' "$layout"
+        [[ $variant == "-" ]] || printf 'XKBVARIANT=%s\n' "$variant"
+        printf 'XKBOPTIONS=terminate:ctrl_alt_bksp%s\n' "${options:+,$options}"
+      } >>"$TARGET/etc/vconsole.conf"
+    fi
+  fi
+  if declare -F omarchy_persist_input_selection >/dev/null; then
+    omarchy_persist_input_selection "$TARGET" || true
+  fi
+}
+
+# Create the user and configure the Omarchy desktop inside a private mount
+# namespace so its chroot mounts never contend with chwd or limine running in
+# parallel; neither pacman nor /boot is touched here.
+start_user_setup() {
+  printf '+ [%s] creating %s and setting up desktop (in parallel)\n' "$(since_start)" "$username" >>"$LOG"
+  (
+    umask 077
+    printf '%s' "$password" >"$TARGET/var/tmp/.omacachy-pw"
+  )
+  unshare --mount --propagation private arch-chroot "$TARGET" /bin/bash -euo pipefail -s "$username" "$USER_GROUPS" <<'EOF' >"$LOG.user" 2>&1 &
+user=$1
+groups=$2
+pw=$(</var/tmp/.omacachy-pw)
+rm -f /var/tmp/.omacachy-pw
+useradd -M -G "$groups" -s /bin/bash -c "$user" "$user"
+uid=$(awk -F: -v u="$user" '$1 == u { print $3; exit }' /etc/passwd)
+gid=$(awk -F: -v u="$user" '$1 == u { print $4; exit }' /etc/passwd)
+# Btrfs reflinks clone /etc/skel across @ -> @home without copying data blocks.
+cp -a --reflink=auto /etc/skel "/home/$user"
+chmod 0700 "/home/$user"
+chown -R "$uid:$gid" "/home/$user"
+printf '%s:%s\n' "$user" "$pw" | chpasswd
+hash=$(awk -F: -v u="$user" '$1 == u { print $2; exit }' /etc/shadow)
+printf 'root:%s\n' "$hash" | chpasswd -e
+printf '%%wheel ALL=(ALL:ALL) ALL\n' >/etc/sudoers.d/10-installer
+chmod 0440 /etc/sudoers.d/10-installer
+/usr/bin/omacachy-apply-desktop --user "$user"
+runuser -u "$user" -- env HOME="/home/$user" /usr/bin/omacachy-setup-fish
+chsh -s /bin/fish "$user"
+EOF
+  USER_PID=$!
+}
+
+wait_user_setup() {
+  local status=0
+  [[ -n ${USER_PID:-} ]] || return 0
+  step 92 "Finalizing user and desktop setup"
+  wait "$USER_PID" || status=$?
+  USER_PID=""
+  [[ -s $LOG.user ]] && cat "$LOG.user" >>"$LOG"
+  rm -f "$LOG.user" "$TARGET/var/tmp/.omacachy-pw"
+  printf '+ [%s] user and desktop ready (status %d)\n' "$(since_start)" "$status" >>"$LOG"
+  ((status == 0)) || die "user and desktop setup failed (status $status)"
+}
+
+finalize_repo_config() {
+  step 95 "Configuring package repositories"
+  if ! grep -q '^Server = https://github.com/Omacachy/OmacachyLinux/releases/download/repo-' "$TARGET/etc/pacman.conf"; then
+    sed -i '/^\[omacachy\]$/,/^\[/ s|^Server = file:///var/cache/omacachy-repo$|Server = https://github.com/Omacachy/OmacachyLinux/releases/download/repo-$arch\n&|' \
+      "$TARGET/etc/pacman.conf"
+  fi
+  grep -q '^Server = https://github.com/Omacachy/OmacachyLinux/releases/download/repo-' "$TARGET/etc/pacman.conf" ||
+    die "couldn't add the hosted [omacachy] Server"
+  in_target /usr/lib/omacachy/omacachy-repo-fallback
+  run rm -f "$TARGET/var/lib/pacman/sync/omacachy.db" "$TARGET/var/lib/pacman/sync/omacachy.db.sig"
+}
+
+# cachyos-snapper-support creates its snapper config when it is installed,
+# which needs / to be a Btrfs subvolume: true on the target, not in the image
+# build. So the target gets it here, before chwd's transaction, as Calamares has.
+setup_snapper() {
+  [[ -f $TARGET/etc/snapper/config-templates/cachyos-root ]] || return 0
+  step 62 "Setting up snapper"
+  [[ -d $TARGET/.snapshots ]] && ! btrfs subvolume show "$TARGET/.snapshots" &>/dev/null && run rmdir "$TARGET/.snapshots"
+  in_target snapper --no-dbus -c root create-config --template cachyos-root /
+}
+
+# CachyOS's btrfs-installation-snapshot: the fresh install, marked important.
+first_snapshot() {
+  local snap
+  [[ -f $TARGET/etc/snapper/configs/root ]] || return 0
+  step 97 "Taking the installation snapshot"
+  snap=$(arch-chroot "$TARGET" </dev/null snapper --no-dbus -c root create --print-number \
+    --description "Fresh CachyOS Installation" --userdata "important=yes" 2>>"$LOG") ||
+    die "snapper could not take the installation snapshot"
+  mkdir -p "$TARGET/etc/cachyos"
+  printf '%s\n' "$snap" >"$TARGET/etc/cachyos/installation-snapshot"
+}
+
+# The logo in the middle once more, with the time the install took.
+finish() {
+  local took top
+  took=$(printf '%d:%02d' $((SECONDS / 60)) $((SECONDS % 60)))
+  step 99 "Finishing"
+  printf '==> [%s] Installed in %d min %d s\n' "$took" $((SECONDS / 60)) $((SECONDS % 60)) >>"$LOG"
+  cp "$LOG" "$TARGET/var/log/omacachy-offline-install.log"
+  sync
+  umount -R "$TARGET" >>"$LOG" 2>&1 || true
+  [[ $encrypt == yes ]] && { cryptsetup close "$CRYPT_NAME" >>"$LOG" 2>&1 || true; }
+  stop_progress
+  measure
+  top=$(((ROWS - LOGO_H - 4) / 2))
+  ((top > 0)) || top=1
+  {
+    printf '\e[0m\e[?25l\e[H\e[2J'
+    draw_logo "$top"
+    center $((top + LOGO_H + 2)) "1;32" "Omacachy is installed in $took"
+    center $((top + LOGO_H + 4)) 2 "Remove the USB stick, then press Enter to restart"
+  } >/dev/tty
+  echo "DONE" >>"$LOG"
+  [[ -z $answers ]] || return 0
+  read -r _ </dev/tty
+  systemctl reboot
+}
+
+# ---------------------------------------------------------------- main
+
+: >"$LOG"
+setfont ter-v22b 2>/dev/null || true
+# Kernel messages (mount probing, module loads) would scroll over the screens.
+dmesg -n 3 2>/dev/null || true
+trap 'cleanup' EXIT
+preflight
+start_keyring
+if [[ -n $answers ]]; then
+  read_answers
+else
+  start_preload
+  greeter
+  ask_form
+  ask_storage
+fi
+printf 'Installing to %s (%s, encryption %s, user %s)\n' "$disk" "$install_mode" "$encrypt" "$username" >>"$LOG"
+SECONDS=0
+START_US=${EPOCHREALTIME/./}
+start_progress
+start_hwclock
+if [[ $install_mode == free ]]; then partition_free; else partition_disk; fi
+setup_encryption
+write_image
+mount_target
+place_boot
+write_fstab
+step 60 "Initializing machine identity"
+run systemd-machine-id-setup --root="$TARGET"
+setup_snapper
+configure_system
+write_boot_config
+start_user_setup
+wait_keyring
+install_drivers
+install_bootloader
+wait_user_setup
+finalize_repo_config
+first_snapshot
+wait_hwclock
+finish_encryption
+finish

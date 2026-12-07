@@ -1,0 +1,175 @@
+From ebd3833b1021c14e9a197e50ff9cbac4e0ad26ae Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 21:08:35 +0900
+Subject: [PATCH 18/46] Theme micro with the Omarchy theme
+
+default/themed/micro.micro.tpl renders a colour scheme from the theme's
+palette, and omarchy-theme-set-micro links it into micro's colour
+schemes as "omarchy" on every switch and at user setup. It is selected
+in place of no setting or CachyOS's default (catppuccin-macchiato); a
+scheme the user picked stays.
+---
+ bin/omarchy-theme-set                |  1 +
+ bin/omarchy-theme-set-micro          | 31 ++++++++++++++++++++++++++
+ default/themed/micro.micro.tpl       | 31 ++++++++++++++++++++++++++
+ install/user/theme.sh                |  1 +
+ test/shell.d/theme-set-micro-test.sh | 33 ++++++++++++++++++++++++++++
+ test/shell.d/theme-staging-test.sh   |  2 +-
+ 6 files changed, 98 insertions(+), 1 deletion(-)
+ create mode 100755 bin/omarchy-theme-set-micro
+ create mode 100644 default/themed/micro.micro.tpl
+ create mode 100644 test/shell.d/theme-set-micro-test.sh
+
+diff --git a/bin/omarchy-theme-set b/bin/omarchy-theme-set
+index 7cb505860..ccbe82c6b 100755
+--- a/bin/omarchy-theme-set
++++ b/bin/omarchy-theme-set
+@@ -570,6 +570,7 @@ other_theme_commands=(
+   omarchy-theme-set-keyboard
+   omarchy-theme-set-fcitx5
+   omarchy-theme-set-fastfetch
++  omarchy-theme-set-micro
+ )
+ 
+ theme_still_current() {
+diff --git a/bin/omarchy-theme-set-micro b/bin/omarchy-theme-set-micro
+new file mode 100755
+index 000000000..5cd8cdc47
+--- /dev/null
++++ b/bin/omarchy-theme-set-micro
+@@ -0,0 +1,31 @@
++#!/bin/bash
++
++# omarchy:summary=Point micro at the current theme's colour scheme
++# omarchy:hidden=true
++
++# omarchy-theme-set-templates renders micro.micro with the theme's colours.
++# Micro reads colour schemes from its own directory, so link it there as
++# "omarchy", and select it unless the user picked a scheme of their own: no
++# setting, or CachyOS's default, counts as not having picked one.
++theme_file="$HOME/.local/state/omarchy/current/theme/micro.micro"
++micro_dir="${XDG_CONFIG_HOME:-$HOME/.config}/micro"
++settings="$micro_dir/settings.json"
++cachyos_default="catppuccin-macchiato"
++
++omarchy-cmd-present micro || exit 0
++[[ -f $theme_file ]] || exit 0
++
++mkdir -p "$micro_dir/colorschemes"
++ln -sfn "$theme_file" "$micro_dir/colorschemes/omarchy.micro"
++
++current=""
++[[ -f $settings ]] && current=$(jq -r '.colorscheme // ""' "$settings" 2>/dev/null)
++if [[ -z $current || $current == "$cachyos_default" ]]; then
++  tmp=$(mktemp "$micro_dir/.settings.XXXXXX")
++  if [[ -s $settings ]]; then
++    jq '.colorscheme = "omarchy"' "$settings" >"$tmp"
++  else
++    printf '{\n    "colorscheme": "omarchy"\n}\n' >"$tmp"
++  fi && mv -f "$tmp" "$settings"
++  rm -f "$tmp"
++fi
+diff --git a/default/themed/micro.micro.tpl b/default/themed/micro.micro.tpl
+new file mode 100644
+index 000000000..4d539ecef
+--- /dev/null
++++ b/default/themed/micro.micro.tpl
+@@ -0,0 +1,31 @@
++color-link default "{{ foreground }},{{ background }}"
++color-link comment "{{ muted }}"
++color-link identifier "{{ blue }}"
++color-link constant "{{ yellow }}"
++color-link constant.string "{{ green }}"
++color-link constant.number "{{ yellow }}"
++color-link symbol "{{ cyan }}"
++color-link symbol.brackets "{{ foreground }}"
++color-link type "{{ cyan }}"
++color-link type.keyword "{{ magenta }}"
++color-link statement "{{ magenta }}"
++color-link preproc "{{ red }}"
++color-link special "{{ accent }}"
++color-link underlined "{{ accent }}"
++color-link error "bold {{ red }}"
++color-link todo "bold {{ yellow }}"
++color-link hlsearch "{{ background }},{{ accent }}"
++color-link statusline "{{ background }},{{ accent }}"
++color-link tabbar "{{ foreground }},{{ lighter_background }}"
++color-link indent-char "{{ muted }}"
++color-link line-number "{{ muted }},{{ background }}"
++color-link current-line-number "{{ accent }},{{ background }}"
++color-link cursor-line "{{ lighter_background }}"
++color-link color-column "{{ lighter_background }}"
++color-link selection "{{ foreground }},{{ selection }}"
++color-link gutter-error "{{ red }}"
++color-link gutter-warning "{{ yellow }}"
++color-link diff-added "{{ green }}"
++color-link diff-modified "{{ yellow }}"
++color-link diff-deleted "{{ red }}"
++color-link scrollbar "{{ muted }}"
+diff --git a/install/user/theme.sh b/install/user/theme.sh
+index 319fece2e..c8e84f59d 100644
+--- a/install/user/theme.sh
++++ b/install/user/theme.sh
+@@ -20,6 +20,7 @@ omarchy-theme-set-fcitx5 --activate
+ omarchy-theme-set-qt
+ # Likewise the fastfetch logo's image, which the retints render from its template.
+ omarchy-theme-set-fastfetch
++omarchy-theme-set-micro
+ 
+ mkdir -p ~/.config/btop/themes
+ ln -snf "$HOME/.local/state/omarchy/current/theme/btop.theme" ~/.config/btop/themes/current.theme
+diff --git a/test/shell.d/theme-set-micro-test.sh b/test/shell.d/theme-set-micro-test.sh
+new file mode 100644
+index 000000000..be4facae1
+--- /dev/null
++++ b/test/shell.d/theme-set-micro-test.sh
+@@ -0,0 +1,33 @@
++#!/bin/bash
++
++set -euo pipefail
++
++source "$(dirname -- "${BASH_SOURCE[0]}")/base-test.sh"
++
++# micro follows the Omarchy theme through a rendered "omarchy" scheme, which
++# replaces CachyOS's default selection but never a scheme the user picked.
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++mkdir -p "$work/bin" "$work/home/.local/state/omarchy/current/theme" "$work/home/.config/micro"
++printf '#!/bin/bash\n' >"$work/bin/micro"
++chmod +x "$work/bin/micro"
++echo 'color-link default "#ffffff,#000000"' >"$work/home/.local/state/omarchy/current/theme/micro.micro"
++run() { HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config" PATH="$work/bin:$ROOT/bin:$PATH" omarchy-theme-set-micro; }
++settings=$work/home/.config/micro/settings.json
++
++echo '{"colorscheme": "catppuccin-macchiato", "tabsize": 2}' >"$settings"
++run
++[[ -L $work/home/.config/micro/colorschemes/omarchy.micro ]] || fail "the theme's scheme is linked into micro's colour schemes"
++[[ $(jq -r .colorscheme "$settings") == "omarchy" ]] || fail "CachyOS's default scheme gives way to the theme"
++[[ $(jq -r .tabsize "$settings") == "2" ]] || fail "other micro settings are kept"
++pass "micro follows the theme in place of CachyOS's default"
++
++echo '{"colorscheme": "monokai"}' >"$settings"
++run
++[[ $(jq -r .colorscheme "$settings") == "monokai" ]] || fail "a scheme the user picked is kept"
++pass "a micro scheme the user picked is kept"
++
++rm "$settings"
++run
++[[ $(jq -r .colorscheme "$settings") == "omarchy" ]] || fail "micro with no settings follows the theme"
++pass "micro with no settings follows the theme"
+diff --git a/test/shell.d/theme-staging-test.sh b/test/shell.d/theme-staging-test.sh
+index 0e3f98b98..c4ffb5247 100755
+--- a/test/shell.d/theme-staging-test.sh
++++ b/test/shell.d/theme-staging-test.sh
+@@ -219,7 +219,7 @@ pass "a theme is set by the name omarchy-theme-list shows"
+ # generates. Every generated theme file is either denied to an installed theme or
+ # recorded here as carrying colour, so a new template fails until it is placed.
+ denied=(alacritty.toml foot.ini ghostty.conf kitty.conf gum_env.lua hyprland.lua neovim.lua vscode.json)
+-colour_only=(btop.theme fastfetch-logo.svg chromium.theme claude.json fcitx5-theme.conf helix.toml herdr-app.json hermes.yaml hyprland-preview-share-picker.css keyboard.rgb obsidian.css pi.json qtengine.colors shell.toml t3code.css t3code.json vscode-theme.json)
++colour_only=(btop.theme fastfetch-logo.svg micro.micro chromium.theme claude.json fcitx5-theme.conf helix.toml herdr-app.json hermes.yaml hyprland-preview-share-picker.css keyboard.rgb obsidian.css pi.json qtengine.colors shell.toml t3code.css t3code.json vscode-theme.json)
+ 
+ for tpl in "$ROOT"/default/themed/*.tpl; do
+   generated=$(basename "$tpl" .tpl)
+-- 
+2.56.1
+

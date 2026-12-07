@@ -1,0 +1,99 @@
+#!/bin/bash
+# Build omacachy's packages into a local pacman repository.
+#
+# Usage: tools/build-packages [omarchy-commit]   (default: the pin in profiles/omarchy-pin)
+#
+# 1. Exports Omarchy at the pinned commit and applies patches/*.patch,
+#    refusing if any patch fails to apply.
+# 2. Generates packages/omacachy/PKGBUILD (tools/make-omacachy-pkgbuild) and
+#    renders packages/omacachy-settings/PKGBUILD for the same version.
+# 3. Builds omacachy, omacachy-settings, omacachy-fish and omacachy-keyring
+#    with makepkg, adds the curated packages tools/curate-stack verifies
+#    (profiles/curated-stack.tsv: Omarchy's Hyprland build), and indexes all of
+#    them in build/repo/omacachy.db.
+# 4. Signs every package and the database with the repository key when it is
+#    present (OMACACHY_GNUPGHOME, default ~/.local/share/omacachy/signing-gnupg),
+#    since installed systems require signatures. Without it the repo is unsigned
+#    and fit only for local tests.
+#
+# PKGREL_<name> (dashes as underscores, e.g. PKGREL_omacachy_fish=3) overrides a
+# package's pkgrel; tools/publish-repo sets them so a rebuild that changed
+# outranks the published one.
+#
+# Everything lands under build/, which is safe to delete.
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+commit=${1:-$(<"$root/profiles/omarchy-pin")}
+build=$root/build
+tree=$build/omarchy
+repo=$build/repo
+
+[[ -d "$root/omarchy/.git" ]] || { echo "omarchy/ not found; run tools/sync-upstreams" >&2; exit 1; }
+[[ -f "$root/vendor/omarchy-pkgs/pkgbuilds/omarchy/PKGBUILD" ]] || { echo "vendor/omarchy-pkgs not found; run tools/sync-upstreams" >&2; exit 1; }
+
+commit=$(git -C "$root/omarchy" rev-parse --verify "$commit^{commit}")
+describe=$(git -C "$root/omarchy" describe --tags "$commit")            # v4.5.0-rc1-1114-g54cffbd5d
+patches=("$root"/patches/*.patch)
+base=${describe#v}
+base=${base%%-*}                                                        # 4.5.0
+rest=${describe#v"$base"-}                                              # rc1-1114-g54cffbd5d
+pre=${rest%%-*}; rest=${rest#*-}; count=${rest%%-*}; sha=${rest#*-}
+pkgver="${base}${pre}.r${count}.${sha}.omacachy${#patches[@]}"
+echo "==> omacachy $pkgver (Omarchy $describe, ${#patches[@]} patches)"
+
+rm -rf "$tree"
+mkdir -p "$tree" "$repo"
+# Each build is a fresh repository: older builds would linger in it.
+rm -f "${repo:?}"/*.pkg.tar.zst "${repo:?}"/*.pkg.tar.zst.sig "${repo:?}"/omacachy.db* "${repo:?}"/omacachy.files* "${repo:?}"/.published
+git -C "$root/omarchy" archive "$commit" | tar -x -C "$tree"
+# git apply skips every file outside a repository, so give it one.
+git -C "$tree" init -q
+for patch in "${patches[@]}"; do
+  git -C "$tree" apply "$patch" || { echo "Patch does not apply: ${patch##*/}" >&2; exit 1; }
+done
+rm -rf "$tree/.git"
+
+"$root/tools/make-omacachy-pkgbuild" "$commit" "$pkgver"
+sed -e "s/@COMMIT@/$commit/" -e "s/@PKGVER@/$pkgver/" \
+  "$root/packages/omacachy-settings/PKGBUILD" >"$build/omacachy-settings.PKGBUILD"
+
+build_one() {
+  local name=$1 recipe=$2
+  local dir=$build/pkg-$name
+  rm -rf "$dir"
+  cp -a "$root/packages/$name" "$dir"
+  cp "$recipe" "$dir/PKGBUILD"
+  local override=PKGREL_${name//-/_}
+  if [[ -n ${!override:-} ]]; then
+    sed -i "s/^pkgrel=.*/pkgrel=${!override}/" "$dir/PKGBUILD"
+  fi
+  echo "==> Building $name"
+  (cd "$dir" && OMARCHY_SRC=$tree PKGDEST=$repo makepkg -f --nodeps --noconfirm >"$build/$name.log" 2>&1) ||
+    { echo "makepkg failed for $name; see $build/$name.log" >&2; tail -20 "$build/$name.log" >&2; exit 1; }
+}
+
+build_one omacachy "$root/packages/omacachy/PKGBUILD"
+build_one omacachy-settings "$build/omacachy-settings.PKGBUILD"
+build_one omacachy-fish "$root/packages/omacachy-fish/PKGBUILD"
+build_one omacachy-keyring "$root/packages/omacachy-keyring/PKGBUILD"
+
+echo "==> Adding the curated packages"
+"$root/tools/curate-stack" --into "$repo" ||
+  { echo "tools/curate-stack failed; see above" >&2; exit 1; }
+
+export GNUPGHOME=${OMACACHY_GNUPGHOME:-$HOME/.local/share/omacachy/signing-gnupg}
+signing_key=8A95FEECA87FA55935B3DA007F530C173158D6EB
+sign=()
+if gpg --batch --list-secret-keys "$signing_key" &>/dev/null; then
+  for pkg in "$repo"/*.pkg.tar.zst; do
+    gpg --batch --yes --quiet --detach-sign --local-user "$signing_key" "$pkg"
+  done
+  sign=(--sign --key "$signing_key")
+else
+  echo "warning: signing key $signing_key not in $GNUPGHOME; the repository is unsigned" >&2
+fi
+(cd "$repo" && rm -f omacachy.db* omacachy.files* && repo-add -q "${sign[@]}" omacachy.db.tar.zst ./*.pkg.tar.zst)
+echo "==> Repository: $repo"
+ls -1 "$repo"/*.pkg.tar.zst

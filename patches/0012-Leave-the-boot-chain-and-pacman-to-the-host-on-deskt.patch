@@ -1,0 +1,348 @@
+From a737553b0d17261b30bab5a775fd549a45fc9916 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 16:34:18 +0900
+Subject: [PATCH 12/46] Leave the boot chain and pacman to the host on
+ desktop-only installs
+
+omacachy layers Omarchy's desktop onto CachyOS, which owns kernels, the
+boot menu, snapshots, Plymouth and pacman's repositories. The settings
+package marks that with /etc/omarchy/desktop-only, read by the new
+omarchy-desktop-only. There the channel, kernel, Plymouth and factory
+reset menu entries are hidden; channel-set, apply-pacman, refresh-pacman,
+kernel, factory reset, hibernation setup and the Plymouth commands refuse;
+the Limine and Plymouth refreshes that reinstall-configs calls skip; and
+the pacman guard lets the host's tools upgrade with plain pacman.
+---
+ bin/omarchy-apply-pacman           |  5 ++++
+ bin/omarchy-channel-set            |  5 ++++
+ bin/omarchy-desktop-only           |  9 ++++++
+ bin/omarchy-hibernation-remove     |  5 ++++
+ bin/omarchy-hibernation-setup      |  5 ++++
+ bin/omarchy-kernel                 |  5 ++++
+ bin/omarchy-plymouth-set           |  5 ++++
+ bin/omarchy-plymouth-switcher      |  5 ++++
+ bin/omarchy-refresh-limine         |  5 ++++
+ bin/omarchy-refresh-pacman         |  5 ++++
+ bin/omarchy-refresh-plymouth       |  5 ++++
+ bin/omarchy-system-factory-reset   |  5 ++++
+ bin/omarchy-update-pacman-guard    |  2 +-
+ default/i18n/en/cli.json           |  1 +
+ default/omarchy/omarchy-menu.jsonc | 10 +++----
+ test/shell.d/desktop-only-test.sh  | 48 ++++++++++++++++++++++++++++++
+ 16 files changed, 119 insertions(+), 6 deletions(-)
+ create mode 100755 bin/omarchy-desktop-only
+ create mode 100644 test/shell.d/desktop-only-test.sh
+
+diff --git a/bin/omarchy-apply-pacman b/bin/omarchy-apply-pacman
+index 7e7c7dc66..156d9acc5 100755
+--- a/bin/omarchy-apply-pacman
++++ b/bin/omarchy-apply-pacman
+@@ -5,6 +5,11 @@
+ # omarchy:requires-sudo=true
+ # omarchy:hidden=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "pacman repositories")" >&2
++  exit 1
++fi
++
+ set -euo pipefail
+ 
+ usage() {
+diff --git a/bin/omarchy-channel-set b/bin/omarchy-channel-set
+index d6bd967fb..5eed9f7a9 100755
+--- a/bin/omarchy-channel-set
++++ b/bin/omarchy-channel-set
+@@ -4,6 +4,11 @@
+ # omarchy:args=<stable|rc|edge|dev>
+ # omarchy:requires-sudo=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "pacman repositories")" >&2
++  exit 1
++fi
++
+ set -euo pipefail
+ 
+ # Exit on a signal even while a child survives it, so the switch never runs on.
+diff --git a/bin/omarchy-desktop-only b/bin/omarchy-desktop-only
+new file mode 100755
+index 000000000..41d1b5939
+--- /dev/null
++++ b/bin/omarchy-desktop-only
+@@ -0,0 +1,9 @@
++#!/bin/bash
++
++# omarchy:summary=Succeed when Omarchy is only the desktop on a system another distribution manages
++# omarchy:hidden=true
++
++# A desktop-only install (omacachy on CachyOS) leaves the boot chain, kernels,
++# snapshots, Plymouth and pacman configuration to the host distribution. The
++# settings package that layers Omarchy onto it ships this marker.
++[[ -e ${OMARCHY_DESKTOP_ONLY_MARKER:-/etc/omarchy/desktop-only} ]]
+diff --git a/bin/omarchy-hibernation-remove b/bin/omarchy-hibernation-remove
+index dd724bf95..f107e5596 100755
+--- a/bin/omarchy-hibernation-remove
++++ b/bin/omarchy-hibernation-remove
+@@ -3,6 +3,11 @@
+ # omarchy:summary=Remove hibernation setup including swap and boot resume settings
+ # omarchy:requires-sudo=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "hibernation and boot resume")" >&2
++  exit 1
++fi
++
+ MKINITCPIO_CONF="/etc/mkinitcpio.conf.d/omarchy_resume.conf"
+ RESUME_DROP_IN="/etc/limine-entry-tool.d/resume.conf"
+ RESUME_REBUILD_PENDING="/var/lib/omarchy/hibernation-resume-rebuild"
+diff --git a/bin/omarchy-hibernation-setup b/bin/omarchy-hibernation-setup
+index 16d237e51..f0892ac50 100755
+--- a/bin/omarchy-hibernation-setup
++++ b/bin/omarchy-hibernation-setup
+@@ -4,6 +4,11 @@
+ # omarchy:requires-sudo=true
+ # omarchy:args=[--force] [--no-rebuild] [--experimental]
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "hibernation and boot resume")" >&2
++  exit 1
++fi
++
+ FORCE=false
+ NO_REBUILD=false
+ EXPERIMENTAL=false
+diff --git a/bin/omarchy-kernel b/bin/omarchy-kernel
+index 7913eb08e..dc5a864b4 100755
+--- a/bin/omarchy-kernel
++++ b/bin/omarchy-kernel
+@@ -5,6 +5,11 @@
+ # omarchy:examples=omarchy kernel | omarchy kernel list | omarchy kernel set linux-omarchy
+ # omarchy:requires-sudo=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "kernels and the boot menu")" >&2
++  exit 1
++fi
++
+ set -euo pipefail
+ 
+ # Root only runs system tools, so pin PATH away from a dev checkout that a dev
+diff --git a/bin/omarchy-plymouth-set b/bin/omarchy-plymouth-set
+index 44c32b75a..76fb4f423 100755
+--- a/bin/omarchy-plymouth-set
++++ b/bin/omarchy-plymouth-set
+@@ -5,6 +5,11 @@
+ # omarchy:examples=omarchy plymouth set '#1d2021' '#ebdbb2' ~/.local/state/omarchy/current/theme/plymouth/logo.png
+ # omarchy:requires-sudo=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "the boot splash")" >&2
++  exit 1
++fi
++
+ set -euo pipefail
+ 
+ # Build the authoritative theme in a root-owned directory, then publish each
+diff --git a/bin/omarchy-plymouth-switcher b/bin/omarchy-plymouth-switcher
+index 4c3ad2b1b..960da4d9b 100755
+--- a/bin/omarchy-plymouth-switcher
++++ b/bin/omarchy-plymouth-switcher
+@@ -2,6 +2,11 @@
+ 
+ # omarchy:summary=Open the Plymouth unlock screen switcher
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "the boot splash")" >&2
++  exit 1
++fi
++
+ preview_dir="${XDG_CACHE_HOME:-$HOME/.cache}/omarchy/unlock-selector/previews"
+ 
+ rm -rf "$preview_dir"
+diff --git a/bin/omarchy-refresh-limine b/bin/omarchy-refresh-limine
+index 1837d9e4f..c038584f6 100755
+--- a/bin/omarchy-refresh-limine
++++ b/bin/omarchy-refresh-limine
+@@ -3,6 +3,11 @@
+ # omarchy:summary=Overwrite the user config for the Limine bootloader and rebuild it.
+ # omarchy:requires-sudo=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "the Limine boot menu")"
++  exit 0
++fi
++
+ legacy_uki="/boot/EFI/Linux/$(cat /etc/machine-id)_linux.efi"
+ 
+ if sudo test -f /boot/EFI/Linux/omarchy_linux.efi && sudo test -f "$legacy_uki"; then
+diff --git a/bin/omarchy-refresh-pacman b/bin/omarchy-refresh-pacman
+index 26f337767..09e903eda 100755
+--- a/bin/omarchy-refresh-pacman
++++ b/bin/omarchy-refresh-pacman
+@@ -3,6 +3,11 @@
+ # omarchy:summary=Overwrite the package configuration for /etc/pacman with the Omarchy default of using its dedicated mirrors and repositories, then update all packages.
+ # omarchy:requires-sudo=true
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "pacman repositories")" >&2
++  exit 1
++fi
++
+ set -e
+ 
+ channel="${1:-}"
+diff --git a/bin/omarchy-refresh-plymouth b/bin/omarchy-refresh-plymouth
+index fa47ffffe..a9f5f0ca5 100755
+--- a/bin/omarchy-refresh-plymouth
++++ b/bin/omarchy-refresh-plymouth
+@@ -5,4 +5,9 @@
+ 
+ # Reuse the fixed-file publisher so root never resolves the source checkout or
+ # follows a destination symlink while restoring the packaged assets.
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "the boot splash")"
++  exit 0
++fi
++
+ exec "$OMARCHY_PATH/bin/omarchy-plymouth-set" --refresh-default
+diff --git a/bin/omarchy-system-factory-reset b/bin/omarchy-system-factory-reset
+index 2588a67d9..a8ca9e5db 100755
+--- a/bin/omarchy-system-factory-reset
++++ b/bin/omarchy-system-factory-reset
+@@ -28,6 +28,11 @@
+ #    remain readable to someone with raw-device access and a valid passphrase.
+ #    Use cryptsetup reencrypt or a reinstall if you need certainty.
+ 
++if omarchy-desktop-only 2>/dev/null; then
++  echo "$(omarchy-i18n system.hostManaged "snapshots and recovery")" >&2
++  exit 1
++fi
++
+ set -euo pipefail
+ 
+ PROVISIONING_DIR=/var/lib/omarchy/provisioning
+diff --git a/bin/omarchy-update-pacman-guard b/bin/omarchy-update-pacman-guard
+index 616702a89..8acbdd190 100755
+--- a/bin/omarchy-update-pacman-guard
++++ b/bin/omarchy-update-pacman-guard
+@@ -5,7 +5,7 @@
+ 
+ set -euo pipefail
+ 
+-if [[ ${OMARCHY_UPDATE_PACMAN:-} == "1" || ${OMARCHY_ALLOW_DIRECT_PACMAN:-} == "1" ]]; then
++if [[ ${OMARCHY_UPDATE_PACMAN:-} == "1" || ${OMARCHY_ALLOW_DIRECT_PACMAN:-} == "1" ]] || omarchy-desktop-only 2>/dev/null; then
+   exit 0
+ fi
+ 
+diff --git a/default/i18n/en/cli.json b/default/i18n/en/cli.json
+index 03f5b2961..af38af078 100644
+--- a/default/i18n/en/cli.json
++++ b/default/i18n/en/cli.json
+@@ -374,6 +374,7 @@
+   "suspend.availableInMenu": "Suspend now available in system menu",
+   "suspend.removedFromMenu": "Suspend removed from system menu",
+   "suspend.turnedOffOnMachine": "Suspend is turned off on this machine",
++  "system.hostManaged": "The host system manages %1 here, so Omarchy leaves it alone.",
+   "system.firmwareFailed": "Reboot to BIOS failed",
+   "system.firmwareRetry": "Could not reboot into the firmware setup. This machine may not support it.",
+   "system.loggingOut": "Logging out",
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 241ff4d30..2dc41508c 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -127,7 +127,7 @@
+   "appearance.workspace-layout.floating": {"icon":"󰔶","label":"Floating","checked":"[[ $(omarchy-hyprland-workspace-layout-default) == \"floating\" ]]","action":"omarchy-hyprland-workspace-layout-default floating"},
+   "appearance.animations-on": {"icon":"󰗘","label":"Animations On","when":"omarchy-hyprland-animations-off","action":"omarchy-toggle-animations"},
+   "appearance.animations-off": {"icon":"󰗘","label":"Animations Off","when":"! omarchy-hyprland-animations-off","action":"omarchy-toggle-animations"},
+-  "appearance.unlock": {"icon":"󰟵","label":"Unlock","aliases":["unlock"],"action":"unlock=$(omarchy-plymouth-switcher); if [[ $unlock == default ]]; then omarchy-launch-floating-terminal-with-presentation omarchy-plymouth-reset; elif [[ -n $unlock ]]; then omarchy-launch-floating-terminal-with-presentation \"omarchy-plymouth-set-by-theme $(printf %q \"$unlock\")\"; fi"},
++  "appearance.unlock": {"icon":"󰟵","when":"! omarchy-desktop-only","label":"Unlock","aliases":["unlock"],"action":"unlock=$(omarchy-plymouth-switcher); if [[ $unlock == default ]]; then omarchy-launch-floating-terminal-with-presentation omarchy-plymouth-reset; elif [[ -n $unlock ]]; then omarchy-launch-floating-terminal-with-presentation \"omarchy-plymouth-set-by-theme $(printf %q \"$unlock\")\"; fi"},
+ 
+   // Trigger
+   "trigger.toggle": {"icon":"󰔎","label":"Toggle","aliases":["toggle","toggles"]},
+@@ -369,7 +369,7 @@
+   "remove.windows": {"icon":"󰍲","label":"Windows","when":"[[ -f $HOME/.local/share/applications/windows-vm.desktop ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm remove'"},
+   "remove.preinstalls": {"icon":"󰏓","label":"Preinstalls","when":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-preinstalls"},
+   "remove.security": {"icon":"","label":"Security","title":"Remove"},
+-  "remove.factory-reset": {"icon":"󰑓","label":"Factory Reset","when":"[[ $(findmnt -no FSTYPE /) == btrfs ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-system-factory-reset"},
++  "remove.factory-reset": {"icon":"󰑓","label":"Factory Reset","when":"! omarchy-desktop-only && [[ $(findmnt -no FSTYPE /) == btrfs ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-system-factory-reset"},
+   "remove.security.fingerprint": {"icon":"󰈷","label":"Fingerprint","when":"omarchy-pkg-present fprintd","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-fingerprint"},
+   "remove.security.fido2": {"icon":"","label":"Fido2","when":"omarchy-pkg-present pam-u2f","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-fido2"},
+   "remove.security.sshd": {"icon":"󰣀","label":"SSHD","when":"systemctl is-enabled --quiet sshd","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-sshd"},
+@@ -435,8 +435,8 @@
+ 
+   // Update
+   "update.omarchy": {"icon":"","iconFont":"omarchy","label":"Omarchy","action":"omarchy-launch-floating-terminal-with-presentation omarchy-update"},
+-  "update.channel": {"icon":"󰔫","label":"Channel"},
+-  "update.kernel": {"icon":"","label":"Kernel","when":"(( $(omarchy-kernel list | wc -l) > 1 ))","provider":"kernels"},
++  "update.channel": {"icon":"󰔫","when":"! omarchy-desktop-only","label":"Channel"},
++  "update.kernel": {"icon":"","label":"Kernel","when":"! omarchy-desktop-only && (( $(omarchy-kernel list | wc -l) > 1 ))","provider":"kernels"},
+   "update.config": {"icon":"","label":"Config","title":"Reset to default"},
+   "update.themes": {"icon":"󰸌","label":"Extra Themes","when":"omarchy-theme-extras","action":"omarchy-launch-floating-terminal-with-presentation omarchy-theme-update"},
+   "update.icons": {"icon":"󰠱","label":"Extra Icons","when":"omarchy-icons-extras","action":"omarchy-launch-floating-terminal-with-presentation omarchy-icons-update"},
+@@ -454,7 +454,7 @@
+   "update.process.shell": {"icon":"󰍜","label":"Shell","action":"omarchy-restart-shell"},
+   "update.config.hyprland": {"icon":"","label":"Hyprland","action":"omarchy-launch-floating-terminal-with-presentation omarchy-refresh-hyprland"},
+   "update.config.hyprsunset": {"icon":"","label":"Hyprsunset","action":"omarchy-launch-floating-terminal-with-presentation omarchy-refresh-hyprsunset"},
+-  "update.config.plymouth": {"icon":"󱣴","label":"Plymouth","action":"omarchy-launch-floating-terminal-with-presentation omarchy-refresh-plymouth"},
++  "update.config.plymouth": {"icon":"󱣴","when":"! omarchy-desktop-only","label":"Plymouth","action":"omarchy-launch-floating-terminal-with-presentation omarchy-refresh-plymouth"},
+   "update.config.tmux": {"icon":"","label":"Tmux","action":"omarchy-launch-floating-terminal-with-presentation omarchy-refresh-tmux"},
+   "update.config.shell": {"icon":"󰍜","label":"Shell","action":"omarchy-launch-floating-terminal-with-presentation omarchy-refresh-shell"},
+   "update.hardware.audio": {"icon":"","label":"Audio","action":"omarchy-launch-floating-terminal-with-presentation omarchy-restart-audio"},
+diff --git a/test/shell.d/desktop-only-test.sh b/test/shell.d/desktop-only-test.sh
+new file mode 100644
+index 000000000..08bdc4644
+--- /dev/null
++++ b/test/shell.d/desktop-only-test.sh
+@@ -0,0 +1,48 @@
++#!/bin/bash
++
++set -euo pipefail
++
++source "$(dirname -- "${BASH_SOURCE[0]}")/base-test.sh"
++
++# On a desktop-only install (omacachy on CachyOS) the host distribution owns
++# the boot chain, kernels, snapshots, Plymouth and pacman configuration. The
++# commands that would rewrite them refuse, the ones other scripts call skip,
++# and plain pacman upgrades are not blocked.
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++mkdir -p "$work/bin"
++for tool in sudo pacman limine-update mkinitcpio plymouth-set-default-theme; do
++  printf '#!/bin/bash\nprintf "%%s %%s\\n" "%s" "$*" >>"%s/calls"\n' "$tool" "$work" >"$work/bin/$tool"
++done
++chmod +x "$work/bin"/*
++export PATH="$work/bin:$ROOT/bin:$PATH" OMARCHY_PATH="$ROOT"
++export OMARCHY_DESKTOP_ONLY_MARKER="$work/desktop-only"
++
++omarchy-desktop-only && fail "without the marker Omarchy owns the system"
++touch "$OMARCHY_DESKTOP_ONLY_MARKER"
++omarchy-desktop-only || fail "the marker makes the install desktop-only"
++pass "the desktop-only marker decides who owns the system"
++
++for command in "omarchy-kernel set linux-cachyos" "omarchy-channel-set edge" "omarchy-apply-pacman stable" \
++  "omarchy-system-factory-reset" "omarchy-hibernation-setup" "omarchy-plymouth-set"; do
++  if $command >"$work/out" 2>&1; then
++    fail "$command refuses on a desktop-only install"
++  fi
++  grep -q "host system manages" "$work/out" || fail "$command says the host system manages it" "$(<"$work/out")"
++done
++[[ ! -e $work/calls ]] || fail "refused commands touch nothing" "$(<"$work/calls")"
++pass "commands that rewrite host-owned state refuse"
++
++for command in omarchy-refresh-limine omarchy-refresh-plymouth; do
++  $command >"$work/out" 2>&1 || fail "$command skips cleanly so its callers carry on"
++done
++[[ ! -e $work/calls ]] || fail "skipped refreshes touch nothing" "$(<"$work/calls")"
++pass "boot refreshes other scripts call are skipped"
++
++OMARCHY_PACMAN_CMDLINE="pacman -Syu" omarchy-update-pacman-guard >/dev/null 2>&1 ||
++  fail "a plain pacman upgrade is not blocked on a desktop-only install"
++rm "$OMARCHY_DESKTOP_ONLY_MARKER"
++if OMARCHY_PACMAN_CMDLINE="pacman -Syu" omarchy-update-pacman-guard >/dev/null 2>&1; then
++  fail "without the marker the guard still sends upgrades through omarchy update"
++fi
++pass "the pacman guard steps aside only on a desktop-only install"
+-- 
+2.56.1
+

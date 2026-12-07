@@ -1,0 +1,28 @@
+From f217a05861e2584624155498f85d06c86ebb3ea5 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 30 Nov 2026 13:39:08 +0900
+Subject: [PATCH] Restrict bar click hit-testing to the clicked window
+
+---
+ shell/plugins/bar/Bar.qml | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/shell/plugins/bar/Bar.qml b/shell/plugins/bar/Bar.qml
+index b3ebdac9c..0598a0f9a 100644
+--- a/shell/plugins/bar/Bar.qml
++++ b/shell/plugins/bar/Bar.qml
+@@ -1406,9 +1406,11 @@ Item {
+   }
+ 
+   function moduleClickTargetAt(slot, localX, localY) {
++    var window = slotWindow(slot) || (slot ? slot.window : null)
+     for (var i = clickTargets.length - 1; i >= 0; i--) {
+       var target = clickTargets[i]
+       if (!moduleTargetClickable(target)) continue
++      if (window && !sameWindow(targetWindow(target), window)) continue
+ 
+       if (Util.itemContainsPoint(target, slot, localX, localY)) {
+         return target
+-- 
+2.56.1
+

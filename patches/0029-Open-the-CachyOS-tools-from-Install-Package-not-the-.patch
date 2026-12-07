@@ -1,0 +1,175 @@
+From 5bd0dd37bb7741c056faa42646f71b86541d3d53 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 22:27:08 +0900
+Subject: [PATCH 29/46] Open the CachyOS tools from Install > Package, not the
+ App Grid
+
+Install > Package gains CachyOS Kernel Manager. omarchy-refresh-applications
+hides the system launchers default/omarchy/hidden-applications names (the
+CachyOS Package Installer, Kernel Manager and Shelly) with NoDisplay copies
+it remakes on each refresh and removes with the app, leaving any launcher
+the user made under the same name. A migration refreshes existing users.
+---
+ bin/omarchy-refresh-applications         | 22 ++++++++++
+ default/i18n/en/menu.json                |  3 ++
+ default/omarchy/hidden-applications      |  5 +++
+ default/omarchy/omarchy-menu.jsonc       |  1 +
+ migrations/1795400000.sh                 |  4 ++
+ test/shell.d/hidden-applications-test.sh | 52 ++++++++++++++++++++++++
+ test/shell.d/preinstalls-test.sh         |  2 +-
+ 7 files changed, 88 insertions(+), 1 deletion(-)
+ create mode 100644 default/omarchy/hidden-applications
+ create mode 100644 migrations/1795400000.sh
+ create mode 100644 test/shell.d/hidden-applications-test.sh
+
+diff --git a/bin/omarchy-refresh-applications b/bin/omarchy-refresh-applications
+index 5878f5566..a26e506e7 100755
+--- a/bin/omarchy-refresh-applications
++++ b/bin/omarchy-refresh-applications
+@@ -17,4 +17,26 @@ if (( ${#launchers[@]} > 0 )); then
+   cp -t ~/.local/share/applications -- "${launchers[@]}"
+ fi
+ 
++# Hide the system launchers default/omarchy/hidden-applications names: a copy
++# in ~/.local/share/applications shadows the system one, and NoDisplay keeps
++# it out of the App Grid while the app still runs from its menu entry. The
++# copy is remade on every refresh, so it follows the package's own entry, and
++# goes when the package does. One the user made under the same name is kept.
++hidden_list="$OMARCHY_PATH/default/omarchy/hidden-applications"
++if [[ -f $hidden_list ]]; then
++  while read -r id; do
++    source="${OMARCHY_SYSTEM_APPLICATIONS:-/usr/share/applications}/$id"
++    override="$HOME/.local/share/applications/$id"
++    # A launcher of the user's own by that name stays theirs.
++    if [[ -e $override ]] && ! grep -qx 'X-Omarchy-Hidden=true' "$override"; then
++      continue
++    elif [[ -f $source ]]; then
++      awk '/^NoDisplay=/ { next } { print } /^\[Desktop Entry\]$/ && !done { print "NoDisplay=true"; print "X-Omarchy-Hidden=true"; done = 1 }' "$source" >"$override.tmp" &&
++        mv -f "$override.tmp" "$override"
++    elif grep -qx 'X-Omarchy-Hidden=true' "$override" 2>/dev/null; then
++      rm -f "$override"
++    fi
++  done < <(sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$hidden_list")
++fi
++
+ update-desktop-database ~/.local/share/applications
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index c0e0a813e..fc93aa7a7 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -1160,5 +1160,8 @@
+   },
+   "setup.default.editor.micro": {
+     "label": "Micro"
++  },
++  "install.package.kernel": {
++    "label": "CachyOS Kernel Manager"
+   }
+ }
+diff --git a/default/omarchy/hidden-applications b/default/omarchy/hidden-applications
+new file mode 100644
+index 000000000..5b6d25c62
+--- /dev/null
++++ b/default/omarchy/hidden-applications
+@@ -0,0 +1,5 @@
++# System launchers kept out of the App Grid, by desktop file name. Each is
++# reachable elsewhere: the package tools from Install > Package.
++cachyos-pi.desktop
++org.cachyos.KernelManager.desktop
++com.shellyorg.shelly.desktop
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 24e819bcb..21af1598d 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -248,6 +248,7 @@
+   "install.package": {"icon":"󰣇","label":"Package"},
+   "install.package.omarchy": {"icon":"󰣇","label":"Arch & AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-install"},
+   "install.package.cachyos": {"icon":"󰣇","label":"CachyOS Package Installer","action":"setsid uwsm-app -- cachyos-pi"},
++  "install.package.kernel": {"icon":"󰣇","label":"CachyOS Kernel Manager","action":"setsid uwsm-app -- cachyos-kernel-manager"},
+   "install.package.shelly": {"icon":"󰣇","label":"Shelly","action":"setsid uwsm-app -- shelly-ui"},
+   "install.ai": {"icon":"󱚤","label":"AI"},
+   "install.development": {"icon":"󰵮","label":"Development"},
+diff --git a/migrations/1795400000.sh b/migrations/1795400000.sh
+new file mode 100644
+index 000000000..58b0e73a6
+--- /dev/null
++++ b/migrations/1795400000.sh
+@@ -0,0 +1,4 @@
++echo "Keep the CachyOS package tools and Shelly out of the App Grid"
++
++# They open from Install > Package instead.
++omarchy-refresh-applications
+diff --git a/test/shell.d/hidden-applications-test.sh b/test/shell.d/hidden-applications-test.sh
+new file mode 100644
+index 000000000..f875e3455
+--- /dev/null
++++ b/test/shell.d/hidden-applications-test.sh
+@@ -0,0 +1,52 @@
++#!/bin/bash
++
++set -euo pipefail
++
++source "$(dirname "${BASH_SOURCE[0]}")/base-test.sh"
++
++tmpdir=$(mktemp -d)
++trap 'rm -rf "$tmpdir"' EXIT
++home_dir="$tmpdir/home"
++system_dir="$tmpdir/system"
++stub_dir="$tmpdir/bin"
++mkdir -p "$home_dir" "$system_dir" "$stub_dir"
++printf '#!/bin/bash\n' >"$stub_dir/update-desktop-database"
++printf '#!/bin/bash\necho global\n' >"$stub_dir/omarchy-region"
++chmod +x "$stub_dir"/*
++cat >"$system_dir/cachyos-pi.desktop" <<'DESKTOP'
++[Desktop Entry]
++Name=CachyOS Package Installer
++Exec=/usr/bin/cachyos-pi
++NoDisplay=false
++Type=Application
++DESKTOP
++
++run() {
++  HOME="$home_dir" OMARCHY_PATH="$ROOT" OMARCHY_SYSTEM_APPLICATIONS="$system_dir" PATH="$stub_dir:$ROOT/bin:$PATH" omarchy-refresh-applications
++}
++
++override="$home_dir/.local/share/applications/cachyos-pi.desktop"
++run
++grep -qx 'NoDisplay=true' "$override" || fail "a listed system launcher is hidden from the App Grid"
++[[ $(grep -c '^NoDisplay=' "$override") == 1 ]] || fail "the hidden copy carries one NoDisplay"
++grep -qx 'Exec=/usr/bin/cachyos-pi' "$override" || fail "the hidden copy still launches the app"
++grep -qx 'NoDisplay=false' "$system_dir/cachyos-pi.desktop" || fail "the system launcher is left alone"
++pass "listed system launchers are hidden by a copy that still launches them"
++
++[[ ! -e $home_dir/.local/share/applications/com.shellyorg.shelly.desktop ]] || fail "an app that isn't installed gets no launcher"
++pass "an app that isn't installed gets no launcher"
++
++rm "$system_dir/cachyos-pi.desktop"
++run
++[[ ! -e $override ]] || fail "the hidden copy goes when the app does"
++pass "the hidden copy goes when the app does"
++
++cat >"$system_dir/cachyos-pi.desktop" <<'DESKTOP'
++[Desktop Entry]
++Name=CachyOS Package Installer
++Exec=/usr/bin/cachyos-pi
++DESKTOP
++printf '[Desktop Entry]\nName=Mine\nExec=mine\n' >"$override"
++run
++grep -qx 'Name=Mine' "$override" || fail "a launcher of the user's own is kept"
++pass "a launcher of the user's own is kept"
+diff --git a/test/shell.d/preinstalls-test.sh b/test/shell.d/preinstalls-test.sh
+index 66a316423..4a094dea2 100755
+--- a/test/shell.d/preinstalls-test.sh
++++ b/test/shell.d/preinstalls-test.sh
+@@ -187,7 +187,7 @@ launchers="$region_home/.local/share/applications"
+ mkdir -p "$launchers"
+ cp "$ROOT/default/applications/omarchy-agent.desktop" "$launchers/" # one an existing home already has
+ refresh_region() {
+-  HOME="$region_home" PATH="$refresh_bin:$PATH" OMARCHY_PATH="$ROOT" OMARCHY_REGION_FILE="$test_tmp/region" "$ROOT/bin/omarchy-refresh-applications" "$@"
++  HOME="$region_home" PATH="$refresh_bin:$PATH" OMARCHY_PATH="$ROOT" OMARCHY_REGION_FILE="$test_tmp/region" OMARCHY_SYSTEM_APPLICATIONS="$test_tmp/no-system-applications" "$ROOT/bin/omarchy-refresh-applications" "$@"
+ }
+ refresh_region
+ mapfile -t region_list < <(sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$ROOT/default/regions/cn/applications")
+-- 
+2.56.1
+

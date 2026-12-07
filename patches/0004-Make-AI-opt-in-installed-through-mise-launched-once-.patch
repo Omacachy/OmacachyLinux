@@ -1,0 +1,348 @@
+From ca2863a10fb9ce8228c77449dea36730ca7ed1c3 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 15:17:18 +0900
+Subject: [PATCH 04/46] Make AI opt-in: installed through mise, launched once
+ installed
+
+New users start opted out of Omarchy's default mise tools (the same
+miserc line Remove Preinstalls writes), so no agent CLI has a shim until
+one is picked; omarchy-default-agent then installs it with mise use -g.
+Pi follows the same path instead of being a base package.
+
+No dictation backend is preselected, omarchy models installs
+omarchy-local-ai on first use, and the Agents and Local Models widgets
+leave the default bar. The Agent, Herdr, ChatGPT, DeepSeek and Qwen
+launchers leave the fresh-install lists; the first installed agent
+brings the Agent launcher, and Herdr's bindings appear once herdr is.
+---
+ bin/omarchy-agent-launcher                    |  2 ++
+ bin/omarchy-default-agent                     |  7 +----
+ bin/omarchy-models                            |  5 +++
+ config/mise/miserc.toml                       |  1 +
+ config/omarchy/defaults/dictation             |  1 -
+ config/omarchy/shell.json                     |  3 --
+ .../applications}/ChatGPT.desktop             |  0
+ .../applications}/DeepSeek.desktop            |  0
+ .../applications}/Herdr.desktop               |  0
+ .../applications}/Qwen.desktop                |  0
+ .../applications}/omarchy-agent.desktop       |  0
+ default/hypr/bindings/applications.lua        |  4 ++-
+ default/hypr/bindings/utilities.lua           |  4 ++-
+ default/omarchy/omarchy-menu.jsonc            |  2 +-
+ default/regions/cn/applications               |  4 ---
+ default/regions/global/applications           |  3 --
+ test/shell.d/default-agent-test.sh            | 31 +++++++++----------
+ test/shell.d/dictation-test.sh                |  7 ++---
+ test/shell.d/hyprland-default-config-test.sh  |  6 ++--
+ 19 files changed, 37 insertions(+), 43 deletions(-)
+ create mode 100644 config/mise/miserc.toml
+ delete mode 100644 config/omarchy/defaults/dictation
+ rename {applications => default/applications}/ChatGPT.desktop (100%)
+ rename {applications => default/applications}/DeepSeek.desktop (100%)
+ rename {applications => default/applications}/Herdr.desktop (100%)
+ rename {applications => default/applications}/Qwen.desktop (100%)
+ rename {applications => default/applications}/omarchy-agent.desktop (100%)
+
+diff --git a/bin/omarchy-agent-launcher b/bin/omarchy-agent-launcher
+index 83d13e91f..64c76456f 100755
+--- a/bin/omarchy-agent-launcher
++++ b/bin/omarchy-agent-launcher
+@@ -19,5 +19,7 @@ if [[ $agent =~ ^[a-z0-9-]+$ && -f $OMARCHY_PATH/default/applications/$entry ]];
+   # stays pending until it can be.
+   mkdir -p "$applications" || exit 1
+   install -m 644 "$OMARCHY_PATH/default/applications/$entry" "$applications/$entry" || exit 1
++  # The general Agent launcher is not preinstalled; the first harness brings it.
++  install -m 644 "$OMARCHY_PATH/default/applications/omarchy-agent.desktop" "$applications/omarchy-agent.desktop" || exit 1
+   update-desktop-database "$applications" 2>/dev/null || true
+ fi
+diff --git a/bin/omarchy-default-agent b/bin/omarchy-default-agent
+index a78fe00cf..2493498d5 100755
+--- a/bin/omarchy-default-agent
++++ b/bin/omarchy-default-agent
+@@ -42,7 +42,7 @@ if (($# == 0)); then
+ fi
+ 
+ case "$1" in
+-local) agent="local"; name="Local model" ;;
++local) agent="local"; name="Local model"; agent_package="pi" ;;
+ pi) agent="pi"; name="Pi" ;;
+ omp | oh-my-pi) agent="omp"; name="Oh My Pi"; agent_package="oh-my-pi" ;;
+ opencode | open-code) agent="opencode"; name="OpenCode" ;;
+@@ -107,11 +107,6 @@ if [[ -n ${agent_installer:-} ]]; then
+   # minutes-long install inside the menu action instead.
+   agent_present() { "$agent_installer" --check; }
+   agent_install() { "$agent_installer" --now; }
+-elif [[ $agent == "pi" || $agent == "local" ]]; then
+-  # Pi is one of Omarchy's base packages, and the local model opens in it, so
+-  # there is nothing to install.
+-  agent_present() { true; }
+-  agent_install() { true; }
+ else
+   # omarchy-mise-install's wrappers run `mise use` and `mise x`, current ones on
+   # lines of their own and older ones after an inline variable; either way
+diff --git a/bin/omarchy-models b/bin/omarchy-models
+index 96d7efc82..2db87f3fc 100755
+--- a/bin/omarchy-models
++++ b/bin/omarchy-models
+@@ -25,6 +25,11 @@
+ # toolkit writes on install and again at every boot.
+ run=(omarchy-local-ai "$@")
+ 
++# Not preinstalled here: the engine and its recipes arrive on first use.
++if omarchy-cmd-missing omarchy-local-ai; then
++  omarchy-pkg-add omarchy-local-ai || exit 1
++fi
++
+ if [[ ${1:-} == "use" ]]; then
+   packages=(podman crun)
+   if omarchy-hw-nvidia; then
+diff --git a/config/mise/miserc.toml b/config/mise/miserc.toml
+new file mode 100644
+index 000000000..e9cce2999
+--- /dev/null
++++ b/config/mise/miserc.toml
+@@ -0,0 +1 @@
++ignored_config_paths = ["/etc/mise/conf.d/omarchy-tools.toml"]
+diff --git a/config/omarchy/defaults/dictation b/config/omarchy/defaults/dictation
+deleted file mode 100644
+index b56362f00..000000000
+--- a/config/omarchy/defaults/dictation
++++ /dev/null
+@@ -1 +0,0 @@
+-superwhisper
+diff --git a/config/omarchy/shell.json b/config/omarchy/shell.json
+index 744bfc0a1..bb7fbe81a 100644
+--- a/config/omarchy/shell.json
++++ b/config/omarchy/shell.json
+@@ -47,9 +47,6 @@
+         {
+           "id": "omarchy.keyboard-layout"
+         },
+-        {
+-          "id": "omarchy.agents"
+-        },
+         {
+           "id": "omarchy.bluetooth"
+         },
+diff --git a/applications/ChatGPT.desktop b/default/applications/ChatGPT.desktop
+similarity index 100%
+rename from applications/ChatGPT.desktop
+rename to default/applications/ChatGPT.desktop
+diff --git a/applications/DeepSeek.desktop b/default/applications/DeepSeek.desktop
+similarity index 100%
+rename from applications/DeepSeek.desktop
+rename to default/applications/DeepSeek.desktop
+diff --git a/applications/Herdr.desktop b/default/applications/Herdr.desktop
+similarity index 100%
+rename from applications/Herdr.desktop
+rename to default/applications/Herdr.desktop
+diff --git a/applications/Qwen.desktop b/default/applications/Qwen.desktop
+similarity index 100%
+rename from applications/Qwen.desktop
+rename to default/applications/Qwen.desktop
+diff --git a/applications/omarchy-agent.desktop b/default/applications/omarchy-agent.desktop
+similarity index 100%
+rename from applications/omarchy-agent.desktop
+rename to default/applications/omarchy-agent.desktop
+diff --git a/default/hypr/bindings/applications.lua b/default/hypr/bindings/applications.lua
+index e9cced5e3..42231e8d7 100644
+--- a/default/hypr/bindings/applications.lua
++++ b/default/hypr/bindings/applications.lua
+@@ -12,7 +12,9 @@ o.bind("SUPER + SHIFT + N", "Editor", { omarchy = "editor" })
+ if o.preinstalled_bindings_enabled() then
+   -- Bindings for preinstalled Omarchy applications, TUIs, and web apps.
+   o.bind("SUPER + ALT + RETURN", "Tmux", { omarchy = "terminal-tmux" })
+-  o.bind("SUPER + CTRL + RETURN", "Herdr", { omarchy = "terminal-herdr" })
++  if o.cmd_present("herdr") then
++    o.bind("SUPER + CTRL + RETURN", "Herdr", { omarchy = "terminal-herdr" })
++  end
+   if o.cmd_present("omacalc") then
+     o.bind("SUPER + SHIFT + Q", "Calculator", "omacalc")
+     o.bind("XF86Calculator", "Calculator", "omacalc")
+diff --git a/default/hypr/bindings/utilities.lua b/default/hypr/bindings/utilities.lua
+index 1480ac177..0edf2103b 100644
+--- a/default/hypr/bindings/utilities.lua
++++ b/default/hypr/bindings/utilities.lua
+@@ -11,7 +11,9 @@ o.bind("SUPER + ESCAPE", "System menu", { menu = "system" })
+ o.bind("XF86PowerOff", "Power menu", { menu = "system" }, { locked = true })
+ o.bind("SUPER + K", "Keybindings", { menu = "learn.keybindings" })
+ o.bind("SUPER + ALT + K", "Tmux keybindings", "omarchy-menu-tmux-keybindings")
+-o.bind("SUPER + CTRL + K", "Herdr keybindings", "omarchy-menu-herdr-keybindings")
++if o.cmd_present("herdr") then
++  o.bind("SUPER + CTRL + K", "Herdr keybindings", "omarchy-menu-herdr-keybindings")
++end
+ o.bind_toggle("SUPER + SHIFT + SPACE", "Toggle top bar", "bar")
+ o.bind("SUPER + CTRL + SPACE", "Background switcher", { menu = "background" })
+ o.bind("SUPER + CTRL + W", "Background switcher", { menu = "background" })
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index f936ea0f8..fd30af95f 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -53,7 +53,7 @@
+   "learn.neovim": {"icon":"","label":"Neovim","action":"omarchy-launch-webapp 'https://www.lazyvim.org/keymaps'"},
+   "learn.bash": {"icon":"󱆃","label":"Bash","action":"omarchy-launch-webapp 'https://devhints.io/bash'"},
+   "learn.tmux-keybindings": {"icon":"","label":"Tmux","action":"omarchy-menu-tmux-keybindings"},
+-  "learn.herdr-keybindings": {"icon":"","label":"Herdr","action":"omarchy-menu-herdr-keybindings"},
++  "learn.herdr-keybindings": {"icon":"","label":"Herdr","when":"omarchy-cmd-present herdr","action":"omarchy-menu-herdr-keybindings"},
+   "learn.community": {"icon":"󰙯","label":"Community","when":"omarchy-region-global","action":"omarchy-launch-discord-community"},
+ 
+   // Appearance
+diff --git a/default/regions/cn/applications b/default/regions/cn/applications
+index a92e33874..12b81573c 100644
+--- a/default/regions/cn/applications
++++ b/default/regions/cn/applications
+@@ -3,14 +3,10 @@
+ Activity Monitor
+ Amap
+ Bilibili
+-DeepSeek
+ foot
+ Game Vibes
+-Herdr
+-omarchy-agent
+ omarchy-browser
+ omarchy-launch-editor
+ omarchy-terminal
+-Qwen
+ Weibo
+ Zoom
+diff --git a/default/regions/global/applications b/default/regions/global/applications
+index 3b6553a8c..b8025cce0 100644
+--- a/default/regions/global/applications
++++ b/default/regions/global/applications
+@@ -2,7 +2,6 @@
+ # .desktop.
+ Activity Monitor
+ Basecamp
+-ChatGPT
+ Discord
+ foot
+ Game Vibes
+@@ -10,10 +9,8 @@ Google Contacts
+ Google Maps
+ Google Messages
+ Google Photos
+-Herdr
+ HEY
+ Netflix
+-omarchy-agent
+ omarchy-browser
+ omarchy-launch-editor
+ omarchy-terminal
+diff --git a/test/shell.d/default-agent-test.sh b/test/shell.d/default-agent-test.sh
+index d7a6990c2..0a6ddf5fb 100644
+--- a/test/shell.d/default-agent-test.sh
++++ b/test/shell.d/default-agent-test.sh
+@@ -441,6 +441,7 @@ declare -A expected_agents=(
+ )
+ 
+ declare -A expected_packages=(
++  [pi]="pi"
+   [omp]="$omp_package"
+   [opencode]="opencode"
+   [ori]="$ori_package"
+@@ -478,17 +479,14 @@ for selection in "${!expected_agents[@]}"; do
+     [[ ! -s $stub_log ]] || fail "other agents do not install the Claude extension"
+   fi
+ 
+-  if [[ $expected == "pi" ]]; then
+-    [[ ! -s $mise_log ]] || fail "Pi comes from its package, not through mise"
+-  else
+-    mapfile -d '' -t mise_args <"$mise_log"
+-    [[ ${mise_args[0]} == "use" && ${mise_args[1]} == "-g" ]] ||
+-      fail "default agent installs $selection globally through mise"
+-    case ${mise_args[2]} in
+-      "${expected_packages[$expected]}") ;;
+-      *) fail "default agent preserves $selection backend options" ;;
+-    esac
+-  fi
++  # Pi is a mise tool like the rest: omacachy ships no pi-coding-agent package.
++  mapfile -d '' -t mise_args <"$mise_log"
++  [[ ${mise_args[0]} == "use" && ${mise_args[1]} == "-g" ]] ||
++    fail "default agent installs $selection globally through mise"
++  case ${mise_args[2]} in
++    "${expected_packages[$expected]}") ;;
++    *) fail "default agent preserves $selection backend options" ;;
++  esac
+ 
+   mapfile -d '' -t agent_open_args <"$agent_open_log"
+   [[ ${#agent_open_args[@]} == 1 && ${agent_open_args[0]} == "omarchy-agent" ]] ||
+@@ -987,10 +985,11 @@ overlay) printf '%s\n' "/overlays/$2-${3:-last}.config" omarchy-local "${3:-last
+ esac
+ SH
+ chmod +x "$mock_bin/omarchy-models"
+-# Selecting it installs nothing: pi is a base package.
++# Selecting it selects pi, which it opens in, through mise like any agent.
+ : >"$mise_log"
+-omarchy-default-agent local
+-[[ $(omarchy-default-agent) == "local" && ! -s $mise_log ]] || fail "the local model is a default agent that needs no install"
++OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent local
++mapfile -d '' -t mise_args <"$mise_log"
++[[ $(omarchy-default-agent) == "local" && ${mise_args[*]} == "use -g pi" ]] || fail "the local model installs pi through mise"
+ : >"$launch_log"
+ OMARCHY_TEST_LOCAL_STATUS='{"last":"big","models":{"big":{"unit":"active","sub_state":"running"}}}' omarchy-agent --pick
+ mapfile -d '' -t launch_args <"$launch_log"
+@@ -999,7 +998,7 @@ mapfile -d '' -t launch_args <"$launch_log"
+ 
+ # A pinned model is the one it opens, while this machine still has it.
+ running='{"last":"small","models":{"big":{"unit":"active","sub_state":"running"},"small":{"unit":"active","sub_state":"running"}}}'
+-omarchy-default-agent --select local big
++OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent --select local big
+ [[ $(<"${agent_file%/*}/local-model") == "big" ]] || fail "starring a local model pins it"
+ : >"$launch_log"
+ OMARCHY_TEST_LOCAL_STATUS=$running omarchy-agent --pick
+@@ -1009,7 +1008,7 @@ mapfile -d '' -t launch_args <"$launch_log"
+ OMARCHY_TEST_LOCAL_STATUS='{"last":"small","models":{"small":{"unit":"active","sub_state":"running"}}}' omarchy-agent --pick
+ mapfile -d '' -t launch_args <"$launch_log"
+ [[ ${launch_args[*]} == *"--model last" ]] || fail "a pin to a removed model opens the last one instead: ${launch_args[*]}"
+-omarchy-default-agent --select local
++OMARCHY_TEST_AGENT_INSTALLED=true omarchy-default-agent --select local
+ [[ ! -e ${agent_file%/*}/local-model ]] || fail "choosing local alone clears the pin"
+ printf '%s\n' "opencode" >"$agent_file"
+ pass "a default of local opens the local model in pi"
+diff --git a/test/shell.d/dictation-test.sh b/test/shell.d/dictation-test.sh
+index 9a5a36a1b..53514a026 100644
+--- a/test/shell.d/dictation-test.sh
++++ b/test/shell.d/dictation-test.sh
+@@ -353,11 +353,10 @@ printf '[Groups/0/Items/0]\nName=keyboard-us\n[Groups/0/Items/1]\nName=keyboard-
+ rm -r "$XDG_CONFIG_HOME/fcitx5" "$XDG_CONFIG_HOME/omarchy/keyboard-layouts"
+ pass "Right Alt records at once on US and once held alone where it is AltGr"
+ 
+-# Fresh users receive the backend choice through the settings package's skel.
+-cp "$ROOT/config/omarchy/defaults/dictation" "$config"
+-[[ $(omarchy-default-dictation) == "superwhisper" ]] || fail "fresh users default to Superwhisper"
++# Dictation is opt-in: the settings package ships no backend choice.
++[[ ! -e $ROOT/config/omarchy/defaults/dictation ]] || fail "fresh users get no default dictation backend"
+ printf '%s\n' voxtype > "$config"
+-pass "fresh users get Superwhisper as their default backend"
++pass "fresh users get no default dictation backend"
+ 
+ lua - <<'LUA' || fail "desktop integration follows the selected backend without personal Hyprland config"
+ local root = os.getenv("ROOT")
+diff --git a/test/shell.d/hyprland-default-config-test.sh b/test/shell.d/hyprland-default-config-test.sh
+index 9123fa01d..b67399bb0 100644
+--- a/test/shell.d/hyprland-default-config-test.sh
++++ b/test/shell.d/hyprland-default-config-test.sh
+@@ -128,8 +128,8 @@ mkdir -p "$fresh_home"
+ fresh_output=$(run_application_bindings "$fresh_home")
+ grep -Fq $'SUPER + RETURN	Terminal' <<<"$fresh_output" || fail "default application bindings include essentials"
+ grep -Fq $'SUPER + SHIFT + A	ChatGPT' <<<"$fresh_output" || fail "default application bindings include preinstalled web apps"
+-grep -Fq $'SUPER + SHIFT + Q	Calculator' <<<"$fresh_output" || fail "default application bindings include the preinstalled calculator"
+-grep -Fq $'XF86Calculator	Calculator' <<<"$fresh_output" || fail "default application bindings include the calculator hardware key"
++! grep -Fq $'SUPER + SHIFT + Q	Calculator' <<<"$fresh_output" || fail "the calculator is bound only once omacalc is installed"
++! grep -Fq $'XF86Calculator	Calculator' <<<"$fresh_output" || fail "the calculator key is bound only once omacalc is installed"
+ pass "default application bindings load from package defaults"
+ 
+ removed_home="$tmpdir/removed-home"
+@@ -159,7 +159,7 @@ pass "preinstalled binding variable skips optional application bindings"
+ 
+ echo cn >"$tmpdir/region-cn"
+ region_output=$(OMARCHY_REGION_FILE="$tmpdir/region-cn" run_application_bindings "$fresh_home")
+-grep -Fq $'SUPER + SHIFT + Q	Calculator' <<<"$region_output" || fail "a region keeps the hotkeys that aren't web apps"
++grep -Fq $'SUPER + ALT + RETURN	Tmux' <<<"$region_output" || fail "a region keeps the hotkeys that aren't web apps"
+ grep -Fq $'SUPER + SHIFT + Y	Bilibili' <<<"$region_output" || fail "China binds its own web apps"
+ for binding in $'SUPER + SHIFT + A	ChatGPT' $'SUPER + SHIFT + E	Email' $'SUPER + SHIFT + Y	YouTube' $'SUPER + SHIFT + M	Music' $'SUPER + SHIFT + G	Signal'; do
+   if grep -Fq "$binding" <<<"$region_output"; then fail "China binds none of the global web app hotkeys" "$binding"; fi
+-- 
+2.56.1
+

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Copy the [omacachy] database pacman last synced into the fallback Server
+# (file:///var/cache/omacachy-repo), with its signature. Off the LAN the
+# hosted repo can't be reached, so pacman reads this copy instead and an
+# update still succeeds for every other repository. The copy lists what is
+# installed, so nothing has to be downloaded from it.
+set -eu
+sync=/var/lib/pacman/sync
+dest=/var/cache/omacachy-repo
+[ -f "$sync/omacachy.db" ] || exit 0
+mkdir -p "$dest"
+install -m644 "$sync/omacachy.db" "$dest/omacachy.db.tmp"
+if [ -f "$sync/omacachy.db.sig" ]; then
+  install -m644 "$sync/omacachy.db.sig" "$dest/omacachy.db.sig"
+fi
+mv -f "$dest/omacachy.db.tmp" "$dest/omacachy.db"

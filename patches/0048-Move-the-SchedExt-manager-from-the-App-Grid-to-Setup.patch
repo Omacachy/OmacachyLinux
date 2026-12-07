@@ -1,0 +1,70 @@
+From a65dece6b6a6dfa0272d6be861d3c97097537306 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Wed, 25 Nov 2026 23:36:29 +0900
+Subject: [PATCH] Move the SchedExt manager from the App Grid to Setup > Config
+ > System
+
+CachyOS's SchedExt GUI Manager (scx-manager) is a system tool, like Btrfs
+Assistant: it opens from a new System category under Setup > Config and
+stays out of the App Grid. A migration refreshes the grid on installed
+systems.
+---
+ default/i18n/en/menu.json           | 6 ++++++
+ default/omarchy/hidden-applications | 1 +
+ default/omarchy/omarchy-menu.jsonc  | 2 ++
+ migrations/1795700000.sh            | 4 ++++
+ 4 files changed, 13 insertions(+)
+ create mode 100644 migrations/1795700000.sh
+
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 5be7903a5..d1d29d313 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -630,6 +630,12 @@
+   "setup.config.storage.btrfs-assistant": {
+     "label": "Btrfs Assistant"
+   },
++  "setup.config.system": {
++    "label": "System"
++  },
++  "setup.config.system.scx-manager": {
++    "label": "SchedExt Manager"
++  },
+   "remove.factory-reset": {
+     "label": "Factory Reset"
+   },
+diff --git a/default/omarchy/hidden-applications b/default/omarchy/hidden-applications
+index 57ec6999c..b50a44406 100644
+--- a/default/omarchy/hidden-applications
++++ b/default/omarchy/hidden-applications
+@@ -4,3 +4,4 @@ cachyos-pi.desktop
+ org.cachyos.KernelManager.desktop
+ com.shellyorg.shelly.desktop
+ btrfs-assistant.desktop
++org.cachyos.scx-manager.desktop
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index a1f877d17..f4f9147f6 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -229,6 +229,8 @@
+   "setup.config.input.xcompose": {"icon":"󰞅","label":"XCompose","action":"omarchy-launch-editor ~/.XCompose && omarchy-restart-xcompose"},
+   "setup.config.storage": {"icon":"󰋊","label":"Storage"},
+   "setup.config.storage.btrfs-assistant": {"icon":"󰋊","label":"Btrfs Assistant","when":"omarchy-cmd-present btrfs-assistant","action":"setsid uwsm-app -- btrfs-assistant"},
++  "setup.config.system": {"icon":"󰍛","label":"System"},
++  "setup.config.system.scx-manager": {"icon":"󰍛","label":"SchedExt Manager","when":"omarchy-cmd-present scx-manager","action":"setsid uwsm-app -- scx-manager"},
+   "setup.keyboard": {"icon":"","label":"Keyboard"},
+   "setup.keyboard.keybindings": {"icon":"","label":"Keybindings","when":"[[ -f ~/.config/hypr/bindings.lua ]]","action":"omarchy-launch-editor \"$HOME/.config/hypr/bindings.lua\""},
+   "setup.keyboard.inputs": {"icon":"","label":"Keyboard Inputs","action":"omarchy-setup-keyboard"},
+diff --git a/migrations/1795700000.sh b/migrations/1795700000.sh
+new file mode 100644
+index 000000000..210e067bb
+--- /dev/null
++++ b/migrations/1795700000.sh
+@@ -0,0 +1,4 @@
++echo "Keep the SchedExt manager out of the App Grid"
++
++# It opens from Setup > Config > System instead.
++omarchy-refresh-applications
+-- 
+2.56.1
+

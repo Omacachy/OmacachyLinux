@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=Omacachy Black
+Description=A black screen while the system boots
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/omacachy-black
+ScriptFile=/usr/share/plymouth/themes/omacachy-black/omacachy-black.script

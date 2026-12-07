@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""List every package chwd may install on some machine, per profile.
+
+Reads chwd's profile database in an image and prints one line per profile:
+the profile name, a tab, then its packages. These are the profile's fixed
+packages plus every name its conditional_packages script can print, with
+${kernel} expanded for each kernel in the image. The AI SDK profiles (CUDA,
+ROCm) are left out: chwd --autoconfigure does not pick them.
+
+tools/build-offline-iso downloads the union into the offline ISO's driver repo
+and checks that each profile resolves from it alone.
+
+Usage: tools/chwd-offline-packages ROOTFS
+
+Examples:
+  tools/chwd-offline-packages build/offline/rootfs
+  tools/chwd-offline-packages build/offline/rootfs | cut -f2 | tr ' ' '\\n' | sort -u
+"""
+
+import pathlib
+import re
+import sys
+import tomllib
+
+PKG_RE = re.compile(r"^[a-z0-9@_+][a-z0-9@._+-]*$")
+STRING_RE = re.compile(r"""(?:echo\s+|modules\+?=\s*)(["'])(.*?)\1""")
+SKIP_DIRS = {"ai_sdk"}
+
+
+def conditional_names(script: str, kernels: list[str]) -> list[str]:
+    names: list[str] = []
+    for _, text in STRING_RE.findall(script):
+        for word in text.split():
+            expanded = [word.replace("${kernel}", k) for k in kernels] if "${kernel}" in word else [word]
+            names.extend(w for w in expanded if PKG_RE.match(w))
+    return names
+
+
+def profiles(table: dict, prefix: str = ""):
+    for name, value in table.items():
+        if isinstance(value, dict):
+            full = f"{prefix}.{name}" if prefix else name
+            if "packages" in value or "conditional_packages" in value:
+                yield full, value
+            yield from profiles(value, full)
+
+
+def main(argv: list[str]) -> int:
+    if len(argv) != 1 or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0 if argv and argv[0] in ("-h", "--help") else 1
+    rootfs = pathlib.Path(argv[0])
+    db = rootfs / "var/lib/chwd/db"
+    if not db.is_dir():
+        sys.exit(f"chwd-offline-packages: no chwd database at {db}")
+    kernels = sorted(p.read_text().strip() for p in (rootfs / "usr/lib/modules").glob("*/pkgbase"))
+    if not kernels:
+        sys.exit(f"chwd-offline-packages: no kernels in {rootfs}/usr/lib/modules")
+
+    for path in sorted(db.glob("*/*/profiles.toml")):
+        if path.parent.name in SKIP_DIRS:
+            continue
+        with path.open("rb") as f:
+            table = tomllib.load(f)
+        for name, profile in profiles(table):
+            pkgs = profile.get("packages", "").split()
+            pkgs += conditional_names(profile.get("conditional_packages", ""), kernels)
+            # The fallback when no kernel has prebuilt NVIDIA modules.
+            if "nvidia-open" in " ".join(pkgs):
+                pkgs.append("nvidia-open-dkms")
+            unique = list(dict.fromkeys(pkgs))
+            if unique:
+                print(f"{path.parent.name}/{name}\t{' '.join(unique)}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

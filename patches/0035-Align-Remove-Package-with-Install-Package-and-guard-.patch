@@ -1,0 +1,132 @@
+From b30620d2312b9fe304643d11b1aa9586ebd01963 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 23:20:40 +0900
+Subject: [PATCH 35/46] Align Remove > Package with Install > Package and guard
+ Remove > Theme and Icons
+
+---
+ bin/omarchy-pkg-remove             | 34 ++++++++++++++++++++++++++++--
+ default/i18n/en/menu.json          | 18 +++++++++++++++-
+ default/omarchy/omarchy-menu.jsonc | 11 +++++++---
+ 3 files changed, 57 insertions(+), 6 deletions(-)
+
+diff --git a/bin/omarchy-pkg-remove b/bin/omarchy-pkg-remove
+index 37ca448e9..c29ac8693 100755
+--- a/bin/omarchy-pkg-remove
++++ b/bin/omarchy-pkg-remove
+@@ -1,11 +1,41 @@
+ #!/bin/bash
+ 
+ # omarchy:summary=Show a fuzzy-finder TUI for picking packages installed on the system to be removed.
++# omarchy:args=[--repo|--aur]
+ # omarchy:requires-sudo=true
+ 
++case "${1:-}" in
++  --repo)
++    list_cmd=(pacman -Qqen)
++    preview_cmd='pacman -Qi {1}'
++    empty_msg="No repository packages installed."
++    ;;
++  --aur)
++    list_cmd=(pacman -Qqem)
++    preview_cmd='yay -Qi {1}'
++    empty_msg="No AUR packages installed."
++    ;;
++  "")
++    list_cmd=(yay -Qqe)
++    preview_cmd='yay -Qi {1}'
++    empty_msg="No explicitly installed packages found."
++    ;;
++  *)
++    echo "Usage: omarchy-pkg-remove [--repo|--aur]" >&2
++    exit 2
++    ;;
++esac
++
++candidates=$("${list_cmd[@]}")
++if [[ -z $candidates ]]; then
++  echo "$empty_msg"
++  omarchy-show-done 0
++  exit 0
++fi
++
+ fzf_args=(
+   --multi
+-  --preview 'yay -Qi {1}'
++  --preview "$preview_cmd"
+   --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+   --preview-label-pos='bottom'
+   --preview-window 'down:65%:wrap'
+@@ -15,7 +45,7 @@ fzf_args=(
+   --color 'pointer:red,marker:red'
+ )
+ 
+-pkg_names=$(yay -Qqe | fzf "${fzf_args[@]}")
++pkg_names=$(printf '%s\n' "$candidates" | fzf "${fzf_args[@]}")
+ 
+ if [[ -n $pkg_names ]]; then
+   # Convert newline-separated selections to space-separated for yay
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index e0adf355f..3f2ba7724 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -733,7 +733,8 @@
+     "label": "Docker DB"
+   },
+   "remove.package": {
+-    "label": "Package"
++    "label": "Package",
++    "title": "Remove"
+   },
+   "remove.ai": {
+     "label": "AI",
+@@ -1151,5 +1152,20 @@
+   },
+   "install.package.aur": {
+     "label": "AUR"
++  },
++  "remove.package.omarchy": {
++    "label": "Repositories"
++  },
++  "remove.package.aur": {
++    "label": "AUR"
++  },
++  "remove.package.cachyos": {
++    "label": "CachyOS Package Installer"
++  },
++  "remove.package.kernel": {
++    "label": "CachyOS Kernel Manager"
++  },
++  "remove.package.shelly": {
++    "label": "Shelly"
+   }
+ }
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 0437db895..b320dd25f 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -314,13 +314,18 @@
+   "install.development.docker-dbs": {"icon":"","label":"Docker DB","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker-dbs"},
+ 
+   // Remove
+-  "remove.package": {"icon":"󰣇","label":"Package","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-remove"},
++  "remove.package": {"icon":"󰣇","label":"Package","title":"Remove"},
++  "remove.package.omarchy": {"icon":"󰣇","label":"Repositories","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-remove --repo"},
++  "remove.package.aur": {"icon":"󰣇","label":"AUR","action":"xdg-terminal-exec --app-id=org.omarchy.terminal omarchy-pkg-remove --aur"},
++  "remove.package.cachyos": {"icon":"󰣇","label":"CachyOS Package Installer","action":"setsid uwsm-app -- cachyos-pi"},
++  "remove.package.kernel": {"icon":"󰣇","label":"CachyOS Kernel Manager","action":"setsid uwsm-app -- cachyos-kernel-manager"},
++  "remove.package.shelly": {"icon":"󰣇","label":"Shelly","action":"setsid uwsm-app -- shelly-ui"},
+   "remove.ai": {"icon":"󱚤","label":"AI","title":"Remove"},
+   "remove.dictation": {"icon":"","label":"Dictation","when":"omarchy-pkg-present voxtype-bin || omarchy-pkg-present superwhisper-bin || omarchy-pkg-present hex-bin"},
+   "remove.service": {"icon":"","label":"Services","title":"Remove"},
+   "remove.development": {"icon":"󰵮","label":"Development","title":"Remove"},
+-  "remove.theme": {"icon":"󰸌","label":"Theme","action":"omarchy-theme-remove"},
+-  "remove.icons": {"icon":"󰠱","label":"Icons","action":"omarchy-icons-remove"},
++  "remove.theme": {"icon":"󰸌","label":"Theme","when":"__f=0; for __d in \"$HOME/.config/omarchy/themes\"/*/; do [[ -d $__d && ! -L ${__d%/} ]] && { __f=1; break; }; done; (( __f ))","action":"omarchy-theme-remove"},
++  "remove.icons": {"icon":"󰠱","label":"Icons","when":"__f=0; for __d in \"$HOME/.config/omarchy/icons\"/*/; do [[ -d $__d && ! -L ${__d%/} ]] && { __f=1; break; }; done; (( __f ))","action":"omarchy-icons-remove"},
+   "remove.gaming": {"icon":"","label":"Gaming","title":"Remove"},
+   "remove.browser": {"icon":"","label":"Browser","title":"Remove"},
+   "remove.webapp": {"icon":"","label":"Web App","when":"grep -qE '^Exec=.*(omarchy-launch-webapp|omarchy-webapp-handler)' $HOME/.local/share/applications/*.desktop","action":"omarchy-webapp-remove"},
+-- 
+2.56.1
+

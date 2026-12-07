@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Omacachy
+GenericName=System Installer
+Comment=Install the Omarchy Hyprland desktop on CachyOS to this computer
+Exec=omacachy-install
+Icon=calamares
+Terminal=false
+Categories=System;
+Keywords=installer;calamares;install;

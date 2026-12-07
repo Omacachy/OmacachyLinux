@@ -1,0 +1,42 @@
+# The offline installer's live system: boot, disks, and the text installer.
+# The desktop itself is not here: it is the image (rootfs.sfs) the installer
+# unpacks. tools/build-iso --offline installs exactly this list.
+base
+linux-cachyos
+linux-cachyos-lts
+linux-firmware
+linux-firmware-marvell
+sof-firmware
+amd-ucode
+intel-ucode
+mkinitcpio
+mkinitcpio-archiso
+syslinux
+memtest86+
+memtest86+-efi
+edk2-shell
+cachyos-keyring
+archlinux-keyring
+cachyos-mirrorlist
+cachyos-v3-mirrorlist
+arch-install-scripts
+btrfs-progs
+dosfstools
+e2fsprogs
+gptfdisk
+parted
+cryptsetup
+util-linux
+efibootmgr
+pciutils
+usbutils
+kbd
+terminus-font
+gum
+jq
+less
+pv
+zstd
+# Lets a VM test follow the install (tools/vm exec); it starts only on a
+# virtio guest-agent port, so it does nothing on real hardware.
+qemu-guest-agent

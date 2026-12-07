@@ -1,0 +1,398 @@
+#!/usr/bin/env python3
+"""Pick, verify and stage the packages [omacachy] carries in place of CachyOS's.
+
+Usage:
+  tools/curate-stack [--into DIR] [--offline]
+  tools/curate-stack --check [--offline]
+
+Reads profiles/curated-stack.tsv. For each pinned pkgbase it takes the newest
+pkgrel of the held pkgver, from the pin's source repo or, once the source has
+moved on, from the hosted [omacachy] repo (which keeps every version it ever
+published). Each package's checksum and signature are verified: Omarchy's key
+for Omarchy's repo, the omacachy key for the hosted repo.
+
+Each candidate is checked against fresh CachyOS and Arch databases: every
+soname it links (libfoo.so=N-64) must be provided by the package pacman would
+install for that library, which is CachyOS's build when CachyOS has one
+(CachyOS's repos come first). Arch providing a newer soname is not enough:
+pulling Arch's library in would break CachyOS packages built against the
+old one (2026-11-26: Omarchy's hyprland 0.57.2-5 needed Arch's
+libhyprgraphics.so=6, while CachyOS's hyprtoolkit still needed =5, so every
+update refused). The newest pkgrel that fits is taken, so a rebuild that
+runs ahead of CachyOS waits until CachyOS catches up. When no pkgrel fits,
+CachyOS has moved a library past the held build: rebuild or move the pin.
+
+  --into DIR   copy the verified packages into DIR (tools/build-packages uses
+               build/repo; it signs them with the omacachy key)
+  --check      report only: what is held, what upstream offers, ABI status
+  --offline    use the host's synced pacman databases instead of fetching
+
+Exit status: 0 fine, 1 error, 3 a soname is missing (rebuild needed).
+Files: build/curated/ (downloads, keys, selected.tsv).
+"""
+import argparse
+import hashlib
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+
+root = pathlib.Path(__file__).resolve().parent.parent
+pins_file = root / "profiles" / "curated-stack.tsv"
+work = root / "build" / "curated"
+arch = "x86_64"
+
+
+def _load_env_local():
+    env_file = root / ".env.local"
+    if not env_file.is_file():
+        return
+    for raw in env_file.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_env_local()
+_raw_repo_url = os.environ.get(
+    "OMACACHY_REPO_URL",
+    "https://github.com/Omacachy/OmacachyLinux/releases/download/repo-$arch",
+)
+hosted = _raw_repo_url.replace("$arch", arch).rstrip("/")
+if hosted.endswith(f"/{arch}"):
+    hosted = hosted[: -(len(arch) + 1)]
+OMARCHY_FPR = "40DFB630FF42BCFFB047046CF0134EE680CAC571"
+OMACACHY_FPR = "8A95FEECA87FA55935B3DA007F530C173158D6EB"
+SKIP_REPOS = {"omarchy", "omacachy"}
+
+
+def die(msg, code=1):
+    print(f"curate-stack: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def say(msg):
+    print(f"==> {msg}")
+
+
+def fetch(url, dest):
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f)
+    tmp.replace(dest)
+
+
+def parse_db(path):
+    """pacman sync db -> list of dicts (NAME, BASE, VERSION, FILENAME, ...)."""
+    pkgs = []
+    with tarfile.open(path) as tar:
+        for member in tar:
+            if not member.name.endswith("/desc"):
+                continue
+            fields, key = {}, None
+            for line in tar.extractfile(member).read().decode().splitlines():
+                if line.startswith("%") and line.endswith("%"):
+                    key = line.strip("%")
+                    fields[key] = []
+                elif line and key:
+                    fields[key].append(line)
+            pkgs.append({k: (v if k in ("DEPENDS", "PROVIDES") else (v[0] if v else "")) for k, v in fields.items()})
+    return pkgs
+
+
+def vercmp(a, b):
+    return int(subprocess.run(["vercmp", a, b], capture_output=True, text=True, check=True).stdout)
+
+
+def split_version(version):
+    """'1:0.57.2-4' -> ('1:0.57.2', '4'); pkgver comparisons ignore the epoch."""
+    ver, rel = version.rsplit("-", 1)
+    return ver, rel
+
+
+def bare_pkgver(ver):
+    return ver.split(":", 1)[-1]
+
+
+def keyring(name, fpr):
+    """A gpgv keyring holding exactly one pinned key."""
+    path = work / "keys" / f"{name}.gpg"
+    if path.exists():
+        return path
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as home:
+        env = dict(os.environ, GNUPGHOME=home)
+        if name == "omacachy":
+            src = root / "packages" / "omacachy-keyring" / "omacachy.gpg"
+            subprocess.run(["gpg", "--batch", "--quiet", "--import", str(src)], env=env, check=True)
+        else:
+            # Omarchy's key comes from its own Web Key Directory, as
+            # omarchy-update-keyring does; only the pinned fingerprint is kept.
+            subprocess.run(["gpg", "--batch", "--quiet", "--auto-key-locate", "clear,nodefault,wkd",
+                            "--locate-external-keys", "pkgs@omarchy.org"], env=env, check=True,
+                           stdout=subprocess.DEVNULL)
+        out = subprocess.run(["gpg", "--batch", "--export", fpr], env=env, capture_output=True, check=True).stdout
+        subprocess.run(["gpgconf", "--kill", "all"], env=env)
+    if not out:
+        die(f"could not get key {fpr} for {name}")
+    path.write_bytes(out)
+    return path
+
+
+def verify(pkg_file, sig_file, sha256, signer):
+    digest = hashlib.sha256(pkg_file.read_bytes()).hexdigest()
+    if sha256 and digest != sha256:
+        die(f"{pkg_file.name}: checksum {digest} does not match the database's {sha256}")
+    ring = keyring(*signer)
+    status = subprocess.run(["gpgv", "--status-fd", "1", "--keyring", str(ring), str(sig_file), str(pkg_file)],
+                            capture_output=True, text=True).stdout
+    valid = [l.split() for l in status.splitlines() if l.startswith("[GNUPG:] VALIDSIG")]
+    if not valid or valid[0][-1] != signer[1]:
+        die(f"{pkg_file.name}: no valid signature from {signer[0]} ({signer[1]})")
+    return digest
+
+
+def pkginfo(pkg_file):
+    """A package's .PKGINFO as key -> list of values."""
+    text = subprocess.run(["bsdtar", "-xOf", str(pkg_file), ".PKGINFO"], capture_output=True, text=True, check=True).stdout
+    info = {}
+    for line in text.splitlines():
+        if " = " in line and not line.startswith("#"):
+            key, value = line.split(" = ", 1)
+            info.setdefault(key, []).append(value)
+    return info
+
+
+def hosted_archive(names, listed):
+    """Builds of these package names the hosted repo published once but its
+    database no longer lists (it keeps every file): the fallback when the
+    newest build does not fit CachyOS. Read from its state/inputs.tsv, with
+    the metadata from each package's .PKGINFO."""
+    state = work / "hosted-inputs.tsv"
+    flat_layout = hosted.endswith(f"repo-{arch}")
+    state_urls = [f"{hosted}/inputs.tsv", f"{hosted}/state/inputs.tsv"] if flat_layout else [f"{hosted}/state/inputs.tsv", f"{hosted}/inputs.tsv"]
+    fetched = False
+    last_err = None
+    for url in state_urls:
+        try:
+            fetch(url, state)
+            fetched = True
+            break
+        except OSError as e:
+            last_err = e
+    if not fetched:
+        print(f"warning: can't fetch {state_urls[0]} ({last_err})", file=sys.stderr)
+        return []
+    found = []
+    for line in state.read_text().splitlines():
+        cols = line.split("\t")
+        if len(cols) < 4 or cols[0] not in names:
+            continue
+        name, version, digest = cols[0], f"{cols[1]}-{cols[2]}", cols[3]
+        if (name, version) in listed:
+            continue
+        filename = f"{name}-{version}-{arch}.pkg.tar.zst"
+        pkg_file = work / "pkgs" / filename
+        pkg_file.parent.mkdir(parents=True, exist_ok=True)
+        if not pkg_file.exists():
+            pkg_url = f"{hosted}/{filename}" if flat_layout else f"{hosted}/{arch}/{filename}"
+            try:
+                fetch(pkg_url, pkg_file)
+            except OSError:
+                continue
+        info = pkginfo(pkg_file)
+        found.append({"NAME": name, "BASE": info.get("pkgbase", [name])[0], "VERSION": version,
+                      "FILENAME": filename, "SHA256SUM": digest,
+                      "DEPENDS": info.get("depend", []), "PROVIDES": info.get("provides", [])})
+    return found
+
+
+def load_pins():
+    pins = []
+    for line in pins_file.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        base, ver, source = line.split("\t")
+        pins.append((base, ver, source.rstrip("/")))
+    if not pins:
+        die(f"no pins in {pins_file}")
+    return pins
+
+
+def repo_db(url, name):
+    dest = work / "db" / f"{name}.db"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fetch(f"{url}/{arch}/{name}.db", dest)
+    except OSError as e:
+        print(f"warning: can't fetch {url}/{arch}/{name}.db ({e})", file=sys.stderr)
+        return []
+    return parse_db(dest)
+
+
+def distro_dbs(offline):
+    """CachyOS and Arch databases: (repo name -> packages)."""
+    if offline:
+        sync = pathlib.Path("/var/lib/pacman/sync")
+        files = sorted(sync.glob("*.db"))
+    else:
+        tmp = pathlib.Path(tempfile.mkdtemp(prefix="curate-db-"))
+        (tmp / "local").symlink_to("/var/lib/pacman/local")
+        r = subprocess.run(["fakeroot", "--", "pacman", "-Sy", "--disable-sandbox-filesystem", "--dbpath", str(tmp), "--logfile", "/dev/null"],
+                           capture_output=True, text=True)
+        if r.returncode:
+            die(f"syncing fresh databases failed:\n{r.stderr}")
+        files = sorted((tmp / "sync").glob("*.db"))
+    return {f.stem: parse_db(f) for f in files if f.stem not in SKIP_REPOS}
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--into")
+    ap.add_argument("--check", action="store_true")
+    ap.add_argument("--offline", action="store_true")
+    ap.add_argument("-h", "--help", action="store_true")
+    args = ap.parse_args()
+    if args.help:
+        print(__doc__.strip())
+        return 0
+
+    work.mkdir(parents=True, exist_ok=True)
+    pins = load_pins()
+    hosted_pkgs = repo_db(hosted, "omacachy")
+    distro = distro_dbs(args.offline)
+    provided, names = set(), {}
+    # The package pacman installs for a soname: the first repo's, CachyOS's
+    # (optimized levels first) ahead of Arch's.
+    def repo_rank(repo):
+        group = 0 if repo.startswith("cachyos") else {"core": 1, "extra": 2, "multilib": 3}.get(repo, 4)
+        return (group, 0 if any(t in repo for t in ("-v3", "-v4", "znver")) else 1, repo)
+    soname_provider = {}
+    for repo in sorted(distro, key=repo_rank):
+        for p in distro[repo]:
+            for prov in p.get("PROVIDES", []):
+                lib = prov.split("=", 1)[0]
+                if ".so" in lib and lib not in soname_provider:
+                    soname_provider[lib] = (repo, p["NAME"], p["VERSION"], set(p.get("PROVIDES", [])))
+    for repo, pkgs in distro.items():
+        for p in pkgs:
+            names.setdefault(p["NAME"], (repo, p["VERSION"]))
+            provided.add(p["NAME"])
+            for prov in p.get("PROVIDES", []):
+                provided.add(prov)
+                provided.add(prov.split("=", 1)[0])
+
+    selected, problems = [], []
+    for base, held, source in pins:
+        source_pkgs = repo_db(source, "omarchy")
+        candidates = []
+        for origin, pkgs, url, signer in (
+            ("source", source_pkgs, source, ("omarchy", OMARCHY_FPR)),
+            ("hosted", hosted_pkgs, hosted, ("omacachy", OMACACHY_FPR)),
+        ):
+            for p in pkgs:
+                if p.get("BASE", p["NAME"]) != base or p["NAME"].endswith("-debug"):
+                    continue
+                ver, rel = split_version(p["VERSION"])
+                if bare_pkgver(ver) == held:
+                    candidates.append((origin, url, signer, p))
+        names_of_base = {c[3]["NAME"] for c in candidates}
+        listed = {(c[3]["NAME"], c[3]["VERSION"]) for c in candidates}
+        for p in hosted_archive(names_of_base, listed):
+            if p["BASE"] == base and bare_pkgver(split_version(p["VERSION"])[0]) == held:
+                candidates.append(("hosted", hosted, ("omacachy", OMACACHY_FPR), p))
+        if not candidates:
+            die(f"{base} {held}: neither {source} nor {hosted} has it; move the pin in {pins_file.name}")
+        def abi_problems(pkgs_by_name):
+            found = []
+            for name, (_, _, _, p) in sorted(pkgs_by_name.items()):
+                for d in p.get("DEPENDS", []):
+                    bare = d.split(">")[0].split("<")[0].split("=")[0]
+                    if ".so" in d:
+                        if d not in provided:
+                            found.append(f"{name} {p['VERSION']} needs {d}, which no CachyOS or Arch package provides")
+                        elif "=" in d and bare in soname_provider and d not in soname_provider[bare][3]:
+                            repo, pname, pver, provs = soname_provider[bare]
+                            has = ", ".join(sorted(x for x in provs if x.startswith(bare + "="))) or bare
+                            found.append(f"{name} {p['VERSION']} needs {d}, but pacman installs {repo}/{pname} {pver}, which provides {has}")
+                    elif bare not in provided and bare not in pkgs_by_name:
+                        found.append(f"{name} {p['VERSION']} needs {d}, which no CachyOS or Arch package provides")
+            return found
+
+        # Newest pkgrel first; the first whose libraries fit CachyOS is taken.
+        versions = sorted({c[3]["VERSION"] for c in candidates}, key=lambda v: _Key(v), reverse=True)
+        by_name, skipped = {}, []
+        for version in versions:
+            # Prefer the hosted copy of the same build: it is what clients already have.
+            chosen = [c for c in candidates if c[3]["VERSION"] == version]
+            trial = {}
+            for c in sorted(chosen, key=lambda c: c[0] != "hosted"):
+                trial.setdefault(c[3]["NAME"], c)
+            found = abi_problems(trial)
+            if not found:
+                by_name = trial
+                break
+            skipped.append((version, found))
+        if not by_name:
+            problems.extend(f for _, fs in skipped for f in fs)
+            continue
+        for version, found in skipped:
+            print(f"    {base} {version} skipped, it does not fit CachyOS's libraries:")
+            for f in found:
+                print(f"      {f}")
+
+        newest_upstream = max((p["VERSION"] for p in source_pkgs if p.get("BASE", p["NAME"]) == base),
+                              key=lambda v: _Key(v), default=None)
+        for name, (origin, url, signer, p) in sorted(by_name.items()):
+            pkg_file = work / "pkgs" / p["FILENAME"]
+            sig_file = work / "pkgs" / f"{p['FILENAME']}.{origin}.sig"
+            pkg_file.parent.mkdir(parents=True, exist_ok=True)
+            if not pkg_file.exists():
+                say(f"Downloading {p['FILENAME']} from {origin}")
+                fetch(f"{url}/{arch}/{p['FILENAME']}", pkg_file)
+            if not sig_file.exists():
+                fetch(f"{url}/{arch}/{p['FILENAME']}.sig", sig_file)
+            digest = verify(pkg_file, sig_file, p.get("SHA256SUM", ""), signer)
+            distro_repo, distro_ver = names.get(name, ("-", "-"))
+            line = f"{name} {p['VERSION']} (from {origin}); {distro_repo} has {distro_ver}"
+            if newest_upstream and newest_upstream != p["VERSION"] and split_version(newest_upstream)[0] != split_version(p["VERSION"])[0]:
+                line += f"; held: Omarchy has moved to {newest_upstream}"
+            print(f"    {line}")
+            selected.append((name, p["VERSION"], digest, pkg_file))
+
+    with open(work / "selected.tsv", "w") as f:
+        for name, version, digest, pkg_file in selected:
+            ver, rel = split_version(version)
+            f.write(f"{name}\t{ver}\t{rel}\t{digest}\t{pkg_file.name}\n")
+
+    if problems:
+        print("\nABI mismatch: CachyOS has moved a library past the held build.", file=sys.stderr)
+        for p in problems:
+            print(f"    {p}", file=sys.stderr)
+        print("Installed systems would refuse this upgrade. Wait for Omarchy's rebuild of the held version,\n"
+              "or move the pin together with the Omarchy config.", file=sys.stderr)
+        return 3
+    if args.into and not args.check:
+        dest = pathlib.Path(args.into)
+        for _, _, _, pkg_file in selected:
+            shutil.copy2(pkg_file, dest / pkg_file.name)
+        say(f"Staged {len(selected)} curated package(s) in {dest}")
+    return 0
+
+
+class _Key:
+    """Sort key ordering pacman versions with vercmp."""
+    def __init__(self, v):
+        self.v = v
+
+    def __lt__(self, other):
+        return vercmp(self.v, other.v) < 0
+
+
+sys.exit(main())

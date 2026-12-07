@@ -1,0 +1,4027 @@
+From d4f1a921876f76c33628594d351c3d13b7ef500d Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 16:01:35 +0900
+Subject: [PATCH 08/46] Ship no web apps
+
+Remove every web app launcher (Basecamp, HEY, Discord, Netflix, Spotify,
+WhatsApp, X, YouTube, Zoom, the Google apps, ChatGPT, and the cn region's
+Amap, Bilibili, Weibo, DeepSeek and Qwen) and the region hotkeys that
+opened them, keeping Signal. mailto no longer goes to HEY. Orphaned
+keybinding strings are pruned in every locale and the translation
+manifest regenerated. Tests that used web apps as their examples of a
+preinstalled or regional binding now use Tmux and Signal.
+omarchy-webapp-install still adds any web app on request.
+---
+ applications/Amap.desktop                       |  9 ---------
+ applications/Basecamp.desktop                   |  9 ---------
+ applications/Bilibili.desktop                   |  9 ---------
+ applications/Discord.desktop                    |  9 ---------
+ applications/Google Contacts.desktop            |  9 ---------
+ applications/Google Maps.desktop                |  9 ---------
+ applications/Google Messages.desktop            |  9 ---------
+ applications/Google Photos.desktop              |  9 ---------
+ applications/HEY.desktop                        |  9 ---------
+ applications/Netflix.desktop                    |  9 ---------
+ applications/Spotify.desktop                    |  9 ---------
+ applications/Weibo.desktop                      |  9 ---------
+ applications/WhatsApp.desktop                   |  9 ---------
+ applications/X.desktop                          |  9 ---------
+ applications/YouTube.desktop                    |  9 ---------
+ applications/Zoom.desktop                       |  9 ---------
+ default/applications/ChatGPT.desktop            |  9 ---------
+ default/applications/DeepSeek.desktop           |  9 ---------
+ default/applications/Qwen.desktop               |  9 ---------
+ default/applications/mimeapps.list              |  1 -
+ default/hypr/bindings/regions/cn.lua            |  5 -----
+ default/hypr/bindings/regions/global.lua        | 13 -------------
+ default/i18n/ar/keybindings.json                | 15 ---------------
+ default/i18n/bg/keybindings.json                | 15 ---------------
+ default/i18n/bn/keybindings.json                | 15 ---------------
+ default/i18n/ca/keybindings.json                | 15 ---------------
+ default/i18n/cs/keybindings.json                | 15 ---------------
+ default/i18n/da/keybindings.json                | 15 ---------------
+ default/i18n/de/keybindings.json                | 15 ---------------
+ default/i18n/el/keybindings.json                | 15 ---------------
+ default/i18n/en/keybindings.json                | 15 ---------------
+ default/i18n/es-MX/keybindings.json             | 15 ---------------
+ default/i18n/et/keybindings.json                | 15 ---------------
+ default/i18n/fa/keybindings.json                | 15 ---------------
+ default/i18n/fi/keybindings.json                | 15 ---------------
+ default/i18n/fil/keybindings.json               | 15 ---------------
+ default/i18n/fr/keybindings.json                | 15 ---------------
+ default/i18n/ga/keybindings.json                | 15 ---------------
+ default/i18n/he/keybindings.json                | 15 ---------------
+ default/i18n/hi/keybindings.json                | 15 ---------------
+ default/i18n/hr/keybindings.json                | 15 ---------------
+ default/i18n/hu/keybindings.json                | 15 ---------------
+ default/i18n/id/keybindings.json                | 15 ---------------
+ default/i18n/is/keybindings.json                | 15 ---------------
+ default/i18n/it/keybindings.json                | 15 ---------------
+ default/i18n/ja/keybindings.json                | 15 ---------------
+ default/i18n/ko/keybindings.json                | 15 ---------------
+ default/i18n/lt/keybindings.json                | 15 ---------------
+ default/i18n/lv/keybindings.json                | 15 ---------------
+ default/i18n/ms/keybindings.json                | 15 ---------------
+ default/i18n/nl/keybindings.json                | 15 ---------------
+ default/i18n/no/keybindings.json                | 15 ---------------
+ default/i18n/pl/keybindings.json                | 15 ---------------
+ default/i18n/pt-BR/keybindings.json             | 15 ---------------
+ default/i18n/pt/keybindings.json                | 15 ---------------
+ default/i18n/ro/keybindings.json                | 15 ---------------
+ default/i18n/ru/keybindings.json                | 15 ---------------
+ default/i18n/si/keybindings.json                | 15 ---------------
+ default/i18n/sk/keybindings.json                | 15 ---------------
+ default/i18n/sl/keybindings.json                | 15 ---------------
+ default/i18n/sr/keybindings.json                | 15 ---------------
+ default/i18n/sv/keybindings.json                | 15 ---------------
+ default/i18n/sw/keybindings.json                | 15 ---------------
+ default/i18n/ta/keybindings.json                | 15 ---------------
+ default/i18n/th/keybindings.json                | 15 ---------------
+ default/i18n/tr/keybindings.json                | 15 ---------------
+ default/i18n/uk/keybindings.json                | 15 ---------------
+ default/i18n/ur/keybindings.json                | 15 ---------------
+ default/i18n/uz/keybindings.json                | 15 ---------------
+ default/i18n/vi/keybindings.json                | 15 ---------------
+ default/i18n/zh-CN/keybindings.json             | 15 ---------------
+ default/i18n/zh-TW/keybindings.json             | 15 ---------------
+ default/regions/cn/applications                 |  4 ----
+ default/regions/global/applications             | 13 -------------
+ test/shell.d/hyprland-binding-conflicts-test.sh |  2 +-
+ test/shell.d/hyprland-default-config-test.sh    | 17 ++++++++---------
+ test/shell.d/preinstalls-test.sh                | 11 ++++++-----
+ 77 files changed, 15 insertions(+), 972 deletions(-)
+ delete mode 100644 applications/Amap.desktop
+ delete mode 100644 applications/Basecamp.desktop
+ delete mode 100644 applications/Bilibili.desktop
+ delete mode 100644 applications/Discord.desktop
+ delete mode 100644 applications/Google Contacts.desktop
+ delete mode 100644 applications/Google Maps.desktop
+ delete mode 100644 applications/Google Messages.desktop
+ delete mode 100644 applications/Google Photos.desktop
+ delete mode 100644 applications/HEY.desktop
+ delete mode 100644 applications/Netflix.desktop
+ delete mode 100644 applications/Spotify.desktop
+ delete mode 100644 applications/Weibo.desktop
+ delete mode 100644 applications/WhatsApp.desktop
+ delete mode 100644 applications/X.desktop
+ delete mode 100644 applications/YouTube.desktop
+ delete mode 100644 applications/Zoom.desktop
+ delete mode 100644 default/applications/ChatGPT.desktop
+ delete mode 100644 default/applications/DeepSeek.desktop
+ delete mode 100644 default/applications/Qwen.desktop
+
+diff --git a/applications/Amap.desktop b/applications/Amap.desktop
+deleted file mode 100644
+index 00f3edc4c..000000000
+--- a/applications/Amap.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Amap
+-Exec=omarchy-launch-webapp https://www.amap.com/
+-StartupWMClass=chrome-www.amap.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=amap
+-StartupNotify=true
+diff --git a/applications/Basecamp.desktop b/applications/Basecamp.desktop
+deleted file mode 100644
+index fa27f499a..000000000
+--- a/applications/Basecamp.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Basecamp
+-Exec=omarchy-launch-webapp https://launchpad.37signals.com
+-StartupWMClass=chrome-launchpad.37signals.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=basecamp
+-StartupNotify=true
+diff --git a/applications/Bilibili.desktop b/applications/Bilibili.desktop
+deleted file mode 100644
+index 8e53bd448..000000000
+--- a/applications/Bilibili.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Bilibili
+-Exec=omarchy-launch-webapp https://www.bilibili.com/
+-StartupWMClass=chrome-www.bilibili.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=bilibili
+-StartupNotify=true
+diff --git a/applications/Discord.desktop b/applications/Discord.desktop
+deleted file mode 100644
+index 6ade2aa5d..000000000
+--- a/applications/Discord.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Discord
+-Exec=omarchy-launch-webapp https://discord.com/channels/@me
+-StartupWMClass=chrome-discord.com__channels_@me-Default
+-Terminal=false
+-Type=Application
+-Icon=omarchy-discord
+-StartupNotify=true
+diff --git a/applications/Google Contacts.desktop b/applications/Google Contacts.desktop
+deleted file mode 100644
+index e1b5a8642..000000000
+--- a/applications/Google Contacts.desktop	
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Google Contacts
+-Exec=omarchy-launch-webapp https://contacts.google.com/
+-StartupWMClass=chrome-contacts.google.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=google-contacts
+-StartupNotify=true
+diff --git a/applications/Google Maps.desktop b/applications/Google Maps.desktop
+deleted file mode 100644
+index a1c6ffad8..000000000
+--- a/applications/Google Maps.desktop	
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Google Maps
+-Exec=omarchy-launch-webapp https://maps.google.com
+-StartupWMClass=chrome-maps.google.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=google-maps
+-StartupNotify=true
+diff --git a/applications/Google Messages.desktop b/applications/Google Messages.desktop
+deleted file mode 100644
+index 69d407825..000000000
+--- a/applications/Google Messages.desktop	
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Google Messages
+-Exec=omarchy-launch-webapp https://messages.google.com/web/conversations
+-StartupWMClass=chrome-messages.google.com__web_conversations-Default
+-Terminal=false
+-Type=Application
+-Icon=google-messages
+-StartupNotify=true
+diff --git a/applications/Google Photos.desktop b/applications/Google Photos.desktop
+deleted file mode 100644
+index ed566ec20..000000000
+--- a/applications/Google Photos.desktop	
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Google Photos
+-Exec=omarchy-launch-webapp https://photos.google.com/
+-StartupWMClass=chrome-photos.google.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=google-photos
+-StartupNotify=true
+diff --git a/applications/HEY.desktop b/applications/HEY.desktop
+deleted file mode 100644
+index e59bd0ea2..000000000
+--- a/applications/HEY.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=HEY
+-Exec=omarchy-webapp-handler-hey %u
+-Terminal=false
+-Type=Application
+-Icon=hey
+-StartupNotify=true
+-MimeType=x-scheme-handler/mailto
+diff --git a/applications/Netflix.desktop b/applications/Netflix.desktop
+deleted file mode 100644
+index c2cd24e0b..000000000
+--- a/applications/Netflix.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Netflix
+-Exec=omarchy-launch-webapp https://www.netflix.com/
+-StartupWMClass=chrome-www.netflix.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=netflix
+-StartupNotify=true
+diff --git a/applications/Spotify.desktop b/applications/Spotify.desktop
+deleted file mode 100644
+index cee65a26d..000000000
+--- a/applications/Spotify.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Spotify
+-Exec=omarchy-launch-webapp https://open.spotify.com/
+-StartupWMClass=chrome-open.spotify.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=omarchy-spotify
+-StartupNotify=true
+diff --git a/applications/Weibo.desktop b/applications/Weibo.desktop
+deleted file mode 100644
+index a6244ea51..000000000
+--- a/applications/Weibo.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Weibo
+-Exec=omarchy-launch-webapp https://weibo.com/
+-StartupWMClass=chrome-weibo.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=weibo
+-StartupNotify=true
+diff --git a/applications/WhatsApp.desktop b/applications/WhatsApp.desktop
+deleted file mode 100644
+index ce02e4f01..000000000
+--- a/applications/WhatsApp.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=WhatsApp
+-Exec=omarchy-launch-webapp https://web.whatsapp.com/
+-StartupWMClass=chrome-web.whatsapp.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=whatsapp
+-StartupNotify=true
+diff --git a/applications/X.desktop b/applications/X.desktop
+deleted file mode 100644
+index 2027a6933..000000000
+--- a/applications/X.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=X
+-Exec=omarchy-launch-webapp https://x.com/
+-StartupWMClass=chrome-x.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=x
+-StartupNotify=true
+diff --git a/applications/YouTube.desktop b/applications/YouTube.desktop
+deleted file mode 100644
+index 767eb10fe..000000000
+--- a/applications/YouTube.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=YouTube
+-Exec=omarchy-launch-webapp https://youtube.com/
+-StartupWMClass=chrome-youtube.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=youtube
+-StartupNotify=true
+diff --git a/applications/Zoom.desktop b/applications/Zoom.desktop
+deleted file mode 100644
+index 227abaa8b..000000000
+--- a/applications/Zoom.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Zoom
+-Exec=omarchy-webapp-handler-zoom %u
+-Terminal=false
+-Type=Application
+-Icon=zoom
+-StartupNotify=true
+-MimeType=x-scheme-handler/zoommtg;x-scheme-handler/zoomus
+diff --git a/default/applications/ChatGPT.desktop b/default/applications/ChatGPT.desktop
+deleted file mode 100644
+index 230fa89a2..000000000
+--- a/default/applications/ChatGPT.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=ChatGPT
+-Exec=omarchy-launch-webapp https://chatgpt.com
+-StartupWMClass=chrome-chatgpt.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=chatgpt
+-StartupNotify=true
+diff --git a/default/applications/DeepSeek.desktop b/default/applications/DeepSeek.desktop
+deleted file mode 100644
+index f29a93422..000000000
+--- a/default/applications/DeepSeek.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=DeepSeek
+-Exec=omarchy-launch-webapp https://chat.deepseek.com/
+-StartupWMClass=chrome-chat.deepseek.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=omarchy-agent-dsh
+-StartupNotify=true
+diff --git a/default/applications/Qwen.desktop b/default/applications/Qwen.desktop
+deleted file mode 100644
+index c74e92ffc..000000000
+--- a/default/applications/Qwen.desktop
++++ /dev/null
+@@ -1,9 +0,0 @@
+-[Desktop Entry]
+-Version=1.0
+-Name=Qwen
+-Exec=omarchy-launch-webapp https://www.qianwen.com/
+-StartupWMClass=chrome-www.qianwen.com__-Default
+-Terminal=false
+-Type=Application
+-Icon=omarchy-agent-qwen
+-StartupNotify=true
+diff --git a/default/applications/mimeapps.list b/default/applications/mimeapps.list
+index 487ce5888..9d73f081f 100644
+--- a/default/applications/mimeapps.list
++++ b/default/applications/mimeapps.list
+@@ -24,7 +24,6 @@ application/pdf=org.gnome.Papers.desktop
+ 
+ x-scheme-handler/http=google-chrome.desktop
+ x-scheme-handler/https=google-chrome.desktop
+-x-scheme-handler/mailto=HEY.desktop
+ 
+ video/mp4=omaview.desktop
+ video/x-msvideo=omaview.desktop
+diff --git a/default/hypr/bindings/regions/cn.lua b/default/hypr/bindings/regions/cn.lua
+index ee1d01ef5..3157a6324 100644
+--- a/default/hypr/bindings/regions/cn.lua
++++ b/default/hypr/bindings/regions/cn.lua
+@@ -1,7 +1,2 @@
+ -- Hotkeys for the preinstalled web apps in China, on the keys the global ones
+ -- use for the services they stand in for (docs/regions.md).
+-o.bind("SUPER + SHIFT + A", "DeepSeek", { webapp = "https://chat.deepseek.com/" })
+-o.bind("SUPER + SHIFT + ALT + A", "Qwen", { webapp = "https://www.qianwen.com/" })
+-o.bind("SUPER + SHIFT + Y", "Bilibili", { webapp = "https://www.bilibili.com/" })
+-o.bind("SUPER + SHIFT + S", "Amap", { webapp = "https://www.amap.com/", focus = true })
+-o.bind("SUPER + SHIFT + X", "Weibo", { webapp = "https://weibo.com/" })
+diff --git a/default/hypr/bindings/regions/global.lua b/default/hypr/bindings/regions/global.lua
+index 8c7702162..0a500c354 100644
+--- a/default/hypr/bindings/regions/global.lua
++++ b/default/hypr/bindings/regions/global.lua
+@@ -1,16 +1,3 @@
+ -- Hotkeys for the preinstalled apps and web apps whose services depend on the
+ -- region, everywhere without a region file of its own (docs/regions.md).
+-o.bind("SUPER + SHIFT + M", "Music", { omarchy = "spotify" })
+ o.bind("SUPER + SHIFT + G", "Signal", { omarchy = "signal" })
+-o.bind("SUPER + SHIFT + A", "ChatGPT", { webapp = "https://chatgpt.com" })
+-o.bind("SUPER + SHIFT + ALT + A", "Grok", { webapp = "https://grok.com" })
+-o.bind("SUPER + SHIFT + C", "Calendar", { webapp = "https://app.hey.com/calendar/weeks/" })
+-o.bind("SUPER + SHIFT + E", "Email", { webapp = "https://app.hey.com" })
+-o.bind("SUPER + SHIFT + ALT + E", "New email", { webapp = "https://app.hey.com/messages/new?display=standalone&new_window=true" })
+-o.bind("SUPER + SHIFT + Y", "YouTube", { webapp = "https://youtube.com/" })
+-o.bind("SUPER + SHIFT + ALT + G", "WhatsApp", { webapp = "https://web.whatsapp.com/", focus = true })
+-o.bind("SUPER + SHIFT + CTRL + G", "Google Messages", { webapp = "https://messages.google.com/web/conversations", focus = true })
+-o.bind("SUPER + SHIFT + P", "Google Photos", { webapp = "https://photos.google.com/", focus = true })
+-o.bind("SUPER + SHIFT + S", "Google Maps", { webapp = "https://maps.google.com/", focus = true })
+-o.bind("SUPER + SHIFT + X", "X", { webapp = "https://x.com/" })
+-o.bind("SUPER + SHIFT + ALT + X", "X Post", { webapp = "https://x.com/compose/post" })
+diff --git a/default/i18n/ar/keybindings.json b/default/i18n/ar/keybindings.json
+index 01bd84064..1bc96891d 100644
+--- a/default/i18n/ar/keybindings.json
++++ b/default/i18n/ar/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "النشاط",
+   "Agent": "الوكيل",
+   "Agents": "الوكلاء",
+-  "Amap": "Amap",
+   "Apps": "التطبيقات",
+   "Audio": "الصوت",
+   "Background switcher": "مبدّل الخلفية",
+   "Bar panel %1": "لوحة الشريط %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "خفض السطوع",
+   "Brightness down precise": "خفض السطوع بدقة",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "المحرر",
+   "Eject media": "إخراج الوسائط",
+-  "Email": "البريد",
+   "Emojis": "الرموز التعبيرية",
+   "Enable touchpad": "تمكين لوحة اللمس",
+   "Expand window down": "توسيع النافذة للأسفل",
+@@ -62,10 +59,6 @@
+   "Former workspace": "مساحة العمل السابقة",
+   "Full screen": "ملء الشاشة",
+   "Full width": "العرض الكامل",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "قائمة العتاد",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "اختصارات Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "نقل مساحة العمل إلى الشاشة على اليسار",
+   "Move workspace to right monitor": "نقل مساحة العمل إلى الشاشة على اليمين",
+   "Move workspace to up monitor": "نقل مساحة العمل إلى الشاشة بالأعلى",
+-  "Music": "الموسيقى",
+   "Mute": "كتم الصوت",
+   "Mute microphone": "كتم الميكروفون",
+   "Network": "الشبكة",
+-  "New email": "بريد جديد",
+   "Next track": "المقطع التالي",
+   "Next window in group": "النافذة التالية في المجموعة",
+   "Next workspace": "مساحة العمل التالية",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "النافذة السابقة في المجموعة",
+   "Previous workspace": "مساحة العمل السابقة",
+   "Pseudo window": "نافذة زائفة",
+-  "Qwen": "Qwen",
+   "Reset zoom": "إعادة تعيين التكبير",
+   "Resize window": "تغيير حجم النافذة",
+   "Restore window width": "استعادة عرض النافذة",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "خفض الصوت بدقة",
+   "Volume up": "رفع الصوت",
+   "Volume up precise": "رفع الصوت بدقة",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "الساعة العالمية",
+-  "X": "X",
+-  "X Post": "منشور X",
+-  "YouTube": "YouTube",
+   "Zoom in": "تكبير",
+   "Zoom in (JIS + key)": "تكبير (JIS + key)"
+ }
+diff --git a/default/i18n/bg/keybindings.json b/default/i18n/bg/keybindings.json
+index 3d9c63941..fa93c253f 100644
+--- a/default/i18n/bg/keybindings.json
++++ b/default/i18n/bg/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Активност",
+   "Agent": "Агент",
+   "Agents": "Агенти",
+-  "Amap": "Amap",
+   "Apps": "Приложения",
+   "Audio": "Звук",
+   "Background switcher": "Смяна на фон",
+   "Bar panel %1": "Панел на лентата %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Намали яркостта",
+   "Brightness down precise": "Намали яркостта прецизно",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Редактор",
+   "Eject media": "Извади носителя",
+-  "Email": "Имейл",
+   "Emojis": "Емоджи",
+   "Enable touchpad": "Включи тъчпада",
+   "Expand window down": "Разшири прозореца надолу",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Предишно работно пространство",
+   "Full screen": "Цял екран",
+   "Full width": "Пълна ширина",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Хардуерно меню",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Клавишни комбинации Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Премести работното пространство на левия монитор",
+   "Move workspace to right monitor": "Премести работното пространство на десния монитор",
+   "Move workspace to up monitor": "Премести работното пространство на горния монитор",
+-  "Music": "Музика",
+   "Mute": "Заглуши",
+   "Mute microphone": "Заглуши микрофона",
+   "Network": "Мрежа",
+-  "New email": "Нов имейл",
+   "Next track": "Следваща песен",
+   "Next window in group": "Следващ прозорец в групата",
+   "Next workspace": "Следващо работно пространство",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Предишен прозорец в групата",
+   "Previous workspace": "Предишно работно пространство",
+   "Pseudo window": "Псевдопрозорец",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Нулирай мащаба",
+   "Resize window": "Преоразмери прозореца",
+   "Restore window width": "Възстанови ширината на прозореца",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Намали звука прецизно",
+   "Volume up": "Увеличи звука",
+   "Volume up precise": "Увеличи звука прецизно",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Световен часовник",
+-  "X": "X",
+-  "X Post": "X Post",
+-  "YouTube": "YouTube",
+   "Zoom in": "Увеличи мащаба",
+   "Zoom in (JIS + key)": "Увеличи мащаба (JIS + клавиш)"
+ }
+diff --git a/default/i18n/bn/keybindings.json b/default/i18n/bn/keybindings.json
+index 04a220a8e..44b0e1cdb 100644
+--- a/default/i18n/bn/keybindings.json
++++ b/default/i18n/bn/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "কার্যকলাপ",
+   "Agent": "এজেন্ট",
+   "Agents": "এজেন্টস",
+-  "Amap": "Amap",
+   "Apps": "অ্যাপস",
+   "Audio": "অডিও",
+   "Background switcher": "পটভূমি বদল",
+   "Bar panel %1": "বার প্যানেল %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "উজ্জ্বলতা কমান",
+   "Brightness down precise": "উজ্জ্বলতা সামান্য কমান",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "সম্পাদক",
+   "Eject media": "মিডিয়া বের করা",
+-  "Email": "ইমেইল",
+   "Emojis": "ইমোজি",
+   "Enable touchpad": "টাচপ্যাড চালু",
+   "Expand window down": "উইন্ডো নীচে প্রসারিত",
+@@ -62,10 +59,6 @@
+   "Former workspace": "আগের ওয়ার্কস্পেস",
+   "Full screen": "পূর্ণ স্ক্রিন",
+   "Full width": "পূর্ণ প্রস্থ",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "হার্ডওয়্যার মেনু",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr কীবোর্ড শর্টকাট",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "ওয়ার্কস্পেস বাম দিকের মনিটরে সরান",
+   "Move workspace to right monitor": "ওয়ার্কস্পেস ডান দিকের মনিটরে সরান",
+   "Move workspace to up monitor": "ওয়ার্কস্পেস উপরের মনিটরে সরান",
+-  "Music": "সঙ্গীত",
+   "Mute": "নীরব করুন",
+   "Mute microphone": "মাইক্রোফোন নীরব করুন",
+   "Network": "নেটওয়ার্ক",
+-  "New email": "নতুন ইমেল",
+   "Next track": "পরের ট্র্যাক",
+   "Next window in group": "গ্রুপের পরের উইন্ডো",
+   "Next workspace": "পরের ওয়ার্কস্পেস",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "গ্রুপের আগের উইন্ডো",
+   "Previous workspace": "আগের ওয়ার্কস্পেস",
+   "Pseudo window": "সিউডো উইন্ডো",
+-  "Qwen": "Qwen",
+   "Reset zoom": "জুম রিসেট করুন",
+   "Resize window": "উইন্ডোর আকার বদলান",
+   "Restore window width": "উইন্ডোর প্রস্থ ফেরান",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "ভলিউম সামান্য কমান",
+   "Volume up": "ভলিউম বাড়ান",
+   "Volume up precise": "ভলিউম সামান্য বাড়ান",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "বিশ্ব ঘড়ি",
+-  "X": "X",
+-  "X Post": "X পোস্ট",
+-  "YouTube": "YouTube",
+   "Zoom in": "জুম বাড়ান",
+   "Zoom in (JIS + key)": "জুম বাড়ান (JIS + কী)"
+ }
+diff --git a/default/i18n/ca/keybindings.json b/default/i18n/ca/keybindings.json
+index 4fa5c2531..7579987a1 100644
+--- a/default/i18n/ca/keybindings.json
++++ b/default/i18n/ca/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Activitat",
+   "Agent": "Agent",
+   "Agents": "Agents",
+-  "Amap": "Amap",
+   "Apps": "Aplicacions",
+   "Audio": "Àudio",
+   "Background switcher": "Selector de fons",
+   "Bar panel %1": "Panell de la barra %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Baixa la brillantor",
+   "Brightness down precise": "Baixa la brillantor amb precisió",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Expulsa el suport",
+-  "Email": "Correu",
+   "Emojis": "Emojis",
+   "Enable touchpad": "Activa el panel tàctil",
+   "Expand window down": "Expandeix la finestra cap avall",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Espai de treball anterior",
+   "Full screen": "Pantalla completa",
+   "Full width": "Amplada completa",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menú de maquinari",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Dreceres de Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Mou l'espai de treball al monitor de l'esquerra",
+   "Move workspace to right monitor": "Mou l'espai de treball al monitor de la dreta",
+   "Move workspace to up monitor": "Mou l'espai de treball al monitor de dalt",
+-  "Music": "Música",
+   "Mute": "Silencia",
+   "Mute microphone": "Silencia el micròfon",
+   "Network": "Xarxa",
+-  "New email": "Nou correu",
+   "Next track": "Pista següent",
+   "Next window in group": "Finestra següent del grup",
+   "Next workspace": "Espai de treball següent",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Finestra anterior del grup",
+   "Previous workspace": "Espai de treball anterior",
+   "Pseudo window": "Finestra pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Restableix el zoom",
+   "Resize window": "Redimensiona la finestra",
+   "Restore window width": "Restaura l'amplada de la finestra",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Baixa el volum amb precisió",
+   "Volume up": "Apuja el volum",
+   "Volume up precise": "Apuja el volum amb precisió",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Rellotge mundial",
+-  "X": "X",
+-  "X Post": "Publicació a X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Amplia",
+   "Zoom in (JIS + key)": "Amplia (tecla JIS +)"
+ }
+diff --git a/default/i18n/cs/keybindings.json b/default/i18n/cs/keybindings.json
+index a9c74c415..7a481bfd5 100644
+--- a/default/i18n/cs/keybindings.json
++++ b/default/i18n/cs/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivita",
+   "Agent": "Agent",
+   "Agents": "Agenti",
+-  "Amap": "Amap",
+   "Apps": "Aplikace",
+   "Audio": "Zvuk",
+   "Background switcher": "Přepínač pozadí",
+   "Bar panel %1": "Panel lišty %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Snížit jas",
+   "Brightness down precise": "Jemně snížit jas",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Vysunout médium",
+-  "Email": "E-mail",
+   "Emojis": "Emodži",
+   "Enable touchpad": "Zapnout touchpad",
+   "Expand window down": "Roztáhnout okno dolů",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Předchozí pracovní plocha",
+   "Full screen": "Celá obrazovka",
+   "Full width": "Plná šířka",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Nabídka hardwaru",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Klávesové zkratky Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Přesunout pracovní plochu na levý monitor",
+   "Move workspace to right monitor": "Přesunout pracovní plochu na pravý monitor",
+   "Move workspace to up monitor": "Přesunout pracovní plochu na horní monitor",
+-  "Music": "Hudba",
+   "Mute": "Ztlumit",
+   "Mute microphone": "Ztlumit mikrofon",
+   "Network": "Síť",
+-  "New email": "Nový e-mail",
+   "Next track": "Další skladba",
+   "Next window in group": "Další okno ve skupině",
+   "Next workspace": "Další pracovní plocha",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Předchozí okno ve skupině",
+   "Previous workspace": "Předchozí pracovní plocha",
+   "Pseudo window": "Pseudo okno",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Obnovit přiblížení",
+   "Resize window": "Změnit velikost okna",
+   "Restore window width": "Obnovit šířku okna",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Jemně snížit hlasitost",
+   "Volume up": "Zvýšit hlasitost",
+   "Volume up precise": "Jemně zvýšit hlasitost",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Světový čas",
+-  "X": "X",
+-  "X Post": "Příspěvek na X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Přiblížit",
+   "Zoom in (JIS + key)": "Přiblížit (klávesa JIS +)"
+ }
+diff --git a/default/i18n/da/keybindings.json b/default/i18n/da/keybindings.json
+index fd6ba0535..526ea1f75 100644
+--- a/default/i18n/da/keybindings.json
++++ b/default/i18n/da/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivitet",
+   "Agent": "Agent",
+   "Agents": "Agenter",
+-  "Amap": "Amap",
+   "Apps": "Apps",
+   "Audio": "Lyd",
+   "Background switcher": "Skift baggrund",
+   "Bar panel %1": "Barpanel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Lysstyrke ned",
+   "Brightness down precise": "Lysstyrke ned (præcis)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Skub medie ud",
+-  "Email": "E-mail",
+   "Emojis": "Emojier",
+   "Enable touchpad": "Aktivér touchpad",
+   "Expand window down": "Udvid vindue nedad",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Tidligere arbejdsområde",
+   "Full screen": "Fuld skærm",
+   "Full width": "Fuld bredde",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Hardwaremenu",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr-tastaturgenveje",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Flyt arbejdsområde til skærm til venstre",
+   "Move workspace to right monitor": "Flyt arbejdsområde til skærm til højre",
+   "Move workspace to up monitor": "Flyt arbejdsområde til skærm ovenfor",
+-  "Music": "Musik",
+   "Mute": "Slå lyd fra",
+   "Mute microphone": "Slå mikrofon fra",
+   "Network": "Netværk",
+-  "New email": "Ny e-mail",
+   "Next track": "Næste nummer",
+   "Next window in group": "Næste vindue i gruppe",
+   "Next workspace": "Næste arbejdsområde",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Forrige vindue i gruppe",
+   "Previous workspace": "Forrige arbejdsområde",
+   "Pseudo window": "Pseudovindue",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Nulstil zoom",
+   "Resize window": "Ændr vinduesstørrelse",
+   "Restore window width": "Gendan vinduesbredde",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Lydstyrke ned præcist",
+   "Volume up": "Lydstyrke op",
+   "Volume up precise": "Lydstyrke op præcist",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Verdensur",
+-  "X": "X",
+-  "X Post": "X-opslag",
+-  "YouTube": "YouTube",
+   "Zoom in": "Zoom ind",
+   "Zoom in (JIS + key)": "Zoom ind (JIS +-tast)"
+ }
+diff --git a/default/i18n/de/keybindings.json b/default/i18n/de/keybindings.json
+index ab0215ec0..e7c574c5f 100644
+--- a/default/i18n/de/keybindings.json
++++ b/default/i18n/de/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivität",
+   "Agent": "Agent",
+   "Agents": "Agenten",
+-  "Amap": "Amap",
+   "Apps": "Apps",
+   "Audio": "Audio",
+   "Background switcher": "Hintergrund wechseln",
+   "Bar panel %1": "Leistenpanel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Helligkeit verringern",
+   "Brightness down precise": "Helligkeit verringern (fein)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Medium auswerfen",
+-  "Email": "E-Mail",
+   "Emojis": "Emojis",
+   "Enable touchpad": "Touchpad aktivieren",
+   "Expand window down": "Fenster nach unten vergrößern",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Vorheriger Arbeitsbereich",
+   "Full screen": "Vollbild",
+   "Full width": "Volle Breite",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Hardware-Menü",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr-Tastenkürzel",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Arbeitsbereich auf linken Monitor verschieben",
+   "Move workspace to right monitor": "Arbeitsbereich auf rechten Monitor verschieben",
+   "Move workspace to up monitor": "Arbeitsbereich auf oberen Monitor verschieben",
+-  "Music": "Musik",
+   "Mute": "Stummschalten",
+   "Mute microphone": "Mikrofon stummschalten",
+   "Network": "Netzwerk",
+-  "New email": "Neue E-Mail",
+   "Next track": "Nächster Titel",
+   "Next window in group": "Nächstes Fenster in Gruppe",
+   "Next workspace": "Nächster Arbeitsbereich",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Vorheriges Fenster in Gruppe",
+   "Previous workspace": "Vorheriger Arbeitsbereich",
+   "Pseudo window": "Pseudo-Fenster",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Zoom zurücksetzen",
+   "Resize window": "Fenstergröße ändern",
+   "Restore window width": "Fensterbreite wiederherstellen",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Lautstärke verringern (fein)",
+   "Volume up": "Lautstärke erhöhen",
+   "Volume up precise": "Lautstärke erhöhen (fein)",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Weltuhr",
+-  "X": "X",
+-  "X Post": "X Post",
+-  "YouTube": "YouTube",
+   "Zoom in": "Vergrößern",
+   "Zoom in (JIS + key)": "Vergrößern (JIS +-Taste)"
+ }
+diff --git a/default/i18n/el/keybindings.json b/default/i18n/el/keybindings.json
+index 24d0aa9f8..02b53852a 100644
+--- a/default/i18n/el/keybindings.json
++++ b/default/i18n/el/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Δραστηριότητα",
+   "Agent": "Πράκτορας",
+   "Agents": "Πράκτορες",
+-  "Amap": "Amap",
+   "Apps": "Εφαρμογές",
+   "Audio": "Ήχος",
+   "Background switcher": "Εναλλαγή φόντου",
+   "Bar panel %1": "Πάνελ γραμμής %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Μείωση φωτεινότητας",
+   "Brightness down precise": "Λεπτή μείωση φωτεινότητας",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Επεξεργαστής",
+   "Eject media": "Εξαγωγή μέσου",
+-  "Email": "Email",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Ενεργοποίηση επιφάνειας αφής",
+   "Expand window down": "Επέκταση παραθύρου προς τα κάτω",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Προηγούμενος χώρος εργασίας",
+   "Full screen": "Πλήρης οθόνη",
+   "Full width": "Πλήρες πλάτος",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Μενού υλικού",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Συντομεύσεις Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Μετακίνηση χώρου εργασίας στην αριστερή οθόνη",
+   "Move workspace to right monitor": "Μετακίνηση χώρου εργασίας στη δεξιά οθόνη",
+   "Move workspace to up monitor": "Μετακίνηση χώρου εργασίας στην επάνω οθόνη",
+-  "Music": "Μουσική",
+   "Mute": "Σίγαση",
+   "Mute microphone": "Σίγαση μικροφώνου",
+   "Network": "Δίκτυο",
+-  "New email": "Νέο email",
+   "Next track": "Επόμενο κομμάτι",
+   "Next window in group": "Επόμενο παράθυρο στην ομάδα",
+   "Next workspace": "Επόμενος χώρος εργασίας",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Προηγούμενο παράθυρο στην ομάδα",
+   "Previous workspace": "Προηγούμενος χώρος εργασίας",
+   "Pseudo window": "Ψευδοπαράθυρο",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Επαναφορά ζουμ",
+   "Resize window": "Αλλαγή μεγέθους παραθύρου",
+   "Restore window width": "Επαναφορά πλάτους παραθύρου",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Μείωση έντασης με ακρίβεια",
+   "Volume up": "Αύξηση έντασης",
+   "Volume up precise": "Αύξηση έντασης με ακρίβεια",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Παγκόσμιο ρολόι",
+-  "X": "X",
+-  "X Post": "Ανάρτηση στο X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Μεγέθυνση",
+   "Zoom in (JIS + key)": "Μεγέθυνση (πλήκτρο JIS +)"
+ }
+diff --git a/default/i18n/en/keybindings.json b/default/i18n/en/keybindings.json
+index f5e9bd464..290e14da6 100644
+--- a/default/i18n/en/keybindings.json
++++ b/default/i18n/en/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Activity",
+   "Agent": "Agent",
+   "Agents": "Agents",
+-  "Amap": "Amap",
+   "Apps": "Apps",
+   "Audio": "Audio",
+   "Background switcher": "Background switcher",
+   "Bar panel %1": "Bar panel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Brightness down",
+   "Brightness down precise": "Brightness down precise",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Eject media",
+-  "Email": "Email",
+   "Emojis": "Emojis",
+   "Enable touchpad": "Enable touchpad",
+   "Expand window down": "Expand window down",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Former workspace",
+   "Full screen": "Full screen",
+   "Full width": "Full width",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Hardware menu",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr keybindings",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Move workspace to left monitor",
+   "Move workspace to right monitor": "Move workspace to right monitor",
+   "Move workspace to up monitor": "Move workspace to up monitor",
+-  "Music": "Music",
+   "Mute": "Mute",
+   "Mute microphone": "Mute microphone",
+   "Network": "Network",
+-  "New email": "New email",
+   "Next track": "Next track",
+   "Next window in group": "Next window in group",
+   "Next workspace": "Next workspace",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Previous window in group",
+   "Previous workspace": "Previous workspace",
+   "Pseudo window": "Pseudo window",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Reset zoom",
+   "Resize window": "Resize window",
+   "Restore window width": "Restore window width",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Volume down precise",
+   "Volume up": "Volume up",
+   "Volume up precise": "Volume up precise",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "World clock",
+-  "X": "X",
+-  "X Post": "X Post",
+-  "YouTube": "YouTube",
+   "Zoom in": "Zoom in",
+   "Zoom in (JIS + key)": "Zoom in (JIS + key)"
+ }
+diff --git a/default/i18n/es-MX/keybindings.json b/default/i18n/es-MX/keybindings.json
+index f829f390d..d39f39476 100644
+--- a/default/i18n/es-MX/keybindings.json
++++ b/default/i18n/es-MX/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Actividad",
+   "Agent": "Agente",
+   "Agents": "Agentes",
+-  "Amap": "Amap",
+   "Apps": "Aplicaciones",
+   "Audio": "Audio",
+   "Background switcher": "Cambiar fondo",
+   "Bar panel %1": "Panel de barra %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Bajar brillo",
+   "Brightness down precise": "Bajar brillo (fino)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Expulsar medios",
+-  "Email": "Correo",
+   "Emojis": "Emojis",
+   "Enable touchpad": "Activar panel táctil",
+   "Expand window down": "Expandir ventana hacia abajo",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Espacio de trabajo anterior",
+   "Full screen": "Pantalla completa",
+   "Full width": "Ancho completo",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menú de hardware",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Atajos de Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Mover espacio de trabajo al monitor izquierdo",
+   "Move workspace to right monitor": "Mover espacio de trabajo al monitor derecho",
+   "Move workspace to up monitor": "Mover espacio de trabajo al monitor superior",
+-  "Music": "Música",
+   "Mute": "Silenciar",
+   "Mute microphone": "Silenciar micrófono",
+   "Network": "Red",
+-  "New email": "Nuevo correo",
+   "Next track": "Pista siguiente",
+   "Next window in group": "Siguiente ventana del grupo",
+   "Next workspace": "Espacio de trabajo siguiente",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Ventana anterior del grupo",
+   "Previous workspace": "Espacio de trabajo anterior",
+   "Pseudo window": "Ventana pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Restablecer zoom",
+   "Resize window": "Redimensionar ventana",
+   "Restore window width": "Restaurar ancho de ventana",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Bajar volumen (fino)",
+   "Volume up": "Subir volumen",
+   "Volume up precise": "Subir volumen (fino)",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Reloj mundial",
+-  "X": "X",
+-  "X Post": "Publicación en X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Acercar",
+   "Zoom in (JIS + key)": "Acercar (tecla + JIS)"
+ }
+diff --git a/default/i18n/et/keybindings.json b/default/i18n/et/keybindings.json
+index c3172b836..017b4c479 100644
+--- a/default/i18n/et/keybindings.json
++++ b/default/i18n/et/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Tegevus",
+   "Agent": "Agent",
+   "Agents": "Agendid",
+-  "Amap": "Amap",
+   "Apps": "Rakendused",
+   "Audio": "Heli",
+   "Background switcher": "Tausta vahetaja",
+   "Bar panel %1": "Riba paneel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Vähenda heledust",
+   "Brightness down precise": "Vähenda heledust täpselt",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Redaktor",
+   "Eject media": "Väljuta andmekandja",
+-  "Email": "E-post",
+   "Emojis": "Emojid",
+   "Enable touchpad": "Lülita puuteplaat sisse",
+   "Expand window down": "Laienda akent alla",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Endine tööala",
+   "Full screen": "Täiekraan",
+   "Full width": "Täislaius",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Riistvara menüü",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr kiirklahvid",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Liiguta tööala vasakpoolsele monitorile",
+   "Move workspace to right monitor": "Liiguta tööala parempoolsele monitorile",
+   "Move workspace to up monitor": "Liiguta tööala ülemisele monitorile",
+-  "Music": "Muusika",
+   "Mute": "Vaigista",
+   "Mute microphone": "Vaigista mikrofon",
+   "Network": "Võrk",
+-  "New email": "Uus e-kiri",
+   "Next track": "Järgmine lugu",
+   "Next window in group": "Järgmine aken rühmas",
+   "Next workspace": "Järgmine tööala",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Eelmine aken rühmas",
+   "Previous workspace": "Eelmine tööala",
+   "Pseudo window": "Pseudoaken",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Lähtesta suum",
+   "Resize window": "Muuda akna suurust",
+   "Restore window width": "Taasta akna laius",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Vähenda helitugevust täpselt",
+   "Volume up": "Suurenda helitugevust",
+   "Volume up precise": "Suurenda helitugevust täpselt",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Maailmakell",
+-  "X": "X",
+-  "X Post": "X postitus",
+-  "YouTube": "YouTube",
+   "Zoom in": "Suumi sisse",
+   "Zoom in (JIS + key)": "Suumi sisse (JIS + klahv)"
+ }
+diff --git a/default/i18n/fa/keybindings.json b/default/i18n/fa/keybindings.json
+index f66276448..780c967cc 100644
+--- a/default/i18n/fa/keybindings.json
++++ b/default/i18n/fa/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "فعالیت",
+   "Agent": "ایجنت",
+   "Agents": "ایجنت‌ها",
+-  "Amap": "Amap",
+   "Apps": "برنامه‌ها",
+   "Audio": "صدا",
+   "Background switcher": "تعویض پس‌زمینه",
+   "Bar panel %1": "پنل نوار %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "کاهش روشنایی",
+   "Brightness down precise": "کاهش دقیق روشنایی",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "ویرایشگر",
+   "Eject media": "خارج کردن رسانه",
+-  "Email": "ایمیل",
+   "Emojis": "ایموجی‌ها",
+   "Enable touchpad": "فعال‌سازی تاچ‌پد",
+   "Expand window down": "گسترش پنجره به پایین",
+@@ -62,10 +59,6 @@
+   "Former workspace": "فضای کاری قبلی",
+   "Full screen": "تمام صفحه",
+   "Full width": "تمام عرض",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "منوی سخت‌افزار",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "میانبرهای Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "انتقال فضای کاری به نمایشگر چپ",
+   "Move workspace to right monitor": "انتقال فضای کاری به نمایشگر راست",
+   "Move workspace to up monitor": "انتقال فضای کاری به نمایشگر بالا",
+-  "Music": "موسیقی",
+   "Mute": "بی‌صدا",
+   "Mute microphone": "بی‌صدا کردن میکروفون",
+   "Network": "شبکه",
+-  "New email": "ایمیل جدید",
+   "Next track": "قطعهٔ بعدی",
+   "Next window in group": "پنجرهٔ بعدی گروه",
+   "Next workspace": "فضای کاری بعدی",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "پنجرهٔ قبلی گروه",
+   "Previous workspace": "فضای کاری قبلی",
+   "Pseudo window": "پنجرهٔ شبه",
+-  "Qwen": "Qwen",
+   "Reset zoom": "بازنشانی بزرگ‌نمایی",
+   "Resize window": "تغییر اندازهٔ پنجره",
+   "Restore window width": "بازگرداندن عرض پنجره",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "کاهش دقیق صدا",
+   "Volume up": "افزایش صدا",
+   "Volume up precise": "افزایش دقیق صدا",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "ساعت جهانی",
+-  "X": "X",
+-  "X Post": "پست X",
+-  "YouTube": "YouTube",
+   "Zoom in": "بزرگ‌نمایی",
+   "Zoom in (JIS + key)": "بزرگ‌نمایی (کلید + JIS)"
+ }
+diff --git a/default/i18n/fi/keybindings.json b/default/i18n/fi/keybindings.json
+index 7ecce29d8..86d1c8810 100644
+--- a/default/i18n/fi/keybindings.json
++++ b/default/i18n/fi/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Toiminnot",
+   "Agent": "Agentti",
+   "Agents": "Agentit",
+-  "Amap": "Amap",
+   "Apps": "Sovellukset",
+   "Audio": "Ääni",
+   "Background switcher": "Taustakuvan valitsin",
+   "Bar panel %1": "Palkin paneeli %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Kirkkaus alas",
+   "Brightness down precise": "Kirkkaus alas (tarkka)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editori",
+   "Eject media": "Poista media",
+-  "Email": "Sähköposti",
+   "Emojis": "Emojit",
+   "Enable touchpad": "Ota kosketuslevy käyttöön",
+   "Expand window down": "Laajenna ikkunaa alas",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Edellinen työtila",
+   "Full screen": "Koko näyttö",
+   "Full width": "Täysi leveys",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Laitteistovalikko",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr-pikanäppäimet",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Siirrä työtila vasemmalle näytölle",
+   "Move workspace to right monitor": "Siirrä työtila oikealle näytölle",
+   "Move workspace to up monitor": "Siirrä työtila ylemmälle näytölle",
+-  "Music": "Musiikki",
+   "Mute": "Mykistä",
+   "Mute microphone": "Mykistä mikrofoni",
+   "Network": "Verkko",
+-  "New email": "Uusi sähköposti",
+   "Next track": "Seuraava kappale",
+   "Next window in group": "Seuraava ikkuna ryhmässä",
+   "Next workspace": "Seuraava työtila",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Edellinen ikkuna ryhmässä",
+   "Previous workspace": "Edellinen työtila",
+   "Pseudo window": "Pseudo-ikkuna",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Nollaa zoomaus",
+   "Resize window": "Muuta ikkunan kokoa",
+   "Restore window width": "Palauta ikkunan leveys",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Äänenvoimakkuus alas (tarkka)",
+   "Volume up": "Äänenvoimakkuus ylös",
+   "Volume up precise": "Äänenvoimakkuus ylös (tarkka)",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Maailmankello",
+-  "X": "X",
+-  "X Post": "X-julkaisu",
+-  "YouTube": "YouTube",
+   "Zoom in": "Lähennä",
+   "Zoom in (JIS + key)": "Lähennä (JIS +-näppäin)"
+ }
+diff --git a/default/i18n/fil/keybindings.json b/default/i18n/fil/keybindings.json
+index f7957a56b..e5e43e51e 100644
+--- a/default/i18n/fil/keybindings.json
++++ b/default/i18n/fil/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktibidad",
+   "Agent": "Ahente",
+   "Agents": "Mga Ahente",
+-  "Amap": "Amap",
+   "Apps": "Mga App",
+   "Audio": "Audio",
+   "Background switcher": "Tagapalit ng Background",
+   "Bar panel %1": "Panel ng bar %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Liwanag pababa",
+   "Brightness down precise": "Liwanag pababa (tumpak)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "I-eject ang media",
+-  "Email": "Email",
+   "Emojis": "Mga emoji",
+   "Enable touchpad": "Paganahin ang touchpad",
+   "Expand window down": "Palawakin ang bintana pababa",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Nakaraang workspace",
+   "Full screen": "Buong screen",
+   "Full width": "Buong lapad",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu ng hardware",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Mga keybinding ng Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Ilipat ang workspace sa kaliwang monitor",
+   "Move workspace to right monitor": "Ilipat ang workspace sa kanang monitor",
+   "Move workspace to up monitor": "Ilipat ang workspace sa itaas na monitor",
+-  "Music": "Musika",
+   "Mute": "I-mute",
+   "Mute microphone": "I-mute ang mikropono",
+   "Network": "Network",
+-  "New email": "Bagong email",
+   "Next track": "Susunod na track",
+   "Next window in group": "Susunod na window sa grupo",
+   "Next workspace": "Susunod na workspace",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Nakaraang bintana sa grupo",
+   "Previous workspace": "Nakaraang workspace",
+   "Pseudo window": "Bintanang pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "I-reset ang zoom",
+   "Resize window": "Baguhin ang laki ng bintana",
+   "Restore window width": "Ibalik ang lapad ng bintana",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Bawasan ang volume nang tiyak",
+   "Volume up": "Taasan ang volume",
+   "Volume up precise": "Taasan ang volume nang tiyak",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Oras ng Mundo",
+-  "X": "X",
+-  "X Post": "X Post",
+-  "YouTube": "YouTube",
+   "Zoom in": "Mag-zoom in",
+   "Zoom in (JIS + key)": "Mag-zoom in (JIS + key)"
+ }
+diff --git a/default/i18n/fr/keybindings.json b/default/i18n/fr/keybindings.json
+index 50a948fb6..b29666e18 100644
+--- a/default/i18n/fr/keybindings.json
++++ b/default/i18n/fr/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Activité",
+   "Agent": "Agent",
+   "Agents": "Agents",
+-  "Amap": "Amap",
+   "Apps": "Applications",
+   "Audio": "Audio",
+   "Background switcher": "Changer le fond",
+   "Bar panel %1": "Panneau de la barre %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Baisser la luminosité",
+   "Brightness down precise": "Baisser finement la luminosité",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Éditeur",
+   "Eject media": "Éjecter le média",
+-  "Email": "E-mail",
+   "Emojis": "Émojis",
+   "Enable touchpad": "Activer le pavé tactile",
+   "Expand window down": "Agrandir la fenêtre vers le bas",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Espace de travail précédent",
+   "Full screen": "Plein écran",
+   "Full width": "Pleine largeur",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu matériel",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Raccourcis Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Déplacer l'espace de travail vers l'écran de gauche",
+   "Move workspace to right monitor": "Déplacer l'espace de travail vers l'écran de droite",
+   "Move workspace to up monitor": "Déplacer l'espace de travail vers l'écran du haut",
+-  "Music": "Musique",
+   "Mute": "Couper le son",
+   "Mute microphone": "Couper le micro",
+   "Network": "Réseau",
+-  "New email": "Nouvel e-mail",
+   "Next track": "Piste suivante",
+   "Next window in group": "Fenêtre suivante du groupe",
+   "Next workspace": "Espace de travail suivant",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Fenêtre précédente du groupe",
+   "Previous workspace": "Espace de travail précédent",
+   "Pseudo window": "Pseudo-fenêtre",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Réinitialiser le zoom",
+   "Resize window": "Redimensionner la fenêtre",
+   "Restore window width": "Restaurer la largeur de la fenêtre",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Baisser finement le volume",
+   "Volume up": "Augmenter le volume",
+   "Volume up precise": "Augmenter finement le volume",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Horloge mondiale",
+-  "X": "X",
+-  "X Post": "Publication X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Zoom avant",
+   "Zoom in (JIS + key)": "Zoom avant (touche JIS +)"
+ }
+diff --git a/default/i18n/ga/keybindings.json b/default/i18n/ga/keybindings.json
+index 5d7fb884a..2ddb28a0f 100644
+--- a/default/i18n/ga/keybindings.json
++++ b/default/i18n/ga/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Gníomhaíocht",
+   "Agent": "Gníomhaire",
+   "Agents": "Gníomhairí",
+-  "Amap": "Amap",
+   "Apps": "Aipeanna",
+   "Audio": "Fuaim",
+   "Background switcher": "Malartóir cúlra",
+   "Bar panel %1": "Painéal barra %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Laghdaigh gile",
+   "Brightness down precise": "Laghdaigh gile beagán",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Eagarthóir",
+   "Eject media": "Díchuir meán",
+-  "Email": "Ríomhphost",
+   "Emojis": "Straiseoga",
+   "Enable touchpad": "Cumasaigh an ceap tadhaill",
+   "Expand window down": "Leathnaigh an fhuinneog síos",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Spás oibre roimhe seo",
+   "Full screen": "Lánscáileán",
+   "Full width": "Leithead iomlán",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Roghchlár crua-earraí",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Ceangail eochracha Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Bog spás oibre go monatóir ar chlé",
+   "Move workspace to right monitor": "Bog spás oibre go monatóir ar dheis",
+   "Move workspace to up monitor": "Bog spás oibre go monatóir thuas",
+-  "Music": "Ceol",
+   "Mute": "Balbhaigh",
+   "Mute microphone": "Balbhaigh micreafón",
+   "Network": "Líonra",
+-  "New email": "Ríomhphost nua",
+   "Next track": "An chéad traic eile",
+   "Next window in group": "An chéad fhuinneog eile sa ghrúpa",
+   "Next workspace": "An chéad spás oibre eile",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Fuinneog roimhe sa ghrúpa",
+   "Previous workspace": "Spás oibre roimhe",
+   "Pseudo window": "Fuinneog bhréige",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Athshocraigh zúmáil",
+   "Resize window": "Athmhéadaigh fuinneog",
+   "Restore window width": "Athchóirigh leithead fuinneoige",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Laghdaigh fuaim beagán",
+   "Volume up": "Ardaigh fuaim",
+   "Volume up precise": "Ardaigh fuaim beagán",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Clog domhanda",
+-  "X": "X",
+-  "X Post": "Postáil ar X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Súmáil isteach",
+   "Zoom in (JIS + key)": "Súmáil isteach (eochair JIS +)"
+ }
+diff --git a/default/i18n/he/keybindings.json b/default/i18n/he/keybindings.json
+index 0e61c2ca3..6dad8c8eb 100644
+--- a/default/i18n/he/keybindings.json
++++ b/default/i18n/he/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "פעילות",
+   "Agent": "סוכן",
+   "Agents": "סוכנים",
+-  "Amap": "Amap",
+   "Apps": "יישומים",
+   "Audio": "שמע",
+   "Background switcher": "החלפת רקע",
+   "Bar panel %1": "פאנל הבר %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "הורדת בהירות",
+   "Brightness down precise": "הורדת בהירות מדויקת",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "עורך",
+   "Eject media": "הוצא מדיה",
+-  "Email": "דוא\"ל",
+   "Emojis": "אמוג'י",
+   "Enable touchpad": "הפעל משטח מגע",
+   "Expand window down": "הרחב חלון מטה",
+@@ -62,10 +59,6 @@
+   "Former workspace": "מרחב העבודה הקודם",
+   "Full screen": "מסך מלא",
+   "Full width": "רוחב מלא",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "תפריט חומרה",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "קיצורי מקשים של Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "העבר סביבת עבודה לצג משמאל",
+   "Move workspace to right monitor": "העבר סביבת עבודה לצג מימין",
+   "Move workspace to up monitor": "העבר סביבת עבודה לצג למעלה",
+-  "Music": "מוזיקה",
+   "Mute": "השתקה",
+   "Mute microphone": "השתקת מיקרופון",
+   "Network": "רשת",
+-  "New email": "אימייל חדש",
+   "Next track": "רצועה הבאה",
+   "Next window in group": "החלון הבא בקבוצה",
+   "Next workspace": "סביבת העבודה הבאה",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "חלון קודם בקבוצה",
+   "Previous workspace": "מרחב עבודה קודם",
+   "Pseudo window": "חלון מדומה",
+-  "Qwen": "Qwen",
+   "Reset zoom": "איפוס זום",
+   "Resize window": "שינוי גודל חלון",
+   "Restore window width": "שחזור רוחב חלון",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "הנמכת עוצמת קול מדויקת",
+   "Volume up": "הגברת עוצמת קול",
+   "Volume up precise": "הגברת עוצמת קול מדויקת",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "שעון עולמי",
+-  "X": "X",
+-  "X Post": "פוסט ב-X",
+-  "YouTube": "YouTube",
+   "Zoom in": "הגדל תצוגה",
+   "Zoom in (JIS + key)": "הגדל תצוגה (JIS + key)"
+ }
+diff --git a/default/i18n/hi/keybindings.json b/default/i18n/hi/keybindings.json
+index a9f6a5dcd..ee17cfa76 100644
+--- a/default/i18n/hi/keybindings.json
++++ b/default/i18n/hi/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "गतिविधि",
+   "Agent": "एजेंट",
+   "Agents": "एजेंट्स",
+-  "Amap": "Amap",
+   "Apps": "ऐप्स",
+   "Audio": "ऑडियो",
+   "Background switcher": "बैकग्राउंड बदलें",
+   "Bar panel %1": "बार पैनल %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "चमक घटाएँ",
+   "Brightness down precise": "चमक थोड़ी घटाएँ",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "संपादक",
+   "Eject media": "मीडिया निकालें",
+-  "Email": "ईमेल",
+   "Emojis": "इमोजी",
+   "Enable touchpad": "टचपैड चालू करें",
+   "Expand window down": "विंडो नीचे फैलाएँ",
+@@ -62,10 +59,6 @@
+   "Former workspace": "पिछला कार्यस्थान",
+   "Full screen": "पूर्ण स्क्रीन",
+   "Full width": "पूर्ण चौड़ाई",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "हार्डवेयर मेनू",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr कीबाइंडिंग",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "वर्कस्पेस बाएँ मॉनीटर पर ले जाएँ",
+   "Move workspace to right monitor": "वर्कस्पेस दाएँ मॉनीटर पर ले जाएँ",
+   "Move workspace to up monitor": "वर्कस्पेस ऊपर मॉनीटर पर ले जाएँ",
+-  "Music": "संगीत",
+   "Mute": "म्यूट करें",
+   "Mute microphone": "माइक्रोफ़ोन म्यूट करें",
+   "Network": "नेटवर्क",
+-  "New email": "नया ईमेल",
+   "Next track": "अगला ट्रैक",
+   "Next window in group": "समूह में अगली विंडो",
+   "Next workspace": "अगला वर्कस्पेस",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "समूह में पिछली विंडो",
+   "Previous workspace": "पिछला वर्कस्पेस",
+   "Pseudo window": "स्यूडो विंडो",
+-  "Qwen": "Qwen",
+   "Reset zoom": "ज़ूम रीसेट करें",
+   "Resize window": "विंडो का आकार बदलें",
+   "Restore window width": "विंडो चौड़ाई बहाल करें",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "आवाज़ थोड़ी घटाएँ",
+   "Volume up": "आवाज़ बढ़ाएँ",
+   "Volume up precise": "आवाज़ थोड़ी बढ़ाएँ",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "विश्व घड़ी",
+-  "X": "X",
+-  "X Post": "X Post",
+-  "YouTube": "YouTube",
+   "Zoom in": "ज़ूम इन",
+   "Zoom in (JIS + key)": "ज़ूम इन (JIS + key)"
+ }
+diff --git a/default/i18n/hr/keybindings.json b/default/i18n/hr/keybindings.json
+index 0f82c5023..beef90c91 100644
+--- a/default/i18n/hr/keybindings.json
++++ b/default/i18n/hr/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivnost",
+   "Agent": "Agent",
+   "Agents": "Agenti",
+-  "Amap": "Amap",
+   "Apps": "Aplikacije",
+   "Audio": "Zvuk",
+   "Background switcher": "Promjena pozadine",
+   "Bar panel %1": "Panel trake %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Smanji svjetlinu",
+   "Brightness down precise": "Smanji svjetlinu precizno",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Uređivač",
+   "Eject media": "Izbaci medij",
+-  "Email": "E-pošta",
+   "Emojis": "Emojiji",
+   "Enable touchpad": "Omogući dodirnu plohu",
+   "Expand window down": "Proširi prozor prema dolje",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Prethodni radni prostor",
+   "Full screen": "Cijeli zaslon",
+   "Full width": "Puna širina",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Izbornik hardvera",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr prečaci tipkovnice",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Premjesti radni prostor na lijevi monitor",
+   "Move workspace to right monitor": "Premjesti radni prostor na desni monitor",
+   "Move workspace to up monitor": "Premjesti radni prostor na gornji monitor",
+-  "Music": "Glazba",
+   "Mute": "Utišaj",
+   "Mute microphone": "Utišaj mikrofon",
+   "Network": "Mreža",
+-  "New email": "Nova e-pošta",
+   "Next track": "Sljedeća pjesma",
+   "Next window in group": "Sljedeći prozor u grupi",
+   "Next workspace": "Sljedeći radni prostor",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Prethodni prozor u grupi",
+   "Previous workspace": "Prethodni radni prostor",
+   "Pseudo window": "Pseudo prozor",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Poništi zum",
+   "Resize window": "Promijeni veličinu prozora",
+   "Restore window width": "Vrati širinu prozora",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Smanji glasnoću precizno",
+   "Volume up": "Povećaj glasnoću",
+   "Volume up precise": "Povećaj glasnoću precizno",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Svjetski sat",
+-  "X": "X",
+-  "X Post": "X objava",
+-  "YouTube": "YouTube",
+   "Zoom in": "Povećaj",
+   "Zoom in (JIS + key)": "Povećaj (JIS + tipka)"
+ }
+diff --git a/default/i18n/hu/keybindings.json b/default/i18n/hu/keybindings.json
+index 5dc056753..3d914c8dd 100644
+--- a/default/i18n/hu/keybindings.json
++++ b/default/i18n/hu/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Tevékenység",
+   "Agent": "Ügynök",
+   "Agents": "Ügynökök",
+-  "Amap": "Amap",
+   "Apps": "Alkalmazások",
+   "Audio": "Hang",
+   "Background switcher": "Háttérváltó",
+   "Bar panel %1": "Sávpanel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Fényerő csökkentése",
+   "Brightness down precise": "Fényerő finom csökkentése",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Szerkesztő",
+   "Eject media": "Adathordozó kiadása",
+-  "Email": "E-mail",
+   "Emojis": "Hangulatjelek",
+   "Enable touchpad": "Érintőpad engedélyezése",
+   "Expand window down": "Ablak növelése lefelé",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Előző munkaterület",
+   "Full screen": "Teljes képernyő",
+   "Full width": "Teljes szélesség",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Hardvermenü",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr billentyűparancsok",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Munkaterület áthelyezése a bal monitorra",
+   "Move workspace to right monitor": "Munkaterület áthelyezése a jobb monitorra",
+   "Move workspace to up monitor": "Munkaterület áthelyezése a felső monitorra",
+-  "Music": "Zene",
+   "Mute": "Némítás",
+   "Mute microphone": "Mikrofon némítása",
+   "Network": "Hálózat",
+-  "New email": "Új e-mail",
+   "Next track": "Következő szám",
+   "Next window in group": "Következő ablak a csoportban",
+   "Next workspace": "Következő munkaterület",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Előző ablak a csoportban",
+   "Previous workspace": "Előző munkaterület",
+   "Pseudo window": "Pszeudo ablak",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Nagyítás visszaállítása",
+   "Resize window": "Ablak átméretezése",
+   "Restore window width": "Ablakszélesség visszaállítása",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Hangerő finom csökkentése",
+   "Volume up": "Hangerő növelése",
+   "Volume up precise": "Hangerő finom növelése",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Világóra",
+-  "X": "X",
+-  "X Post": "X bejegyzés",
+-  "YouTube": "YouTube",
+   "Zoom in": "Nagyítás",
+   "Zoom in (JIS + key)": "Nagyítás (JIS + billentyű)"
+ }
+diff --git a/default/i18n/id/keybindings.json b/default/i18n/id/keybindings.json
+index 3d00922d4..5110c1bfe 100644
+--- a/default/i18n/id/keybindings.json
++++ b/default/i18n/id/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivitas",
+   "Agent": "Agen",
+   "Agents": "Agen",
+-  "Amap": "Amap",
+   "Apps": "Aplikasi",
+   "Audio": "Audio",
+   "Background switcher": "Ganti latar",
+   "Bar panel %1": "Panel bilah %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Kecerahan turun",
+   "Brightness down precise": "Kecerahan turun presisi",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Keluarkan media",
+-  "Email": "Email",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Aktifkan touchpad",
+   "Expand window down": "Perluas jendela ke bawah",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Ruang kerja sebelumnya",
+   "Full screen": "Layar penuh",
+   "Full width": "Lebar penuh",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu perangkat keras",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Pintasan Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Pindahkan ruang kerja ke monitor kiri",
+   "Move workspace to right monitor": "Pindahkan ruang kerja ke monitor kanan",
+   "Move workspace to up monitor": "Pindahkan ruang kerja ke monitor atas",
+-  "Music": "Musik",
+   "Mute": "Bisukan",
+   "Mute microphone": "Bisukan mikrofon",
+   "Network": "Jaringan",
+-  "New email": "Email baru",
+   "Next track": "Lagu berikutnya",
+   "Next window in group": "Jendela berikutnya dalam grup",
+   "Next workspace": "Ruang kerja berikutnya",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Jendela sebelumnya dalam grup",
+   "Previous workspace": "Ruang kerja sebelumnya",
+   "Pseudo window": "Jendela pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Atur ulang zoom",
+   "Resize window": "Ubah ukuran jendela",
+   "Restore window width": "Pulihkan lebar jendela",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Turunkan volume presisi",
+   "Volume up": "Naikkan volume",
+   "Volume up precise": "Naikkan volume presisi",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Jam dunia",
+-  "X": "X",
+-  "X Post": "Postingan X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Perbesar",
+   "Zoom in (JIS + key)": "Perbesar (tombol JIS +)"
+ }
+diff --git a/default/i18n/is/keybindings.json b/default/i18n/is/keybindings.json
+index 0bc3a8511..037de3f4b 100644
+--- a/default/i18n/is/keybindings.json
++++ b/default/i18n/is/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Virkni",
+   "Agent": "Agent",
+   "Agents": "Agentar",
+-  "Amap": "Amap",
+   "Apps": "Forrit",
+   "Audio": "Hljóð",
+   "Background switcher": "Bakgrunnsskiptir",
+   "Bar panel %1": "Stikuborð %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Birta niður",
+   "Brightness down precise": "Birta niður nákvæmt",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Ritill",
+   "Eject media": "Kasta út miðli",
+-  "Email": "Tölvupóstur",
+   "Emojis": "Tilfinningatákn",
+   "Enable touchpad": "Virkja snertiplatta",
+   "Expand window down": "Stækka glugga niður",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Fyrra vinnusvæði",
+   "Full screen": "Fullur skjár",
+   "Full width": "Full breidd",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Valmynd vélbúnaðar",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Flýtilyklar Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Færa vinnusvæði á vinstri skjá",
+   "Move workspace to right monitor": "Færa vinnusvæði á hægri skjá",
+   "Move workspace to up monitor": "Færa vinnusvæði á efri skjá",
+-  "Music": "Tónlist",
+   "Mute": "Þagga",
+   "Mute microphone": "Þagga hljóðnema",
+   "Network": "Net",
+-  "New email": "Nýr tölvupóstur",
+   "Next track": "Næsta lag",
+   "Next window in group": "Næsti gluggi í hópi",
+   "Next workspace": "Næsta vinnusvæði",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Fyrri gluggi í hópi",
+   "Previous workspace": "Fyrra vinnusvæði",
+   "Pseudo window": "Gervigluggi",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Endurstilla aðdrátt",
+   "Resize window": "Breyta stærð glugga",
+   "Restore window width": "Endurheimta breidd glugga",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Minnka hljóðstyrk nákvæmlega",
+   "Volume up": "Auka hljóðstyrk",
+   "Volume up precise": "Auka hljóðstyrk nákvæmlega",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Heimsklukka",
+-  "X": "X",
+-  "X Post": "X-færsla",
+-  "YouTube": "YouTube",
+   "Zoom in": "Þysja inn",
+   "Zoom in (JIS + key)": "Þysja inn (JIS + takki)"
+ }
+diff --git a/default/i18n/it/keybindings.json b/default/i18n/it/keybindings.json
+index 72ab3ea2f..60ee68131 100644
+--- a/default/i18n/it/keybindings.json
++++ b/default/i18n/it/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Attività",
+   "Agent": "Agente",
+   "Agents": "Agenti",
+-  "Amap": "Amap",
+   "Apps": "App",
+   "Audio": "Audio",
+   "Background switcher": "Cambio sfondo",
+   "Bar panel %1": "Pannello barra %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Diminuisci luminosità",
+   "Brightness down precise": "Diminuisci luminosità (fine)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Espelli supporto",
+-  "Email": "Email",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Abilita touchpad",
+   "Expand window down": "Espandi finestra in basso",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Workspace precedente",
+   "Full screen": "Schermo intero",
+   "Full width": "Larghezza intera",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu hardware",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Scorciatoie Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Sposta spazio di lavoro su monitor a sinistra",
+   "Move workspace to right monitor": "Sposta spazio di lavoro su monitor a destra",
+   "Move workspace to up monitor": "Sposta spazio di lavoro su monitor in alto",
+-  "Music": "Musica",
+   "Mute": "Silenzia",
+   "Mute microphone": "Silenzia microfono",
+   "Network": "Rete",
+-  "New email": "Nuova email",
+   "Next track": "Brano successivo",
+   "Next window in group": "Finestra successiva nel gruppo",
+   "Next workspace": "Spazio di lavoro successivo",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Finestra precedente nel gruppo",
+   "Previous workspace": "Spazio di lavoro precedente",
+   "Pseudo window": "Finestra pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Reimposta zoom",
+   "Resize window": "Ridimensiona finestra",
+   "Restore window width": "Ripristina larghezza finestra",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Abbassa volume (preciso)",
+   "Volume up": "Alza volume",
+   "Volume up precise": "Alza volume (preciso)",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Orologio mondiale",
+-  "X": "X",
+-  "X Post": "Post su X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Ingrandisci",
+   "Zoom in (JIS + key)": "Ingrandisci (tasto JIS +)"
+ }
+diff --git a/default/i18n/ja/keybindings.json b/default/i18n/ja/keybindings.json
+index a610eafd6..1ec122548 100644
+--- a/default/i18n/ja/keybindings.json
++++ b/default/i18n/ja/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "アクティビティ",
+   "Agent": "エージェント",
+   "Agents": "エージェント",
+-  "Amap": "Amap",
+   "Apps": "アプリ",
+   "Audio": "オーディオ",
+   "Background switcher": "背景切り替え",
+   "Bar panel %1": "バーパネル %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "明るさを下げる",
+   "Brightness down precise": "明るさを少し下げる",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "エディター",
+   "Eject media": "メディアを取り出す",
+-  "Email": "メール",
+   "Emojis": "絵文字",
+   "Enable touchpad": "タッチパッドを有効化",
+   "Expand window down": "ウィンドウを下に拡大",
+@@ -62,10 +59,6 @@
+   "Former workspace": "前のワークスペース",
+   "Full screen": "全画面",
+   "Full width": "全幅",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "ハードウェアメニュー",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdrのキーバインド",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "ワークスペースを左のモニターに移動",
+   "Move workspace to right monitor": "ワークスペースを右のモニターに移動",
+   "Move workspace to up monitor": "ワークスペースを上のモニターに移動",
+-  "Music": "ミュージック",
+   "Mute": "ミュート",
+   "Mute microphone": "マイクをミュート",
+   "Network": "ネットワーク",
+-  "New email": "新規メール",
+   "Next track": "次のトラック",
+   "Next window in group": "グループ内の次のウィンドウ",
+   "Next workspace": "次のワークスペース",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "グループ内の前のウィンドウ",
+   "Previous workspace": "前のワークスペース",
+   "Pseudo window": "擬似ウィンドウ",
+-  "Qwen": "Qwen",
+   "Reset zoom": "ズームをリセット",
+   "Resize window": "ウィンドウサイズを変更",
+   "Restore window width": "ウィンドウ幅を復元",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "音量を少し下げる",
+   "Volume up": "音量を上げる",
+   "Volume up precise": "音量を少し上げる",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "世界時計",
+-  "X": "X",
+-  "X Post": "X投稿",
+-  "YouTube": "YouTube",
+   "Zoom in": "ズームイン",
+   "Zoom in (JIS + key)": "ズームイン（JIS + キー）"
+ }
+diff --git a/default/i18n/ko/keybindings.json b/default/i18n/ko/keybindings.json
+index 5de82035d..1b59ae776 100644
+--- a/default/i18n/ko/keybindings.json
++++ b/default/i18n/ko/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "활동",
+   "Agent": "에이전트",
+   "Agents": "에이전트",
+-  "Amap": "Amap",
+   "Apps": "앱",
+   "Audio": "오디오",
+   "Background switcher": "배경 전환",
+   "Bar panel %1": "바 패널 %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "밝기 낮추기",
+   "Brightness down precise": "밝기 미세 낮추기",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "편집기",
+   "Eject media": "미디어 꺼내기",
+-  "Email": "이메일",
+   "Emojis": "이모지",
+   "Enable touchpad": "터치패드 활성화",
+   "Expand window down": "창 아래로 확장",
+@@ -62,10 +59,6 @@
+   "Former workspace": "직전 워크스페이스",
+   "Full screen": "전체 화면",
+   "Full width": "전체 너비",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "하드웨어 메뉴",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr 단축키",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "작업공간을 왼쪽 모니터로 이동",
+   "Move workspace to right monitor": "작업공간을 오른쪽 모니터로 이동",
+   "Move workspace to up monitor": "작업공간을 위쪽 모니터로 이동",
+-  "Music": "음악",
+   "Mute": "음소거",
+   "Mute microphone": "마이크 음소거",
+   "Network": "네트워크",
+-  "New email": "새 이메일",
+   "Next track": "다음 트랙",
+   "Next window in group": "그룹 다음 창",
+   "Next workspace": "다음 작업공간",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "그룹의 이전 창",
+   "Previous workspace": "이전 작업 공간",
+   "Pseudo window": "의사 창",
+-  "Qwen": "Qwen",
+   "Reset zoom": "줌 초기화",
+   "Resize window": "창 크기 조정",
+   "Restore window width": "창 너비 복원",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "볼륨 정밀하게 낮추기",
+   "Volume up": "볼륨 높이기",
+   "Volume up precise": "볼륨 정밀하게 높이기",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "세계 시계",
+-  "X": "X",
+-  "X Post": "X 포스트",
+-  "YouTube": "YouTube",
+   "Zoom in": "확대",
+   "Zoom in (JIS + key)": "확대 (JIS + 키)"
+ }
+diff --git a/default/i18n/lt/keybindings.json b/default/i18n/lt/keybindings.json
+index 388beb746..448713222 100644
+--- a/default/i18n/lt/keybindings.json
++++ b/default/i18n/lt/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Veikla",
+   "Agent": "Agentas",
+   "Agents": "Agentai",
+-  "Amap": "Amap",
+   "Apps": "Programos",
+   "Audio": "Garsas",
+   "Background switcher": "Fono perjungiklis",
+   "Bar panel %1": "Juostos skydelis %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Sumažinti ryškumą",
+   "Brightness down precise": "Tiksliai sumažinti ryškumą",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Redaktorius",
+   "Eject media": "Išstumti laikmeną",
+-  "Email": "El. paštas",
+   "Emojis": "Jaustukai",
+   "Enable touchpad": "Įjungti jutiklinį kilimėlį",
+   "Expand window down": "Išplėsti langą žemyn",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Buvusi darbo sritis",
+   "Full screen": "Visas ekranas",
+   "Full width": "Visas plotis",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Aparatūros meniu",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr spartieji klavišai",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Perkelti darbo sritį į kairįjį monitorių",
+   "Move workspace to right monitor": "Perkelti darbo sritį į dešinįjį monitorių",
+   "Move workspace to up monitor": "Perkelti darbo sritį į viršutinį monitorių",
+-  "Music": "Muzika",
+   "Mute": "Nutildyti",
+   "Mute microphone": "Nutildyti mikrofoną",
+   "Network": "Tinklas",
+-  "New email": "Naujas el. laiškas",
+   "Next track": "Kitas takelis",
+   "Next window in group": "Kitas langas grupėje",
+   "Next workspace": "Kita darbo sritis",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Ankstesnis langas grupėje",
+   "Previous workspace": "Ankstesnė darbo sritis",
+   "Pseudo window": "Pseudo langas",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Atstatyti mastelį",
+   "Resize window": "Keisti lango dydį",
+   "Restore window width": "Atkurti lango plotį",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Tiksliai sumažinti garsumą",
+   "Volume up": "Padidinti garsumą",
+   "Volume up precise": "Tiksliai padidinti garsumą",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Pasaulio laikrodis",
+-  "X": "X",
+-  "X Post": "X įrašas",
+-  "YouTube": "YouTube",
+   "Zoom in": "Priartinti",
+   "Zoom in (JIS + key)": "Priartinti (JIS + klavišas)"
+ }
+diff --git a/default/i18n/lv/keybindings.json b/default/i18n/lv/keybindings.json
+index 6653c17c7..c812eb903 100644
+--- a/default/i18n/lv/keybindings.json
++++ b/default/i18n/lv/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivitāte",
+   "Agent": "Aģents",
+   "Agents": "Aģenti",
+-  "Amap": "Amap",
+   "Apps": "Lietotnes",
+   "Audio": "Audio",
+   "Background switcher": "Fona pārslēdzējs",
+   "Bar panel %1": "Joslas panelis %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Samazināt spilgtumu",
+   "Brightness down precise": "Samazināt spilgtumu precīzi",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Redaktors",
+   "Eject media": "Izgrūst datu nesēju",
+-  "Email": "E-pasts",
+   "Emojis": "Emocijzīmes",
+   "Enable touchpad": "Iespējot skārienpaliktni",
+   "Expand window down": "Izvērst logu uz leju",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Iepriekšējā darbvieta",
+   "Full screen": "Pilnekrāns",
+   "Full width": "Pilns platums",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Aparatūras izvēlne",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr taustiņu saīsnes",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Pārvietot darbvietu uz kreiso monitoru",
+   "Move workspace to right monitor": "Pārvietot darbvietu uz labo monitoru",
+   "Move workspace to up monitor": "Pārvietot darbvietu uz augšējo monitoru",
+-  "Music": "Mūzika",
+   "Mute": "Apklusināt",
+   "Mute microphone": "Apklusināt mikrofonu",
+   "Network": "Tīkls",
+-  "New email": "Jauns e-pasts",
+   "Next track": "Nākamais skaņdarbs",
+   "Next window in group": "Nākamais logs grupā",
+   "Next workspace": "Nākamā darbvieta",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Iepriekšējais logs grupā",
+   "Previous workspace": "Iepriekšējā darbvieta",
+   "Pseudo window": "Pseido logs",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Atiestatīt tālummaiņu",
+   "Resize window": "Mainīt loga izmēru",
+   "Restore window width": "Atjaunot loga platumu",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Samazināt skaļumu precīzi",
+   "Volume up": "Palielināt skaļumu",
+   "Volume up precise": "Palielināt skaļumu precīzi",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Pasaules pulkstenis",
+-  "X": "X",
+-  "X Post": "X ieraksts",
+-  "YouTube": "YouTube",
+   "Zoom in": "Tuvināt",
+   "Zoom in (JIS + key)": "Tuvināt (JIS + taustiņš)"
+ }
+diff --git a/default/i18n/ms/keybindings.json b/default/i18n/ms/keybindings.json
+index d8d66a8a3..1fce4afb7 100644
+--- a/default/i18n/ms/keybindings.json
++++ b/default/i18n/ms/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktiviti",
+   "Agent": "Ejen",
+   "Agents": "Ejen",
+-  "Amap": "Amap",
+   "Apps": "Aplikasi",
+   "Audio": "Audio",
+   "Background switcher": "Penukar latar belakang",
+   "Bar panel %1": "Panel bar %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Turunkan kecerahan",
+   "Brightness down precise": "Turunkan kecerahan tepat",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Keluarkan media",
+-  "Email": "E-mel",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Aktifkan pad sentuh",
+   "Expand window down": "Kembangkan tetingkap ke bawah",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Ruang kerja terdahulu",
+   "Full screen": "Skrin penuh",
+   "Full width": "Lebar penuh",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu perkakasan",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Ikatan kekunci Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Alihkan ruang kerja ke monitor di kiri",
+   "Move workspace to right monitor": "Alihkan ruang kerja ke monitor di kanan",
+   "Move workspace to up monitor": "Alihkan ruang kerja ke monitor di atas",
+-  "Music": "Muzik",
+   "Mute": "Senyapkan",
+   "Mute microphone": "Senyapkan mikrofon",
+   "Network": "Rangkaian",
+-  "New email": "E-mel baharu",
+   "Next track": "Trek seterusnya",
+   "Next window in group": "Tetingkap seterusnya dalam kumpulan",
+   "Next workspace": "Ruang kerja seterusnya",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Tetingkap sebelumnya dalam kumpulan",
+   "Previous workspace": "Ruang kerja sebelumnya",
+   "Pseudo window": "Tetingkap pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Tetap semula zum",
+   "Resize window": "Ubah saiz tetingkap",
+   "Restore window width": "Pulihkan lebar tetingkap",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Turunkan kelantangan tepat",
+   "Volume up": "Naikkan kelantangan",
+   "Volume up precise": "Naikkan kelantangan tepat",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Jam dunia",
+-  "X": "X",
+-  "X Post": "Hantaran X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Zum masuk",
+   "Zoom in (JIS + key)": "Zum masuk (kekunci + JIS)"
+ }
+diff --git a/default/i18n/nl/keybindings.json b/default/i18n/nl/keybindings.json
+index 1dad6cd96..96bd90dfc 100644
+--- a/default/i18n/nl/keybindings.json
++++ b/default/i18n/nl/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Activiteit",
+   "Agent": "Agent",
+   "Agents": "Agents",
+-  "Amap": "Amap",
+   "Apps": "Apps",
+   "Audio": "Audio",
+   "Background switcher": "Achtergrondkiezer",
+   "Bar panel %1": "Balkpaneel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Helderheid verlagen",
+   "Brightness down precise": "Helderheid nauwkeurig verlagen",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Media uitwerpen",
+-  "Email": "E-mail",
+   "Emojis": "Emoji's",
+   "Enable touchpad": "Touchpad inschakelen",
+   "Expand window down": "Venster omlaag uitbreiden",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Vorige werkruimte",
+   "Full screen": "Volledig scherm",
+   "Full width": "Volledige breedte",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Hardwaremenu",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr-sneltoetsen",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Werkruimte naar linkermonitor verplaatsen",
+   "Move workspace to right monitor": "Werkruimte naar rechtermonitor verplaatsen",
+   "Move workspace to up monitor": "Werkruimte naar bovenste monitor verplaatsen",
+-  "Music": "Muziek",
+   "Mute": "Dempen",
+   "Mute microphone": "Microfoon dempen",
+   "Network": "Netwerk",
+-  "New email": "Nieuwe e-mail",
+   "Next track": "Volgende nummer",
+   "Next window in group": "Volgende venster in groep",
+   "Next workspace": "Volgende werkruimte",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Vorig venster in groep",
+   "Previous workspace": "Vorige werkruimte",
+   "Pseudo window": "Pseudo-venster",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Zoom resetten",
+   "Resize window": "Vensterformaat wijzigen",
+   "Restore window width": "Vensterbreedte herstellen",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Volume nauwkeurig verlagen",
+   "Volume up": "Volume verhogen",
+   "Volume up precise": "Volume nauwkeurig verhogen",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Wereldklok",
+-  "X": "X",
+-  "X Post": "X-post",
+-  "YouTube": "YouTube",
+   "Zoom in": "Inzoomen",
+   "Zoom in (JIS + key)": "Inzoomen (JIS +-toets)"
+ }
+diff --git a/default/i18n/no/keybindings.json b/default/i18n/no/keybindings.json
+index 65f3ba177..f421e45f3 100644
+--- a/default/i18n/no/keybindings.json
++++ b/default/i18n/no/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivitet",
+   "Agent": "Agent",
+   "Agents": "Agenter",
+-  "Amap": "Amap",
+   "Apps": "Apper",
+   "Audio": "Lyd",
+   "Background switcher": "Bakgrunnsbytter",
+   "Bar panel %1": "Linjepanel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Lysstyrke ned",
+   "Brightness down precise": "Lysstyrke ned presist",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Teksteditor",
+   "Eject media": "Løs ut medium",
+-  "Email": "E-post",
+   "Emojis": "Emojier",
+   "Enable touchpad": "Aktiver styreflate",
+   "Expand window down": "Utvid vindu nedover",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Forrige arbeidsområde",
+   "Full screen": "Fullskjerm",
+   "Full width": "Full bredde",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Maskinvaremeny",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr-tastatursnarveier",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Flytt arbeidsområde til venstre skjerm",
+   "Move workspace to right monitor": "Flytt arbeidsområde til høyre skjerm",
+   "Move workspace to up monitor": "Flytt arbeidsområde til øvre skjerm",
+-  "Music": "Musikk",
+   "Mute": "Demp",
+   "Mute microphone": "Demp mikrofon",
+   "Network": "Nettverk",
+-  "New email": "Ny e-post",
+   "Next track": "Neste spor",
+   "Next window in group": "Neste vindu i gruppen",
+   "Next workspace": "Neste arbeidsområde",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Forrige vindu i gruppe",
+   "Previous workspace": "Forrige arbeidsområde",
+   "Pseudo window": "Pseudo-vindu",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Tilbakestill zoom",
+   "Resize window": "Endre vindusstørrelse",
+   "Restore window width": "Gjenopprett vindusbredde",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Reduser volum litt",
+   "Volume up": "Øk volum",
+   "Volume up precise": "Øk volum litt",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Verdensklokke",
+-  "X": "X",
+-  "X Post": "X-innlegg",
+-  "YouTube": "YouTube",
+   "Zoom in": "Zoom inn",
+   "Zoom in (JIS + key)": "Zoom inn (JIS + key)"
+ }
+diff --git a/default/i18n/pl/keybindings.json b/default/i18n/pl/keybindings.json
+index 7579f4e63..dba60a97a 100644
+--- a/default/i18n/pl/keybindings.json
++++ b/default/i18n/pl/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktywność",
+   "Agent": "Agent",
+   "Agents": "Agenci",
+-  "Amap": "Amap",
+   "Apps": "Aplikacje",
+   "Audio": "Dźwięk",
+   "Background switcher": "Przełącznik tła",
+   "Bar panel %1": "Panel paska %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Zmniejsz jasność",
+   "Brightness down precise": "Zmniejsz jasność precyzyjnie",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Edytor",
+   "Eject media": "Wysuń nośnik",
+-  "Email": "E-mail",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Włącz panel dotykowy",
+   "Expand window down": "Rozszerz okno w dół",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Poprzedni obszar roboczy",
+   "Full screen": "Pełny ekran",
+   "Full width": "Pełna szerokość",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu sprzętu",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Skróty klawiszowe Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Przenieś obszar roboczy na lewy monitor",
+   "Move workspace to right monitor": "Przenieś obszar roboczy na prawy monitor",
+   "Move workspace to up monitor": "Przenieś obszar roboczy na górny monitor",
+-  "Music": "Muzyka",
+   "Mute": "Wycisz",
+   "Mute microphone": "Wycisz mikrofon",
+   "Network": "Sieć",
+-  "New email": "Nowa wiadomość",
+   "Next track": "Następny utwór",
+   "Next window in group": "Następne okno w grupie",
+   "Next workspace": "Następny obszar roboczy",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Poprzednie okno w grupie",
+   "Previous workspace": "Poprzedni obszar roboczy",
+   "Pseudo window": "Okno pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Resetuj powiększenie",
+   "Resize window": "Zmień rozmiar okna",
+   "Restore window width": "Przywróć szerokość okna",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Zmniejsz głośność precyzyjnie",
+   "Volume up": "Zwiększ głośność",
+   "Volume up precise": "Zwiększ głośność precyzyjnie",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Zegar światowy",
+-  "X": "X",
+-  "X Post": "Post na X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Powiększ",
+   "Zoom in (JIS + key)": "Powiększ (klawisz JIS +)"
+ }
+diff --git a/default/i18n/pt-BR/keybindings.json b/default/i18n/pt-BR/keybindings.json
+index 726bb403c..5801efff5 100644
+--- a/default/i18n/pt-BR/keybindings.json
++++ b/default/i18n/pt-BR/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Atividade",
+   "Agent": "Agente",
+   "Agents": "Agentes",
+-  "Amap": "Amap",
+   "Apps": "Apps",
+   "Audio": "Áudio",
+   "Background switcher": "Alternador de fundo",
+   "Bar panel %1": "Painel da barra %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Diminuir brilho",
+   "Brightness down precise": "Diminuir brilho com precisão",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Ejetar mídia",
+-  "Email": "E-mail",
+   "Emojis": "Emojis",
+   "Enable touchpad": "Ativar touchpad",
+   "Expand window down": "Expandir janela para baixo",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Espaço de trabalho anterior",
+   "Full screen": "Tela cheia",
+   "Full width": "Largura total",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu de hardware",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Atalhos de teclado do Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Mover espaço de trabalho para o monitor da esquerda",
+   "Move workspace to right monitor": "Mover espaço de trabalho para o monitor da direita",
+   "Move workspace to up monitor": "Mover espaço de trabalho para o monitor de cima",
+-  "Music": "Música",
+   "Mute": "Silenciar",
+   "Mute microphone": "Silenciar microfone",
+   "Network": "Rede",
+-  "New email": "Novo e-mail",
+   "Next track": "Próxima faixa",
+   "Next window in group": "Próxima janela do grupo",
+   "Next workspace": "Próximo espaço de trabalho",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Janela anterior no grupo",
+   "Previous workspace": "Espaço de trabalho anterior",
+   "Pseudo window": "Janela pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Redefinir zoom",
+   "Resize window": "Redimensionar janela",
+   "Restore window width": "Restaurar largura da janela",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Diminuir volume com precisão",
+   "Volume up": "Aumentar volume",
+   "Volume up precise": "Aumentar volume com precisão",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Relógio mundial",
+-  "X": "X",
+-  "X Post": "Publicar no X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Aumentar zoom",
+   "Zoom in (JIS + key)": "Aumentar zoom (tecla JIS +)"
+ }
+diff --git a/default/i18n/pt/keybindings.json b/default/i18n/pt/keybindings.json
+index 4a771e72e..f1d4076d1 100644
+--- a/default/i18n/pt/keybindings.json
++++ b/default/i18n/pt/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Atividade",
+   "Agent": "Agente",
+   "Agents": "Agentes",
+-  "Amap": "Amap",
+   "Apps": "Aplicações",
+   "Audio": "Áudio",
+   "Background switcher": "Seletor de fundo",
+   "Bar panel %1": "Painel da barra %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Diminuir brilho",
+   "Brightness down precise": "Diminuir brilho (preciso)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Ejetar suporte",
+-  "Email": "E-mail",
+   "Emojis": "Emojis",
+   "Enable touchpad": "Ativar touchpad",
+   "Expand window down": "Expandir janela para baixo",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Espaço de trabalho anterior",
+   "Full screen": "Ecrã inteiro",
+   "Full width": "Largura total",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu de hardware",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Atalhos de teclado do Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Mover espaço de trabalho para o ecrã da esquerda",
+   "Move workspace to right monitor": "Mover espaço de trabalho para o ecrã da direita",
+   "Move workspace to up monitor": "Mover espaço de trabalho para o ecrã de cima",
+-  "Music": "Música",
+   "Mute": "Silenciar",
+   "Mute microphone": "Silenciar microfone",
+   "Network": "Rede",
+-  "New email": "Novo email",
+   "Next track": "Faixa seguinte",
+   "Next window in group": "Janela seguinte no grupo",
+   "Next workspace": "Espaço de trabalho seguinte",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Janela anterior no grupo",
+   "Previous workspace": "Espaço de trabalho anterior",
+   "Pseudo window": "Janela pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Repor zoom",
+   "Resize window": "Redimensionar janela",
+   "Restore window width": "Restaurar largura da janela",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Diminuir volume (preciso)",
+   "Volume up": "Aumentar volume",
+   "Volume up precise": "Aumentar volume (preciso)",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Relógio mundial",
+-  "X": "X",
+-  "X Post": "Publicação no X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Ampliar",
+   "Zoom in (JIS + key)": "Ampliar (tecla JIS +)"
+ }
+diff --git a/default/i18n/ro/keybindings.json b/default/i18n/ro/keybindings.json
+index 421f2b02b..2be687874 100644
+--- a/default/i18n/ro/keybindings.json
++++ b/default/i18n/ro/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Activitate",
+   "Agent": "Agent",
+   "Agents": "Agenți",
+-  "Amap": "Amap",
+   "Apps": "Aplicații",
+   "Audio": "Audio",
+   "Background switcher": "Comutator fundal",
+   "Bar panel %1": "Panou bară %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Scade luminozitatea",
+   "Brightness down precise": "Scade luminozitatea precis",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Ejectează media",
+-  "Email": "E-mail",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Activează touchpad-ul",
+   "Expand window down": "Extinde fereastra în jos",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Spațiul de lucru anterior",
+   "Full screen": "Ecran complet",
+   "Full width": "Lățime completă",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Meniu hardware",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Scurtături Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Mută spațiul de lucru pe monitorul din stânga",
+   "Move workspace to right monitor": "Mută spațiul de lucru pe monitorul din dreapta",
+   "Move workspace to up monitor": "Mută spațiul de lucru pe monitorul de sus",
+-  "Music": "Muzică",
+   "Mute": "Dezactivează sunetul",
+   "Mute microphone": "Dezactivează microfonul",
+   "Network": "Rețea",
+-  "New email": "E-mail nou",
+   "Next track": "Piesa următoare",
+   "Next window in group": "Fereastra următoare din grup",
+   "Next workspace": "Spațiul de lucru următor",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Fereastra precedentă din grup",
+   "Previous workspace": "Spațiul de lucru precedent",
+   "Pseudo window": "Fereastră pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Resetează zoomul",
+   "Resize window": "Redimensionează fereastra",
+   "Restore window width": "Restabilește lățimea ferestrei",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Reduce volumul precis",
+   "Volume up": "Crește volumul",
+   "Volume up precise": "Crește volumul precis",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Ceas mondial",
+-  "X": "X",
+-  "X Post": "Postare X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Mărește",
+   "Zoom in (JIS + key)": "Mărește (tasta + JIS)"
+ }
+diff --git a/default/i18n/ru/keybindings.json b/default/i18n/ru/keybindings.json
+index f227e026c..b5f581602 100644
+--- a/default/i18n/ru/keybindings.json
++++ b/default/i18n/ru/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Активность",
+   "Agent": "Агент",
+   "Agents": "Агенты",
+-  "Amap": "Amap",
+   "Apps": "Приложения",
+   "Audio": "Звук",
+   "Background switcher": "Смена фона",
+   "Bar panel %1": "Панель бара %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Уменьшить яркость",
+   "Brightness down precise": "Уменьшить яркость точно",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Редактор",
+   "Eject media": "Извлечь носитель",
+-  "Email": "Почта",
+   "Emojis": "Эмодзи",
+   "Enable touchpad": "Включить тачпад",
+   "Expand window down": "Расширить окно вниз",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Предыдущее рабочее пространство",
+   "Full screen": "Полный экран",
+   "Full width": "На всю ширину",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Меню оборудования",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Горячие клавиши Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Переместить рабочее пространство на левый монитор",
+   "Move workspace to right monitor": "Переместить рабочее пространство на правый монитор",
+   "Move workspace to up monitor": "Переместить рабочее пространство на верхний монитор",
+-  "Music": "Музыка",
+   "Mute": "Выключить звук",
+   "Mute microphone": "Выключить микрофон",
+   "Network": "Сеть",
+-  "New email": "Новое письмо",
+   "Next track": "Следующий трек",
+   "Next window in group": "Следующее окно в группе",
+   "Next workspace": "Следующее рабочее пространство",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Предыдущее окно в группе",
+   "Previous workspace": "Предыдущее рабочее пространство",
+   "Pseudo window": "Псевдо-окно",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Сбросить масштаб",
+   "Resize window": "Изменить размер окна",
+   "Restore window width": "Восстановить ширину окна",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Уменьшить громкость точно",
+   "Volume up": "Увеличить громкость",
+   "Volume up precise": "Увеличить громкость точно",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Мировое время",
+-  "X": "X",
+-  "X Post": "Пост в X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Увеличить масштаб",
+   "Zoom in (JIS + key)": "Увеличить масштаб (клавиша + JIS)"
+ }
+diff --git a/default/i18n/si/keybindings.json b/default/i18n/si/keybindings.json
+index 730b26d8d..aaa44edf3 100644
+--- a/default/i18n/si/keybindings.json
++++ b/default/i18n/si/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "ක්‍රියාකාරකම්",
+   "Agent": "ඒජන්ට්",
+   "Agents": "ඒජන්ට්වරු",
+-  "Amap": "Amap",
+   "Apps": "යෙදුම්",
+   "Audio": "ශ්‍රව්‍ය",
+   "Background switcher": "පසුබිම් මාරුකය",
+   "Bar panel %1": "බාර් පැනලය %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "දීප්තිය අඩු කරන්න",
+   "Brightness down precise": "දීප්තිය ටිකක් අඩු කරන්න",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "සංස්කාරකය",
+   "Eject media": "මාධ්‍යය ඉවත් කරන්න",
+-  "Email": "විද්‍යුත් තැපෑල",
+   "Emojis": "ඉමෝජි",
+   "Enable touchpad": "ටච්පෑඩය සක්‍රිය කරන්න",
+   "Expand window down": "කවුළුව පහළට විශාල කරන්න",
+@@ -62,10 +59,6 @@
+   "Former workspace": "පෙර වැඩබිම",
+   "Full screen": "සම්පූර්ණ තිරය",
+   "Full width": "සම්පූර්ණ පළල",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "දෘඪාංග මෙනුව",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr යතුරු බන්ධන",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "වැඩබිම වම් මොනිටරයට ගෙන යන්න",
+   "Move workspace to right monitor": "වැඩබිම දකුණු මොනිටරයට ගෙන යන්න",
+   "Move workspace to up monitor": "වැඩබිම ඉහළ මොනිටරයට ගෙන යන්න",
+-  "Music": "සංගීතය",
+   "Mute": "නිහඬ කරන්න",
+   "Mute microphone": "මයික්‍රොෆෝනය නිහඬ කරන්න",
+   "Network": "ජාලය",
+-  "New email": "නව ඊමේල්",
+   "Next track": "ඊළඟ ගීතය",
+   "Next window in group": "කණ්ඩායමේ ඊළඟ කවුළුව",
+   "Next workspace": "ඊළඟ වැඩබිම",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "කාණ්ඩයේ පෙර කවුළුව",
+   "Previous workspace": "පෙර වැඩබිම",
+   "Pseudo window": "ව්‍යාජ කවුළුව",
+-  "Qwen": "Qwen",
+   "Reset zoom": "විශාලනය යළි සකසන්න",
+   "Resize window": "කවුළුව ප්‍රමාණය වෙනස් කරන්න",
+   "Restore window width": "කවුළු පළල ප්‍රතිසාධනය කරන්න",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "ශබ්දය සියුම්ව අඩු කරන්න",
+   "Volume up": "ශබ්දය වැඩි කරන්න",
+   "Volume up precise": "ශබ්දය සියුම්ව වැඩි කරන්න",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "ලෝක ඔරලෝසුව",
+-  "X": "X",
+-  "X Post": "X පෝස්ට්",
+-  "YouTube": "YouTube",
+   "Zoom in": "විශාලනය කරන්න",
+   "Zoom in (JIS + key)": "විශාලනය කරන්න (JIS + යතුර)"
+ }
+diff --git a/default/i18n/sk/keybindings.json b/default/i18n/sk/keybindings.json
+index 84ebca977..57589a856 100644
+--- a/default/i18n/sk/keybindings.json
++++ b/default/i18n/sk/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivita",
+   "Agent": "Agent",
+   "Agents": "Agenti",
+-  "Amap": "Amap",
+   "Apps": "Aplikácie",
+   "Audio": "Zvuk",
+   "Background switcher": "Prepínač pozadia",
+   "Bar panel %1": "Panel lišty %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Znížiť jas",
+   "Brightness down precise": "Jemne znížiť jas",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Editor",
+   "Eject media": "Vysunúť médium",
+-  "Email": "E-mail",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Zapnúť touchpad",
+   "Expand window down": "Roztiahnuť okno nadol",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Bývalý pracovný priestor",
+   "Full screen": "Celá obrazovka",
+   "Full width": "Celá šírka",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Ponuka hardvéru",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Klávesové skratky Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Presunúť pracovný priestor na ľavý monitor",
+   "Move workspace to right monitor": "Presunúť pracovný priestor na pravý monitor",
+   "Move workspace to up monitor": "Presunúť pracovný priestor na horný monitor",
+-  "Music": "Hudba",
+   "Mute": "Stlmiť",
+   "Mute microphone": "Stlmiť mikrofón",
+   "Network": "Sieť",
+-  "New email": "Nový e-mail",
+   "Next track": "Ďalšia skladba",
+   "Next window in group": "Ďalšie okno v skupine",
+   "Next workspace": "Ďalší pracovný priestor",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Predchádzajúce okno v skupine",
+   "Previous workspace": "Predchádzajúci pracovný priestor",
+   "Pseudo window": "Pseudo okno",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Obnoviť priblíženie",
+   "Resize window": "Zmeniť veľkosť okna",
+   "Restore window width": "Obnoviť šírku okna",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Znížiť hlasitosť jemne",
+   "Volume up": "Zvýšiť hlasitosť",
+   "Volume up precise": "Zvýšiť hlasitosť jemne",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Svetový čas",
+-  "X": "X",
+-  "X Post": "Príspevok na X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Priblížiť",
+   "Zoom in (JIS + key)": "Priblížiť (kláves JIS +)"
+ }
+diff --git a/default/i18n/sl/keybindings.json b/default/i18n/sl/keybindings.json
+index e4085b598..9a948a06e 100644
+--- a/default/i18n/sl/keybindings.json
++++ b/default/i18n/sl/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivnost",
+   "Agent": "Agent",
+   "Agents": "Agenti",
+-  "Amap": "Amap",
+   "Apps": "Aplikacije",
+   "Audio": "Zvok",
+   "Background switcher": "Preklopnik ozadja",
+   "Bar panel %1": "Panel vrstice %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Zmanjšaj svetlost",
+   "Brightness down precise": "Zmanjšaj svetlost (natančno)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Urejevalnik",
+   "Eject media": "Izvrzi medij",
+-  "Email": "E-pošta",
+   "Emojis": "Emodžiji",
+   "Enable touchpad": "Omogoči sledilno ploščico",
+   "Expand window down": "Razširi okno navzdol",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Prejšnji delovni prostor",
+   "Full screen": "Cel zaslon",
+   "Full width": "Polna širina",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Meni strojne opreme",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Tipkovne bližnjice Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Premakni delovni prostor na levi monitor",
+   "Move workspace to right monitor": "Premakni delovni prostor na desni monitor",
+   "Move workspace to up monitor": "Premakni delovni prostor na zgornji monitor",
+-  "Music": "Glasba",
+   "Mute": "Utišaj",
+   "Mute microphone": "Utišaj mikrofon",
+   "Network": "Omrežje",
+-  "New email": "Nova e-pošta",
+   "Next track": "Naslednja skladba",
+   "Next window in group": "Naslednje okno v skupini",
+   "Next workspace": "Naslednji delovni prostor",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Prejšnje okno v skupini",
+   "Previous workspace": "Prejšnji delovni prostor",
+   "Pseudo window": "Psevdo okno",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Ponastavi povečavo",
+   "Resize window": "Spremeni velikost okna",
+   "Restore window width": "Obnovi širino okna",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Zmanjšaj glasnost (natančno)",
+   "Volume up": "Povečaj glasnost",
+   "Volume up precise": "Povečaj glasnost (natančno)",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Svetovna ura",
+-  "X": "X",
+-  "X Post": "Objava X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Povečaj",
+   "Zoom in (JIS + key)": "Povečaj (tipka JIS +)"
+ }
+diff --git a/default/i18n/sr/keybindings.json b/default/i18n/sr/keybindings.json
+index bd448b218..ad74d0f84 100644
+--- a/default/i18n/sr/keybindings.json
++++ b/default/i18n/sr/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Активност",
+   "Agent": "Агент",
+   "Agents": "Агенти",
+-  "Amap": "Amap",
+   "Apps": "Апликације",
+   "Audio": "Звук",
+   "Background switcher": "Бирач позадине",
+   "Bar panel %1": "Панел траке %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Смањи осветљеност",
+   "Brightness down precise": "Смањи осветљеност прецизно",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Уређивач",
+   "Eject media": "Избаци медиј",
+-  "Email": "Е-пошта",
+   "Emojis": "Емоџији",
+   "Enable touchpad": "Омогући тачпед",
+   "Expand window down": "Прошири прозор надоле",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Претходни радни простор",
+   "Full screen": "Цео екран",
+   "Full width": "Пуна ширина",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Мени за хардвер",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr тастерске пречице",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Премести радни простор на леви монитор",
+   "Move workspace to right monitor": "Премести радни простор на десни монитор",
+   "Move workspace to up monitor": "Премести радни простор на горњи монитор",
+-  "Music": "Музика",
+   "Mute": "Утишај",
+   "Mute microphone": "Утишај микрофон",
+   "Network": "Мрежа",
+-  "New email": "Нова е-пошта",
+   "Next track": "Следећа песма",
+   "Next window in group": "Следећи прозор у групи",
+   "Next workspace": "Следећи радни простор",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Претходни прозор у групи",
+   "Previous workspace": "Претходни радни простор",
+   "Pseudo window": "Псеудо прозор",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Ресетуј зумирање",
+   "Resize window": "Промени величину прозора",
+   "Restore window width": "Врати ширину прозора",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Прецизно смањи јачину звука",
+   "Volume up": "Повећај јачину звука",
+   "Volume up precise": "Прецизно повећај јачину звука",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Светски сат",
+-  "X": "X",
+-  "X Post": "X објава",
+-  "YouTube": "YouTube",
+   "Zoom in": "Увећај",
+   "Zoom in (JIS + key)": "Увећај (JIS + тастер)"
+ }
+diff --git a/default/i18n/sv/keybindings.json b/default/i18n/sv/keybindings.json
+index 1ed811438..af631e037 100644
+--- a/default/i18n/sv/keybindings.json
++++ b/default/i18n/sv/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Aktivitet",
+   "Agent": "Agent",
+   "Agents": "Agenter",
+-  "Amap": "Amap",
+   "Apps": "Appar",
+   "Audio": "Ljud",
+   "Background switcher": "Bakgrundsväxlare",
+   "Bar panel %1": "Barpanel %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Sänk ljusstyrkan",
+   "Brightness down precise": "Sänk ljusstyrkan exakt",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Redigerare",
+   "Eject media": "Mata ut media",
+-  "Email": "E-post",
+   "Emojis": "Emojier",
+   "Enable touchpad": "Aktivera styrplatta",
+   "Expand window down": "Utöka fönster nedåt",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Tidigare arbetsyta",
+   "Full screen": "Helskärm",
+   "Full width": "Full bredd",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Hårdvarumeny",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr-kortkommandon",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Flytta arbetsyta till vänstra skärm",
+   "Move workspace to right monitor": "Flytta arbetsyta till högra skärm",
+   "Move workspace to up monitor": "Flytta arbetsyta till övre skärm",
+-  "Music": "Musik",
+   "Mute": "Tysta",
+   "Mute microphone": "Tysta mikrofonen",
+   "Network": "Nätverk",
+-  "New email": "Ny e-post",
+   "Next track": "Nästa spår",
+   "Next window in group": "Nästa fönster i gruppen",
+   "Next workspace": "Nästa arbetsyta",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Föregående fönster i grupp",
+   "Previous workspace": "Föregående arbetsyta",
+   "Pseudo window": "Pseudofönster",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Återställ zoom",
+   "Resize window": "Ändra fönsterstorlek",
+   "Restore window width": "Återställ fönsterbredd",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Sänk volymen exakt",
+   "Volume up": "Höj volymen",
+   "Volume up precise": "Höj volymen exakt",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Världsklocka",
+-  "X": "X",
+-  "X Post": "X-inlägg",
+-  "YouTube": "YouTube",
+   "Zoom in": "Zooma in",
+   "Zoom in (JIS + key)": "Zooma in (JIS +-tangent)"
+ }
+diff --git a/default/i18n/sw/keybindings.json b/default/i18n/sw/keybindings.json
+index 5909340d5..bdc1adcb5 100644
+--- a/default/i18n/sw/keybindings.json
++++ b/default/i18n/sw/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Shughuli",
+   "Agent": "Agent",
+   "Agents": "Agents",
+-  "Amap": "Amap",
+   "Apps": "Programu",
+   "Audio": "Sauti",
+   "Background switcher": "Kibadili mandharinyuma",
+   "Bar panel %1": "Paneli ya upau %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Punguza mwangaza",
+   "Brightness down precise": "Punguza mwangaza kwa usahihi",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Kihariri",
+   "Eject media": "Toa midia",
+-  "Email": "Barua pepe",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Wezesha touchpad",
+   "Expand window down": "Panua dirisha chini",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Eneo la kazi la awali",
+   "Full screen": "Skrini kamili",
+   "Full width": "Upana kamili",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menyu ya vifaa",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Mikato ya kibodi ya Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Hamisha eneo la kazi kwenye monita ya kushoto",
+   "Move workspace to right monitor": "Hamisha eneo la kazi kwenye monita ya kulia",
+   "Move workspace to up monitor": "Hamisha eneo la kazi kwenye monita ya juu",
+-  "Music": "Muziki",
+   "Mute": "Nyamazisha",
+   "Mute microphone": "Nyamazisha maikrofoni",
+   "Network": "Mtandao",
+-  "New email": "Barua pepe mpya",
+   "Next track": "Wimbo unaofuata",
+   "Next window in group": "Dirisha linalofuata katika kikundi",
+   "Next workspace": "Eneo la kazi linalofuata",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Dirisha lililopita katika kikundi",
+   "Previous workspace": "Eneo la kazi lililopita",
+   "Pseudo window": "Dirisha la pseudo",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Rudisha ukuzaji",
+   "Resize window": "Badili ukubwa wa dirisha",
+   "Restore window width": "Rudisha upana wa dirisha",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Punguza sauti kwa usahihi",
+   "Volume up": "Ongeza sauti",
+   "Volume up precise": "Ongeza sauti kwa usahihi",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Saa ya dunia",
+-  "X": "X",
+-  "X Post": "Chapisho la X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Kuza",
+   "Zoom in (JIS + key)": "Kuza (kitufe cha + cha JIS)"
+ }
+diff --git a/default/i18n/ta/keybindings.json b/default/i18n/ta/keybindings.json
+index 90c187d89..ced34acef 100644
+--- a/default/i18n/ta/keybindings.json
++++ b/default/i18n/ta/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "செயல்பாடு",
+   "Agent": "ஏஜென்ட்",
+   "Agents": "ஏஜென்ட்கள்",
+-  "Amap": "Amap",
+   "Apps": "பயன்பாடுகள்",
+   "Audio": "ஒலி",
+   "Background switcher": "பின்னணி மாற்றி",
+   "Bar panel %1": "பட்டைப் பேனல் %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "ஒளிர்வைக் குறை",
+   "Brightness down precise": "ஒளிர்வைத் துல்லியமாகக் குறை",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "தொகுப்பி",
+   "Eject media": "ஊடகத்தை வெளியேற்று",
+-  "Email": "மின்னஞ்சல்",
+   "Emojis": "எமோஜிகள்",
+   "Enable touchpad": "தொடுதளத்தை இயக்கு",
+   "Expand window down": "சாளரத்தைக் கீழே விரி",
+@@ -62,10 +59,6 @@
+   "Former workspace": "முந்தைய பணியிடம்",
+   "Full screen": "முழுத் திரை",
+   "Full width": "முழு அகலம்",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "வன்பொருள் மெனு",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr விசைப்பிணைப்புகள்",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "பணியிடத்தை இடது திரைக்கு நகர்த்து",
+   "Move workspace to right monitor": "பணியிடத்தை வலது திரைக்கு நகர்த்து",
+   "Move workspace to up monitor": "பணியிடத்தை மேல் திரைக்கு நகர்த்து",
+-  "Music": "இசை",
+   "Mute": "ஒலியடக்கு",
+   "Mute microphone": "ஒலிவாங்கியை ஒலியடக்கு",
+   "Network": "பிணையம்",
+-  "New email": "புதிய மின்னஞ்சல்",
+   "Next track": "அடுத்த பாடல்",
+   "Next window in group": "குழுவில் அடுத்த சாளரம்",
+   "Next workspace": "அடுத்த பணியிடம்",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "குழுவில் முந்தைய சாளரம்",
+   "Previous workspace": "முந்தைய பணியிடம்",
+   "Pseudo window": "போலிச் சாளரம்",
+-  "Qwen": "Qwen",
+   "Reset zoom": "பெரிதாக்கத்தை மீட்டமை",
+   "Resize window": "சாளரத்தை அளவுமாற்று",
+   "Restore window width": "சாளர அகலத்தை மீட்டமை",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "ஒலியளவைத் துல்லியமாகக் குறை",
+   "Volume up": "ஒலியளவைக் கூட்டு",
+   "Volume up precise": "ஒலியளவைத் துல்லியமாகக் கூட்டு",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "உலகக் கடிகாரம்",
+-  "X": "X",
+-  "X Post": "X பதிவு",
+-  "YouTube": "YouTube",
+   "Zoom in": "பெரிதாக்கு",
+   "Zoom in (JIS + key)": "பெரிதாக்கு (JIS + விசை)"
+ }
+diff --git a/default/i18n/th/keybindings.json b/default/i18n/th/keybindings.json
+index 95d157cce..dddb9e576 100644
+--- a/default/i18n/th/keybindings.json
++++ b/default/i18n/th/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "กิจกรรม",
+   "Agent": "เอเจนต์",
+   "Agents": "เอเจนต์",
+-  "Amap": "Amap",
+   "Apps": "แอป",
+   "Audio": "เสียง",
+   "Background switcher": "ตัวสลับพื้นหลัง",
+   "Bar panel %1": "แผงแถบ %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "ลดความสว่าง",
+   "Brightness down precise": "ลดความสว่างทีละน้อย",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "ตัวแก้ไข",
+   "Eject media": "นำสื่อออก",
+-  "Email": "อีเมล",
+   "Emojis": "อีโมจิ",
+   "Enable touchpad": "เปิดทัชแพด",
+   "Expand window down": "ขยายหน้าต่างลง",
+@@ -62,10 +59,6 @@
+   "Former workspace": "พื้นที่ทำงานเดิม",
+   "Full screen": "เต็มจอ",
+   "Full width": "เต็มความกว้าง",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "เมนูฮาร์ดแวร์",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "ปุ่มลัด Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "ย้ายพื้นที่ทำงานไปจอซ้าย",
+   "Move workspace to right monitor": "ย้ายพื้นที่ทำงานไปจอขวา",
+   "Move workspace to up monitor": "ย้ายพื้นที่ทำงานไปจอบน",
+-  "Music": "เพลง",
+   "Mute": "ปิดเสียง",
+   "Mute microphone": "ปิดเสียงไมโครโฟน",
+   "Network": "เครือข่าย",
+-  "New email": "อีเมลใหม่",
+   "Next track": "เพลงถัดไป",
+   "Next window in group": "หน้าต่างถัดไปในกลุ่ม",
+   "Next workspace": "พื้นที่ทำงานถัดไป",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "หน้าต่างก่อนหน้าในกลุ่ม",
+   "Previous workspace": "พื้นที่ทำงานก่อนหน้า",
+   "Pseudo window": "หน้าต่างจำลอง",
+-  "Qwen": "Qwen",
+   "Reset zoom": "รีเซ็ตการซูม",
+   "Resize window": "ปรับขนาดหน้าต่าง",
+   "Restore window width": "คืนค่าความกว้างหน้าต่าง",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "ลดระดับเสียงทีละน้อย",
+   "Volume up": "เพิ่มระดับเสียง",
+   "Volume up precise": "เพิ่มระดับเสียงทีละน้อย",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "นาฬิกาโลก",
+-  "X": "X",
+-  "X Post": "โพสต์ X",
+-  "YouTube": "YouTube",
+   "Zoom in": "ซูมเข้า",
+   "Zoom in (JIS + key)": "ซูมเข้า (JIS + key)"
+ }
+diff --git a/default/i18n/tr/keybindings.json b/default/i18n/tr/keybindings.json
+index 5cf5f0399..8793a1f0f 100644
+--- a/default/i18n/tr/keybindings.json
++++ b/default/i18n/tr/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Etkinlik",
+   "Agent": "Ajan",
+   "Agents": "Ajanlar",
+-  "Amap": "Amap",
+   "Apps": "Uygulamalar",
+   "Audio": "Ses",
+   "Background switcher": "Arka plan değiştirici",
+   "Bar panel %1": "Çubuk paneli %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Parlaklığı azalt",
+   "Brightness down precise": "Parlaklığı hassas azalt",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Düzenleyici",
+   "Eject media": "Medyayı çıkar",
+-  "Email": "E-posta",
+   "Emojis": "Emojiler",
+   "Enable touchpad": "Dokunmatik yüzeyi etkinleştir",
+   "Expand window down": "Pencereyi aşağı genişlet",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Önceki çalışma alanı",
+   "Full screen": "Tam ekran",
+   "Full width": "Tam genişlik",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Donanım menüsü",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr tuş atamaları",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Çalışma alanını sol monitöre taşı",
+   "Move workspace to right monitor": "Çalışma alanını sağ monitöre taşı",
+   "Move workspace to up monitor": "Çalışma alanını üst monitöre taşı",
+-  "Music": "Müzik",
+   "Mute": "Sessize al",
+   "Mute microphone": "Mikrofonu sessize al",
+   "Network": "Ağ",
+-  "New email": "Yeni e-posta",
+   "Next track": "Sonraki parça",
+   "Next window in group": "Gruptaki sonraki pencere",
+   "Next workspace": "Sonraki çalışma alanı",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Gruptaki önceki pencere",
+   "Previous workspace": "Önceki çalışma alanı",
+   "Pseudo window": "Pseudo pencere",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Yakınlaştırmayı sıfırla",
+   "Resize window": "Pencereyi yeniden boyutlandır",
+   "Restore window width": "Pencere genişliğini geri yükle",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Sesi hassas azalt",
+   "Volume up": "Sesi artır",
+   "Volume up precise": "Sesi hassas artır",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Dünya saati",
+-  "X": "X",
+-  "X Post": "X Gönderisi",
+-  "YouTube": "YouTube",
+   "Zoom in": "Yakınlaştır",
+   "Zoom in (JIS + key)": "Yakınlaştır (JIS + tuşu)"
+ }
+diff --git a/default/i18n/uk/keybindings.json b/default/i18n/uk/keybindings.json
+index d4beb0d5e..446fc792d 100644
+--- a/default/i18n/uk/keybindings.json
++++ b/default/i18n/uk/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Активність",
+   "Agent": "Агент",
+   "Agents": "Агенти",
+-  "Amap": "Amap",
+   "Apps": "Застосунки",
+   "Audio": "Аудіо",
+   "Background switcher": "Перемикач фону",
+   "Bar panel %1": "Панель бару %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Зменшити яскравість",
+   "Brightness down precise": "Зменшити яскравість (точно)",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Редактор",
+   "Eject media": "Вийняти носій",
+-  "Email": "Пошта",
+   "Emojis": "Емодзі",
+   "Enable touchpad": "Увімкнути тачпад",
+   "Expand window down": "Розширити вікно вниз",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Попередній робочий простір",
+   "Full screen": "На весь екран",
+   "Full width": "На всю ширину",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Меню обладнання",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Комбінації клавіш Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Перемістити робочий простір на лівий монітор",
+   "Move workspace to right monitor": "Перемістити робочий простір на правий монітор",
+   "Move workspace to up monitor": "Перемістити робочий простір на верхній монітор",
+-  "Music": "Музика",
+   "Mute": "Вимкнути звук",
+   "Mute microphone": "Вимкнути мікрофон",
+   "Network": "Мережа",
+-  "New email": "Новий лист",
+   "Next track": "Наступний трек",
+   "Next window in group": "Наступне вікно у групі",
+   "Next workspace": "Наступний робочий простір",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Попереднє вікно в групі",
+   "Previous workspace": "Попередній робочий простір",
+   "Pseudo window": "Псевдовікно",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Скинути масштаб",
+   "Resize window": "Змінити розмір вікна",
+   "Restore window width": "Відновити ширину вікна",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Точно зменшити гучність",
+   "Volume up": "Збільшити гучність",
+   "Volume up precise": "Точно збільшити гучність",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Світовий годинник",
+-  "X": "X",
+-  "X Post": "Допис у X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Збільшити масштаб",
+   "Zoom in (JIS + key)": "Збільшити масштаб (клавіша JIS +)"
+ }
+diff --git a/default/i18n/ur/keybindings.json b/default/i18n/ur/keybindings.json
+index c02960201..c75df0373 100644
+--- a/default/i18n/ur/keybindings.json
++++ b/default/i18n/ur/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "سرگرمی",
+   "Agent": "ایجنٹ",
+   "Agents": "ایجنٹس",
+-  "Amap": "Amap",
+   "Apps": "ایپس",
+   "Audio": "آڈیو",
+   "Background switcher": "پس منظر بدلیں",
+   "Bar panel %1": "بار پینل %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "بلوٹوتھ",
+   "Brightness down": "چمک کم کریں",
+   "Brightness down precise": "چمک تھوڑی کم کریں",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "ایڈیٹر",
+   "Eject media": "میڈیا نکالیں",
+-  "Email": "ای میل",
+   "Emojis": "ایموجیز",
+   "Enable touchpad": "ٹچ پیڈ فعال کریں",
+   "Expand window down": "ونڈو نیچے بڑھائیں",
+@@ -62,10 +59,6 @@
+   "Former workspace": "سابقہ ورک اسپیس",
+   "Full screen": "پوری اسکرین",
+   "Full width": "پوری چوڑائی",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "ہارڈویئر مینو",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr کی بائنڈنگز",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "ورک اسپیس کو بائیں والے مانیٹر میں بھیجیں",
+   "Move workspace to right monitor": "ورک اسپیس کو دائیں والے مانیٹر میں بھیجیں",
+   "Move workspace to up monitor": "ورک اسپیس کو اوپر والے مانیٹر میں بھیجیں",
+-  "Music": "موسیقی",
+   "Mute": "خاموش کریں",
+   "Mute microphone": "مائیکروفون خاموش کریں",
+   "Network": "نیٹ ورک",
+-  "New email": "نئی ای میل",
+   "Next track": "اگلا ٹریک",
+   "Next window in group": "گروپ کی اگلی ونڈو",
+   "Next workspace": "اگلا ورک اسپیس",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "گروپ میں پچھلی ونڈو",
+   "Previous workspace": "پچھلی ورک اسپیس",
+   "Pseudo window": "سیوڈو ونڈو",
+-  "Qwen": "Qwen",
+   "Reset zoom": "زوم ری سیٹ کریں",
+   "Resize window": "ونڈو کا سائز بدلیں",
+   "Restore window width": "ونڈو کی چوڑائی بحال کریں",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "آواز قدرے کم کریں",
+   "Volume up": "آواز بڑھائیں",
+   "Volume up precise": "آواز قدرے بڑھائیں",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "عالمی گھڑی",
+-  "X": "X",
+-  "X Post": "X پوسٹ",
+-  "YouTube": "YouTube",
+   "Zoom in": "زوم ان کریں",
+   "Zoom in (JIS + key)": "زوم ان کریں (JIS + key)"
+ }
+diff --git a/default/i18n/uz/keybindings.json b/default/i18n/uz/keybindings.json
+index e914c6069..977fcf5ad 100644
+--- a/default/i18n/uz/keybindings.json
++++ b/default/i18n/uz/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Faoliyat",
+   "Agent": "Agent",
+   "Agents": "Agentlar",
+-  "Amap": "Amap",
+   "Apps": "Ilovalar",
+   "Audio": "Audio",
+   "Background switcher": "Fon almashtirgich",
+   "Bar panel %1": "Bar paneli %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Yorqinlikni pasaytirish",
+   "Brightness down precise": "Yorqinlikni aniq pasaytirish",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Muharrir",
+   "Eject media": "Mediani chiqarish",
+-  "Email": "Elektron pochta",
+   "Emojis": "Emojilar",
+   "Enable touchpad": "Touchpadni yoqish",
+   "Expand window down": "Oynani pastga kengaytirish",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Avvalgi ish maydoni",
+   "Full screen": "To‘liq ekran",
+   "Full width": "To‘liq kenglik",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Uskuna menyusi",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr tugma birikmalari",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Ish maydonini chapdagi monitorga ko‘chirish",
+   "Move workspace to right monitor": "Ish maydonini o‘ngdagi monitorga ko‘chirish",
+   "Move workspace to up monitor": "Ish maydonini yuqoridagi monitorga ko‘chirish",
+-  "Music": "Musiqa",
+   "Mute": "Ovozni o‘chirish",
+   "Mute microphone": "Mikrofonni o‘chirish",
+   "Network": "Tarmoq",
+-  "New email": "Yangi elektron pochta",
+   "Next track": "Keyingi trek",
+   "Next window in group": "Guruhdagi keyingi oyna",
+   "Next workspace": "Keyingi ish maydoni",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Guruhdagi oldingi oyna",
+   "Previous workspace": "Oldingi ish maydoni",
+   "Pseudo window": "Psevdo oyna",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Masshtabni tiklash",
+   "Resize window": "Oyna o‘lchamini o‘zgartirish",
+   "Restore window width": "Oyna kengligini tiklash",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Ovoz balandligini aniq kamaytirish",
+   "Volume up": "Ovoz balandligini oshirish",
+   "Volume up precise": "Ovoz balandligini aniq oshirish",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Jahon soati",
+-  "X": "X",
+-  "X Post": "X posti",
+-  "YouTube": "YouTube",
+   "Zoom in": "Kattalashtirish",
+   "Zoom in (JIS + key)": "Kattalashtirish (JIS + tugmasi)"
+ }
+diff --git a/default/i18n/vi/keybindings.json b/default/i18n/vi/keybindings.json
+index 19f5d66be..f41ac6bdd 100644
+--- a/default/i18n/vi/keybindings.json
++++ b/default/i18n/vi/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "Hoạt động",
+   "Agent": "Agent",
+   "Agents": "Agent",
+-  "Amap": "Amap",
+   "Apps": "Ứng dụng",
+   "Audio": "Âm thanh",
+   "Background switcher": "Đổi hình nền",
+   "Bar panel %1": "Panel thanh %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "Bluetooth",
+   "Brightness down": "Giảm độ sáng",
+   "Brightness down precise": "Giảm độ sáng tinh chỉnh",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "Trình soạn thảo",
+   "Eject media": "Đẩy phương tiện ra",
+-  "Email": "Email",
+   "Emojis": "Emoji",
+   "Enable touchpad": "Bật bàn di chuột",
+   "Expand window down": "Mở rộng cửa sổ xuống",
+@@ -62,10 +59,6 @@
+   "Former workspace": "Không gian làm việc trước",
+   "Full screen": "Toàn màn hình",
+   "Full width": "Toàn chiều rộng",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "Menu phần cứng",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Phím tắt Herdr",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "Chuyển không gian làm việc tới màn hình bên trái",
+   "Move workspace to right monitor": "Chuyển không gian làm việc tới màn hình bên phải",
+   "Move workspace to up monitor": "Chuyển không gian làm việc tới màn hình bên trên",
+-  "Music": "Nhạc",
+   "Mute": "Tắt tiếng",
+   "Mute microphone": "Tắt tiếng micrô",
+   "Network": "Mạng",
+-  "New email": "Email mới",
+   "Next track": "Bài tiếp theo",
+   "Next window in group": "Cửa sổ tiếp theo trong nhóm",
+   "Next workspace": "Không gian làm việc tiếp theo",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "Cửa sổ trước trong nhóm",
+   "Previous workspace": "Không gian làm việc trước",
+   "Pseudo window": "Cửa sổ giả",
+-  "Qwen": "Qwen",
+   "Reset zoom": "Đặt lại thu phóng",
+   "Resize window": "Đổi kích thước cửa sổ",
+   "Restore window width": "Khôi phục chiều rộng cửa sổ",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "Giảm âm lượng tinh chỉnh",
+   "Volume up": "Tăng âm lượng",
+   "Volume up precise": "Tăng âm lượng tinh chỉnh",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "Đồng hồ thế giới",
+-  "X": "X",
+-  "X Post": "Bài đăng X",
+-  "YouTube": "YouTube",
+   "Zoom in": "Phóng to",
+   "Zoom in (JIS + key)": "Phóng to (phím JIS +)"
+ }
+diff --git a/default/i18n/zh-CN/keybindings.json b/default/i18n/zh-CN/keybindings.json
+index 88b66ec6d..94a1a2925 100644
+--- a/default/i18n/zh-CN/keybindings.json
++++ b/default/i18n/zh-CN/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "活动",
+   "Agent": "智能体",
+   "Agents": "智能体",
+-  "Amap": "Amap",
+   "Apps": "应用",
+   "Audio": "音频",
+   "Background switcher": "背景切换器",
+   "Bar panel %1": "栏面板 %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "蓝牙",
+   "Brightness down": "降低亮度",
+   "Brightness down precise": "精确降低亮度",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "编辑器",
+   "Eject media": "弹出介质",
+-  "Email": "邮件",
+   "Emojis": "表情符号",
+   "Enable touchpad": "启用触控板",
+   "Expand window down": "向下扩展窗口",
+@@ -62,10 +59,6 @@
+   "Former workspace": "上一个工作区",
+   "Full screen": "全屏",
+   "Full width": "全宽",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "硬件菜单",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr 快捷键",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "将工作区移至左侧显示器",
+   "Move workspace to right monitor": "将工作区移至右侧显示器",
+   "Move workspace to up monitor": "将工作区移至上方显示器",
+-  "Music": "音乐",
+   "Mute": "静音",
+   "Mute microphone": "静音麦克风",
+   "Network": "网络",
+-  "New email": "新建邮件",
+   "Next track": "下一首",
+   "Next window in group": "分组中下一个窗口",
+   "Next workspace": "下一个工作区",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "组内上一个窗口",
+   "Previous workspace": "上一个工作区",
+   "Pseudo window": "伪窗口",
+-  "Qwen": "Qwen",
+   "Reset zoom": "重置缩放",
+   "Resize window": "调整窗口大小",
+   "Restore window width": "恢复窗口宽度",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "精确降低音量",
+   "Volume up": "提高音量",
+   "Volume up precise": "精确提高音量",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "世界时钟",
+-  "X": "X",
+-  "X Post": "X 帖子",
+-  "YouTube": "YouTube",
+   "Zoom in": "放大",
+   "Zoom in (JIS + key)": "放大 (JIS + 键)"
+ }
+diff --git a/default/i18n/zh-TW/keybindings.json b/default/i18n/zh-TW/keybindings.json
+index 9fb9a1394..3e5fdf13b 100644
+--- a/default/i18n/zh-TW/keybindings.json
++++ b/default/i18n/zh-TW/keybindings.json
+@@ -2,12 +2,10 @@
+   "Activity": "活動",
+   "Agent": "代理人",
+   "Agents": "代理人",
+-  "Amap": "Amap",
+   "Apps": "應用程式",
+   "Audio": "音訊",
+   "Background switcher": "背景切換器",
+   "Bar panel %1": "狀態列面板 %1",
+-  "Bilibili": "Bilibili",
+   "Bluetooth": "藍牙",
+   "Brightness down": "降低亮度",
+   "Brightness down precise": "精細降低亮度",
+@@ -39,7 +37,6 @@
+   "Docker": "Docker",
+   "Editor": "編輯器",
+   "Eject media": "退出媒體",
+-  "Email": "電子郵件",
+   "Emojis": "表情符號",
+   "Enable touchpad": "啟用觸控板",
+   "Expand window down": "向下擴展視窗",
+@@ -62,10 +59,6 @@
+   "Former workspace": "先前的工作區",
+   "Full screen": "全螢幕",
+   "Full width": "全寬",
+-  "Google Maps": "Google Maps",
+-  "Google Messages": "Google Messages",
+-  "Google Photos": "Google Photos",
+-  "Grok": "Grok",
+   "Hardware menu": "硬體選單",
+   "Herdr": "Herdr",
+   "Herdr keybindings": "Herdr 快捷鍵",
+@@ -99,11 +92,9 @@
+   "Move workspace to left monitor": "將工作區移至左方顯示器",
+   "Move workspace to right monitor": "將工作區移至右方顯示器",
+   "Move workspace to up monitor": "將工作區移至上方顯示器",
+-  "Music": "音樂",
+   "Mute": "靜音",
+   "Mute microphone": "麥克風靜音",
+   "Network": "網路",
+-  "New email": "新郵件",
+   "Next track": "下一首",
+   "Next window in group": "群組中的下一個視窗",
+   "Next workspace": "下一個工作區",
+@@ -119,7 +110,6 @@
+   "Previous window in group": "群組內上一個視窗",
+   "Previous workspace": "上一個工作區",
+   "Pseudo window": "偽平鋪視窗",
+-  "Qwen": "Qwen",
+   "Reset zoom": "重設縮放",
+   "Resize window": "調整視窗大小",
+   "Restore window width": "還原視窗寬度",
+@@ -187,12 +177,7 @@
+   "Volume down precise": "精細調低音量",
+   "Volume up": "調高音量",
+   "Volume up precise": "精細調高音量",
+-  "Weibo": "Weibo",
+-  "WhatsApp": "WhatsApp",
+   "World clock": "世界時鐘",
+-  "X": "X",
+-  "X Post": "X 貼文",
+-  "YouTube": "YouTube",
+   "Zoom in": "放大",
+   "Zoom in (JIS + key)": "放大 (JIS + 鍵)"
+ }
+diff --git a/default/regions/cn/applications b/default/regions/cn/applications
+index 12b81573c..f52642862 100644
+--- a/default/regions/cn/applications
++++ b/default/regions/cn/applications
+@@ -1,12 +1,8 @@
+ # The launchers a fresh install in China gets: the global ones that work there,
+ # and China's own web apps in place of those blocked in mainland China.
+ Activity Monitor
+-Amap
+-Bilibili
+ foot
+ Game Vibes
+ omarchy-browser
+ omarchy-launch-editor
+ omarchy-terminal
+-Weibo
+-Zoom
+diff --git a/default/regions/global/applications b/default/regions/global/applications
+index b8025cce0..cc5007490 100644
+--- a/default/regions/global/applications
++++ b/default/regions/global/applications
+@@ -1,21 +1,8 @@
+ # The launchers a fresh install gets, by file name in applications/ without
+ # .desktop.
+ Activity Monitor
+-Basecamp
+-Discord
+ foot
+ Game Vibes
+-Google Contacts
+-Google Maps
+-Google Messages
+-Google Photos
+-HEY
+-Netflix
+ omarchy-browser
+ omarchy-launch-editor
+ omarchy-terminal
+-Spotify
+-WhatsApp
+-X
+-YouTube
+-Zoom
+diff --git a/test/shell.d/hyprland-binding-conflicts-test.sh b/test/shell.d/hyprland-binding-conflicts-test.sh
+index 23141b7eb..83e5ac9aa 100755
+--- a/test/shell.d/hyprland-binding-conflicts-test.sh
++++ b/test/shell.d/hyprland-binding-conflicts-test.sh
+@@ -159,7 +159,7 @@ bindings=$(PATH="$stub_bin:$PATH" list_bindings "$home")
+ [[ -n $bindings ]] || fail "default bindings load for the conflict check"
+ 
+ grep -Fq $'SUPER + RETURN\tTerminal' <<<"$bindings" || fail "conflict check sees the essential bindings"
+-grep -Fq $'SUPER + SHIFT + ALT + A\tGrok' <<<"$bindings" || fail "conflict check sees the preinstalled bindings"
++grep -Fq $'SUPER + ALT + RETURN\tTmux' <<<"$bindings" || fail "conflict check sees the preinstalled bindings"
+ grep -Fq $'ALT + SPACE\tToggle dictation' <<<"$bindings" || fail "conflict check sees the Voxtype bindings"
+ pass "conflict check covers the full default binding set"
+ 
+diff --git a/test/shell.d/hyprland-default-config-test.sh b/test/shell.d/hyprland-default-config-test.sh
+index b67399bb0..bd3b61029 100644
+--- a/test/shell.d/hyprland-default-config-test.sh
++++ b/test/shell.d/hyprland-default-config-test.sh
+@@ -127,7 +127,7 @@ fresh_home="$tmpdir/fresh-home"
+ mkdir -p "$fresh_home"
+ fresh_output=$(run_application_bindings "$fresh_home")
+ grep -Fq $'SUPER + RETURN	Terminal' <<<"$fresh_output" || fail "default application bindings include essentials"
+-grep -Fq $'SUPER + SHIFT + A	ChatGPT' <<<"$fresh_output" || fail "default application bindings include preinstalled web apps"
++grep -Fq $'SUPER + ALT + RETURN	Tmux' <<<"$fresh_output" || fail "default application bindings include preinstalled apps"
+ ! grep -Fq $'SUPER + SHIFT + Q	Calculator' <<<"$fresh_output" || fail "the calculator is bound only once omacalc is installed"
+ ! grep -Fq $'XF86Calculator	Calculator' <<<"$fresh_output" || fail "the calculator key is bound only once omacalc is installed"
+ pass "default application bindings load from package defaults"
+@@ -137,8 +137,8 @@ mkdir -p "$removed_home/.local/state/omarchy"
+ touch "$removed_home/.local/state/omarchy/preinstalls-removed"
+ removed_output=$(run_omarchy_bindings "$removed_home")
+ grep -Fq $'SUPER + RETURN	Terminal' <<<"$removed_output" || fail "preinstall removal keeps essential bindings"
+-if grep -Fq $'SUPER + SHIFT + A	ChatGPT' <<<"$removed_output"; then
+-  fail "preinstall removal skips preinstalled web app bindings"
++if grep -Fq $'SUPER + ALT + RETURN	Tmux' <<<"$removed_output"; then
++  fail "preinstall removal skips preinstalled app bindings"
+ fi
+ if grep -Fq $'	Calculator' <<<"$removed_output"; then
+   fail "preinstall removal skips calculator bindings"
+@@ -149,7 +149,7 @@ variable_home="$tmpdir/variable-home"
+ mkdir -p "$variable_home"
+ variable_output=$(run_omarchy_bindings "$variable_home" 'omarchy_preinstalled_bindings = false')
+ grep -Fq $'SUPER + RETURN	Terminal' <<<"$variable_output" || fail "preinstalled binding variable keeps essential bindings"
+-if grep -Fq $'SUPER + SHIFT + A	ChatGPT' <<<"$variable_output"; then
++if grep -Fq $'SUPER + ALT + RETURN	Tmux' <<<"$variable_output"; then
+   fail "preinstalled binding variable skips optional application bindings"
+ fi
+ if grep -Fq $'	Calculator' <<<"$variable_output"; then
+@@ -160,11 +160,10 @@ pass "preinstalled binding variable skips optional application bindings"
+ echo cn >"$tmpdir/region-cn"
+ region_output=$(OMARCHY_REGION_FILE="$tmpdir/region-cn" run_application_bindings "$fresh_home")
+ grep -Fq $'SUPER + ALT + RETURN	Tmux' <<<"$region_output" || fail "a region keeps the hotkeys that aren't web apps"
+-grep -Fq $'SUPER + SHIFT + Y	Bilibili' <<<"$region_output" || fail "China binds its own web apps"
+-for binding in $'SUPER + SHIFT + A	ChatGPT' $'SUPER + SHIFT + E	Email' $'SUPER + SHIFT + Y	YouTube' $'SUPER + SHIFT + M	Music' $'SUPER + SHIFT + G	Signal'; do
+-  if grep -Fq "$binding" <<<"$region_output"; then fail "China binds none of the global web app hotkeys" "$binding"; fi
+-done
+-pass "the region picks its web app hotkeys file"
++# omacachy ships no web apps; Signal is the one region hotkey left, global only.
++grep -Fq $'SUPER + SHIFT + G	Signal' <<<"$fresh_output" || fail "the global region binds its hotkeys"
++if grep -Fq $'SUPER + SHIFT + G	Signal' <<<"$region_output"; then fail "China binds none of the global region hotkeys"; fi
++pass "the region picks its hotkeys file"
+ 
+ no_bindings_home="$tmpdir/no-bindings-home"
+ mkdir -p "$no_bindings_home"
+diff --git a/test/shell.d/preinstalls-test.sh b/test/shell.d/preinstalls-test.sh
+index b4f73eae0..66a316423 100755
+--- a/test/shell.d/preinstalls-test.sh
++++ b/test/shell.d/preinstalls-test.sh
+@@ -185,16 +185,17 @@ echo cn >"$test_tmp/region"
+ region_home="$test_tmp/region-home"
+ launchers="$region_home/.local/share/applications"
+ mkdir -p "$launchers"
+-cp "$ROOT/applications/YouTube.desktop" "$launchers/" # as /etc/skel seeds it
++cp "$ROOT/default/applications/omarchy-agent.desktop" "$launchers/" # one an existing home already has
+ refresh_region() {
+   HOME="$region_home" PATH="$refresh_bin:$PATH" OMARCHY_PATH="$ROOT" OMARCHY_REGION_FILE="$test_tmp/region" "$ROOT/bin/omarchy-refresh-applications" "$@"
+ }
+ refresh_region
+-[[ -f "$launchers/Bilibili.desktop" && -f "$launchers/Zoom.desktop" ]] || fail "a region installs the launchers on its list"
+-for missing in X "Google Maps" Spotify HEY; do
+-  [[ ! -e "$launchers/$missing.desktop" ]] || fail "a region installs no launcher its list leaves off" "$missing"
++mapfile -t region_list < <(sed -e 's/[[:space:]]*#.*//' -e '/^[[:space:]]*$/d' "$ROOT/default/regions/cn/applications")
++for name in "${region_list[@]}"; do
++  [[ -f "$launchers/$name.desktop" ]] || fail "a region installs the launchers on its list" "$name"
+ done
+-[[ -f "$launchers/YouTube.desktop" ]] || fail "a region refresh keeps launchers an existing home already has"
++(( $(ls "$launchers" | wc -l) == ${#region_list[@]} + 1 )) || fail "a region installs no launcher its list leaves off" "$(ls "$launchers")"
++[[ -f "$launchers/omarchy-agent.desktop" ]] || fail "a region refresh keeps launchers an existing home already has"
+ pass "a region installs exactly the launchers on its list"
+ 
+ # Every shipped launcher is on some region's list, and every list names only
+-- 
+2.56.1
+

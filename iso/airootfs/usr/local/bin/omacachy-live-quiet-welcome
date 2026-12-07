@@ -1,0 +1,14 @@
+#!/bin/bash
+# Live ISO only: close Omarchy's first-run "Learn Keybindings" toast. It's
+# critical, so it never times out, and it sits over the installer's corner.
+# The Wi-Fi toast stays: it's how a live user gets online for the install.
+# Waits for first-run to log that it sent the toast, so it never races it.
+
+log=~/.local/state/omarchy/first-run.log
+for _ in $(seq 1 90); do
+  if grep -q 'Completed: show welcome notification' "$log" 2>/dev/null; then
+    omarchy-notification-dismiss "$(omarchy-i18n firstRun.keybindingsTitle)"
+    exit
+  fi
+  sleep 2
+done

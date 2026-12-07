@@ -1,0 +1,24 @@
+# Omacachy's boot splash: black, nothing drawn. A password request (an
+# encrypted disk) still shows its prompt and one dot per typed character.
+
+Window.SetBackgroundTopColor(0, 0, 0);
+Window.SetBackgroundBottomColor(0, 0, 0);
+
+fun display_password(prompt, bullets) {
+  dots = "";
+  for (i = 0; i < bullets; i++)
+    dots += "*";
+  global.prompt_image = Image.Text(prompt + "  " + dots, 0.8, 0.8, 0.8);
+  global.prompt_sprite = Sprite(global.prompt_image);
+  global.prompt_sprite.SetX(Window.GetWidth() / 2 - global.prompt_image.GetWidth() / 2);
+  global.prompt_sprite.SetY(Window.GetHeight() / 2);
+  global.prompt_sprite.SetOpacity(1);
+}
+
+fun display_normal() {
+  if (global.prompt_sprite)
+    global.prompt_sprite.SetOpacity(0);
+}
+
+Plymouth.SetDisplayPasswordFunction(display_password);
+Plymouth.SetDisplayNormalFunction(display_normal);

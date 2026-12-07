@@ -1,0 +1,28 @@
+From 1d5b411d93913038a34f9e5cb3f0548e076398eb Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 21:34:53 +0900
+Subject: [PATCH 21/46] Start new users on Retro 82
+
+omacachy's default theme in every region is Retro 82.
+---
+ default/regions/cn/theme     | 2 +-
+ default/regions/global/theme | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/default/regions/cn/theme b/default/regions/cn/theme
+index 69a1cb821..0fcebe83d 100644
+--- a/default/regions/cn/theme
++++ b/default/regions/cn/theme
+@@ -1 +1 @@
+-Jade Horse
++Retro 82
+diff --git a/default/regions/global/theme b/default/regions/global/theme
+index 539454e68..0fcebe83d 100644
+--- a/default/regions/global/theme
++++ b/default/regions/global/theme
+@@ -1 +1 @@
+-Tokyo Night
++Retro 82
+-- 
+2.56.1
+

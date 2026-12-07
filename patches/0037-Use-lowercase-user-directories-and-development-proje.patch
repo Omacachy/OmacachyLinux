@@ -1,0 +1,117 @@
+From 7a80699bfa2008d2f9a0d8acab42e455229711ee Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 23:51:38 +0900
+Subject: [PATCH 37/46] Use lowercase user directories and
+ development/{projects,sandbox}
+
+---
+ bin/omarchy-agent                   | 2 +-
+ bin/omarchy-provision-user          | 8 ++++----
+ bin/omarchy-transcode               | 2 +-
+ default/bash/init                   | 2 +-
+ install/user/mise-work.sh           | 6 +++---
+ test/shell.d/provision-user-test.sh | 4 ++--
+ 6 files changed, 12 insertions(+), 12 deletions(-)
+
+diff --git a/bin/omarchy-agent b/bin/omarchy-agent
+index 78289778f..bf9ea543e 100755
+--- a/bin/omarchy-agent
++++ b/bin/omarchy-agent
+@@ -58,7 +58,7 @@ done
+ 
+ # Agents refuse to remember trust for $HOME, so launches from the keybinding or
+ # menu start in the work directory instead of re-asking on every session.
+-[[ $PWD == "$HOME" && -d $HOME/Work ]] && cd "$HOME/Work"
++[[ $PWD == "$HOME" && -d $HOME/development/projects ]] && cd "$HOME/development/projects"
+ 
+ # --agent launches a given agent instead of the default: the panel's terminal
+ # button on each subscription opens the harness made for it, Codex for OpenAI.
+diff --git a/bin/omarchy-provision-user b/bin/omarchy-provision-user
+index 4cf1cf0bb..11a23967c 100755
+--- a/bin/omarchy-provision-user
++++ b/bin/omarchy-provision-user
+@@ -92,22 +92,22 @@ fi
+ # into each harness that reads its own global instructions file.
+ "$OMARCHY_PATH/bin/omarchy-agent-instructions" >/dev/null || true
+ 
+-mkdir -p ~/Downloads ~/Pictures ~/Videos ~/.config/gtk-3.0
++mkdir -p ~/documents ~/downloads ~/media/music ~/media/pictures ~/media/videos ~/development/projects ~/development/sandbox ~/.config/gtk-3.0
+ xdg-user-dirs-update --set TEMPLATES "$HOME"
+ xdg-user-dirs-update --set PUBLICSHARE "$HOME"
+ xdg-user-dirs-update --set DESKTOP "$HOME"
+ # Name the rest now, so a first login in another language does not create
+ # translated folders beside the English ones Omarchy made and bookmarked. A
+ # folder the user already named, in any language, stays theirs.
+-for dir in DOWNLOAD:Downloads PICTURES:Pictures VIDEOS:Videos DOCUMENTS:Documents MUSIC:Music; do
++for dir in DOWNLOAD:downloads PICTURES:media/pictures VIDEOS:media/videos DOCUMENTS:documents MUSIC:media/music PROJECTS:development/projects; do
+   # Created too: xdg-user-dirs resets a named folder that does not exist.
+   grep -q "^XDG_${dir%%:*}_DIR=" "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" 2>/dev/null ||
+     { mkdir -p "$HOME/${dir#*:}" && xdg-user-dirs-update --set "${dir%%:*}" "$HOME/${dir#*:}"; }
+ done
+ rmdir ~/Templates ~/Public ~/Desktop 2>/dev/null || true
+ touch ~/.config/gtk-3.0/bookmarks
+-for dir in Downloads Projects Pictures Videos; do
+-  bookmark="file://$HOME/$dir $dir"
++for entry in "development:Development" "media:Media"; do
++  bookmark="file://$HOME/${entry%%:*} ${entry#*:}"
+   grep -qxF "$bookmark" ~/.config/gtk-3.0/bookmarks || echo "$bookmark" >>~/.config/gtk-3.0/bookmarks
+ done
+ 
+diff --git a/bin/omarchy-transcode b/bin/omarchy-transcode
+index bf58cb597..99dd9cb2a 100755
+--- a/bin/omarchy-transcode
++++ b/bin/omarchy-transcode
+@@ -163,7 +163,7 @@ main() {
+   input="${positional[0]:-}"
+   format="${positional[1]:-}"
+   resolution="${positional[2]:-}"
+-  search_path="${search_path:-$HOME/Pictures:$HOME/Videos}"
++  search_path="${search_path:-${XDG_PICTURES_DIR:-$HOME/media/pictures}:${XDG_VIDEOS_DIR:-$HOME/media/videos}}"
+ 
+   if [[ -z $input ]]; then
+     input=$(omarchy-menu-file "$(omarchy-i18n transcode.pickInput)" "$search_path" "jpg jpeg png webp gif heic avif mp4 mov m4v mkv webm avi")
+diff --git a/default/bash/init b/default/bash/init
+index 20ac6df78..b2d7932d9 100644
+--- a/default/bash/init
++++ b/default/bash/init
+@@ -59,7 +59,7 @@ unset -f _omarchy_source_cached_init
+ if command -v try &> /dev/null; then
+   try() {
+     unset -f try
+-    eval "$(SHELL=/bin/bash command try init ~/Work/tries)"
++    eval "$(SHELL=/bin/bash command try init ~/development/sandbox/tries)"
+     try "$@"
+   }
+ fi
+diff --git a/install/user/mise-work.sh b/install/user/mise-work.sh
+index 36fe72e37..67fd199c5 100644
+--- a/install/user/mise-work.sh
++++ b/install/user/mise-work.sh
+@@ -1,3 +1,3 @@
+-# Setup default work directory (and tries)
+-mkdir -p "$HOME/Work"
+-mkdir -p "$HOME/Work/tries"
++# Setup default sandbox directory (and tries)
++mkdir -p "$HOME/development/sandbox"
++mkdir -p "$HOME/development/sandbox/tries"
+diff --git a/test/shell.d/provision-user-test.sh b/test/shell.d/provision-user-test.sh
+index 165efbc8f..90c118801 100755
+--- a/test/shell.d/provision-user-test.sh
++++ b/test/shell.d/provision-user-test.sh
+@@ -103,11 +103,11 @@ for skill in "$ROOT"/default/agents/skills/*/SKILL.md; do
+ done
+ pass "every Omarchy skill's description fits the Agent Skills limit"
+ 
+-for dir in DOWNLOAD:Downloads PICTURES:Pictures VIDEOS:Videos DOCUMENTS:Documents MUSIC:Music; do
++for dir in DOWNLOAD:downloads PICTURES:media/pictures VIDEOS:media/videos DOCUMENTS:documents MUSIC:media/music PROJECTS:development/projects; do
+   grep -qxF "xdg-user-dirs-update --set ${dir%%:*} $test_tmp/home/${dir#*:}" "$TEST_COMMAND_LOG" ||
+     fail "provisioning names the ${dir%%:*} folder in English" "$(cat "$TEST_COMMAND_LOG")"
+ done
+-for dir in Downloads Pictures Videos Documents Music; do
++for dir in downloads media/pictures media/videos documents media/music development/projects development/sandbox; do
+   [[ -d $test_tmp/home/$dir ]] || fail "provisioning creates the $dir folder it names"
+ done
+ pass "provisioning names the user folders in English before a first login in another language"
+-- 
+2.56.1
+

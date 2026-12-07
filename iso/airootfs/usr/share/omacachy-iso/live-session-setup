@@ -1,0 +1,33 @@
+#!/bin/bash
+# Set up the Omarchy desktop for the live ISO's liveuser. Runs inside the image
+# while mkarchiso installs packages (96-omacachy-live-session.hook), so the live
+# session boots ready instead of provisioning on every boot.
+
+set -euo pipefail
+
+user=liveuser
+home_dir=/home/$user
+
+getent passwd "$user" >/dev/null || { echo "live-session-setup: $user missing from /etc/passwd" >&2; exit 1; }
+
+install -d -m 0700 -o "$user" -g "$user" "$home_dir"
+cp -rn /etc/skel/. "$home_dir/"
+chown -R "$user:$user" "$home_dir"
+
+/usr/bin/omacachy-apply-desktop --user "$user"
+runuser -u "$user" -- env HOME="$home_dir" /usr/bin/omacachy-setup-fish
+
+# Open the installer as soon as the session starts; the launcher and the
+# "Install Omacachy" app entry reopen it after it's closed.
+autostart=$home_dir/.config/hypr/autostart.lua
+if ! grep -q omacachy-install "$autostart" 2>/dev/null; then
+  printf '\n-- Live ISO: start the installer.\no.launch_on_start("omacachy-install")\no.launch_on_start("omacachy-live-quiet-welcome")\n' >>"$autostart"
+  chown "$user:$user" "$autostart"
+fi
+
+# liveuser has no password, so an idle lock would strand the session (and hide
+# a running install) behind a prompt nothing can answer. Start in Omarchy's
+# Stay Awake mode: no idle lock, screensaver or display blanking.
+runuser -u "$user" -- install -D -m 644 /dev/null "$home_dir/.local/state/omarchy/indicators/stay-awake"
+
+rm -rf /usr/share/omacachy-iso

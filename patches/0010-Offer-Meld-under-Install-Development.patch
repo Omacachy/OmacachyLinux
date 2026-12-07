@@ -1,0 +1,41 @@
+From d1ab2fc5fa8b44830d50e95eec6295fc577d459f Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 16:03:26 +0900
+Subject: [PATCH 10/46] Offer Meld under Install > Development
+
+omacachy removes the Meld that CachyOS's default install brings, and
+offers it here instead, installed and opened on first pick.
+---
+ default/i18n/en/menu.json          | 3 +++
+ default/omarchy/omarchy-menu.jsonc | 1 +
+ 2 files changed, 4 insertions(+)
+
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index a2e53bac1..d74743ffb 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -900,6 +900,9 @@
+   "install.development.docker-dbs": {
+     "label": "Docker DB"
+   },
++  "install.development.meld": {
++    "label": "Meld"
++  },
+   "install.development.javascript": {
+     "label": "JavaScript"
+   },
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 8ed8f1436..241ff4d30 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -332,6 +332,7 @@
+   "install.development.rails": {"icon":"󰫏","label":"Ruby on Rails","disabled":"[[ -d $HOME/.local/share/mise/installs/ruby ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-dev-env ruby'"},
+   "install.development.docker": {"icon":"","label":"Docker","disabled":"omarchy-cmd-present docker","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker"},
+   "install.development.docker-dbs": {"icon":"","label":"Docker DB","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-docker-dbs"},
++  "install.development.meld": {"icon":"󰦒","label":"Meld","disabled":"omarchy-pkg-present meld","action":"omarchy-install-and-launch Meld meld org.gnome.Meld"},
+   "install.development.javascript": {"icon":"","label":"JavaScript"},
+   "install.development.go": {"icon":"","label":"Go","disabled":"[[ -d $HOME/.local/share/mise/installs/go ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-dev-env go'"},
+   "install.development.php": {"icon":"","label":"PHP"},
+-- 
+2.56.1
+

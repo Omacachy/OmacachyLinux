@@ -1,0 +1,44 @@
+#!/bin/sh
+# Put [omacachy] ahead of every other repository in pacman.conf (default
+# /etc/pacman.conf). pacman takes a package from the first repository that has
+# it, and [omacachy] carries a few packages in place of CachyOS's (Omarchy's
+# Hyprland build, matched to the pinned Omarchy config: see
+# profiles/curated-stack.tsv in the omacachy project). Its own packages have
+# names no other repository uses, so going first changes nothing else.
+#
+# Moves the section with its SigLevel and Server lines, leaves every other line
+# where it was, and keeps a copy of the old file. Does nothing when [omacachy]
+# is already first or absent. Refuses to replace a file pacman-conf can't parse.
+set -eu
+conf=${1:-/etc/pacman.conf}
+[ -f "$conf" ] || exit 0
+grep -q '^\[omacachy\]' "$conf" || exit 0
+first=$(sed -n 's/^\[\([^]]*\)\].*/\1/p' "$conf" | grep -vx options | head -1)
+[ "$first" = omacachy ] && exit 0
+
+new="$conf.omacachy-new"
+awk '
+  # Pass 1: collect the [omacachy] section (header to the next section header).
+  NR == FNR {
+    if ($0 ~ /^\[/) in_sec = ($0 ~ /^\[omacachy\]/)
+    if (in_sec && $0 !~ /^[[:space:]]*$/) section = section $0 "\n"
+    next
+  }
+  # Pass 2: print it before the first repository header, drop the original.
+  FNR == 1 { in_sec = 0 }
+  /^\[/ {
+    in_sec = ($0 ~ /^\[omacachy\]/)
+    if (!done && $0 !~ /^\[options\]/ && !in_sec) { printf "%s\n", section; done = 1 }
+  }
+  !in_sec { print }
+' "$conf" "$conf" >"$new"
+
+if ! pacman-conf -c "$new" -r omacachy >/dev/null 2>&1; then
+  rm -f "$new"
+  echo "omacachy-repo-first: the reordered $conf would not parse; left it alone" >&2
+  exit 1
+fi
+cp -p "$conf" "$conf.omacachy-reorder.bak"
+cat "$new" >"$conf"
+rm -f "$new"
+echo "omacachy-repo-first: [omacachy] now comes first in $conf (old file: $conf.omacachy-reorder.bak)"

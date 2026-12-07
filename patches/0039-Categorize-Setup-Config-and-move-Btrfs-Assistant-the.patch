@@ -1,0 +1,92 @@
+From 35e576f8967ef2368528923ed59a7d2bba3d41b4 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Tue, 24 Nov 2026 00:26:53 +0900
+Subject: [PATCH 39/46] Categorize Setup > Config and move Btrfs Assistant
+ there
+
+---
+ default/i18n/en/menu.json           | 18 +++++++++++++++---
+ default/omarchy/hidden-applications |  1 +
+ default/omarchy/omarchy-menu.jsonc  | 10 +++++++---
+ migrations/1795500000.sh            |  4 ++++
+ 4 files changed, 27 insertions(+), 6 deletions(-)
+ create mode 100644 migrations/1795500000.sh
+
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 4f3dacafe..2048dd880 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -609,15 +609,27 @@
+   "setup.git": {
+     "label": "Git"
+   },
+-  "setup.config.hyprland": {
++  "setup.config.desktop": {
++    "label": "Desktop"
++  },
++  "setup.config.desktop.hyprland": {
+     "label": "Hyprland"
+   },
+-  "setup.config.hyprsunset": {
++  "setup.config.desktop.hyprsunset": {
+     "label": "Hyprsunset"
+   },
+-  "setup.config.xcompose": {
++  "setup.config.input": {
++    "label": "Input"
++  },
++  "setup.config.input.xcompose": {
+     "label": "XCompose"
+   },
++  "setup.config.storage": {
++    "label": "Storage"
++  },
++  "setup.config.storage.btrfs-assistant": {
++    "label": "Btrfs Assistant"
++  },
+   "remove.factory-reset": {
+     "label": "Factory Reset"
+   },
+diff --git a/default/omarchy/hidden-applications b/default/omarchy/hidden-applications
+index 5b6d25c62..57ec6999c 100644
+--- a/default/omarchy/hidden-applications
++++ b/default/omarchy/hidden-applications
+@@ -3,3 +3,4 @@
+ cachyos-pi.desktop
+ org.cachyos.KernelManager.desktop
+ com.shellyorg.shelly.desktop
++btrfs-assistant.desktop
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index f67ecc5b8..e99c36e5f 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -222,9 +222,13 @@
+   "setup.security.ssh-agent": {"icon":"󰣀","label":"SSH Agent","when":"! systemctl --user -q is-enabled gcr-ssh-agent.socket","action":"omarchy-launch-floating-terminal-with-presentation omarchy-setup-security-ssh-agent"},
+   "setup.security.sudoless-docker": {"icon":"󰡨","label":"Sudoless Docker","when":"omarchy-cmd-present docker && omarchy-sudo-docker --configured","action":"omarchy-launch-floating-terminal-with-presentation omarchy-setup-security-sudoless-docker"},
+   "setup.security.passwordless-sudo": {"icon":"󰟵","label":"Passwordless Sudo","action":"omarchy-launch-floating-terminal-with-presentation omarchy-sudo-passwordless"},
+-  "setup.config.hyprland": {"icon":"","label":"Hyprland","action":"omarchy-launch-editor \"$HOME/.config/hypr/hyprland.lua\""},
+-  "setup.config.hyprsunset": {"icon":"","label":"Hyprsunset","action":"omarchy-launch-editor ~/.config/hypr/hyprsunset.conf && omarchy-restart-hyprsunset"},
+-  "setup.config.xcompose": {"icon":"󰞅","label":"XCompose","action":"omarchy-launch-editor ~/.XCompose && omarchy-restart-xcompose"},
++  "setup.config.desktop": {"icon":"","label":"Desktop"},
++  "setup.config.desktop.hyprland": {"icon":"","label":"Hyprland","action":"omarchy-launch-editor \"$HOME/.config/hypr/hyprland.lua\""},
++  "setup.config.desktop.hyprsunset": {"icon":"","label":"Hyprsunset","action":"omarchy-launch-editor ~/.config/hypr/hyprsunset.conf && omarchy-restart-hyprsunset"},
++  "setup.config.input": {"icon":"","label":"Input"},
++  "setup.config.input.xcompose": {"icon":"󰞅","label":"XCompose","action":"omarchy-launch-editor ~/.XCompose && omarchy-restart-xcompose"},
++  "setup.config.storage": {"icon":"󰋊","label":"Storage"},
++  "setup.config.storage.btrfs-assistant": {"icon":"󰋊","label":"Btrfs Assistant","when":"omarchy-cmd-present btrfs-assistant","action":"setsid uwsm-app -- btrfs-assistant"},
+   "setup.keyboard": {"icon":"","label":"Keyboard"},
+   "setup.keyboard.keybindings": {"icon":"","label":"Keybindings","when":"[[ -f ~/.config/hypr/bindings.lua ]]","action":"omarchy-launch-editor \"$HOME/.config/hypr/bindings.lua\""},
+   "setup.keyboard.inputs": {"icon":"","label":"Keyboard Inputs","action":"omarchy-setup-keyboard"},
+diff --git a/migrations/1795500000.sh b/migrations/1795500000.sh
+new file mode 100644
+index 000000000..b283d3120
+--- /dev/null
++++ b/migrations/1795500000.sh
+@@ -0,0 +1,4 @@
++echo "Keep Btrfs Assistant out of the App Grid"
++
++# It opens from Setup > Config > Storage instead.
++omarchy-refresh-applications
+-- 
+2.56.1
+

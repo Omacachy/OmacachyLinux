@@ -1,0 +1,94 @@
+#!/bin/bash
+# Audit the package prune manifest against an Omarchy checkout.
+#
+# Usage: tools/prune-audit [omarchy-dir] [manifest]
+#   omarchy-dir  default: ./omarchy
+#   manifest     default: ./profiles/omarchy-packages.tsv
+#
+# Prints a Markdown report to stdout. It exits 1 when the manifest and
+# omarchy-base.packages disagree, so a rebase onto a new Omarchy tag fails
+# loudly instead of silently installing a new upstream package.
+
+set -euo pipefail
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+omarchy=${1:-$root/omarchy}
+manifest=${2:-$root/profiles/omarchy-packages.tsv}
+base_list="$omarchy/install/omarchy-base.packages"
+
+command -v rg >/dev/null || { echo "prune-audit needs ripgrep (rg)" >&2; exit 2; }
+[[ -r $base_list ]] || { echo "Not an Omarchy checkout: $omarchy" >&2; exit 2; }
+[[ -r $manifest ]] || { echo "Manifest not found: $manifest" >&2; exit 2; }
+
+names() { sed -e 's/[[:space:]]*#.*$//' -e '/^[[:space:]]*$/d' "$1"; }
+rows() { grep -v '^#' "$manifest" | grep -v '^[[:space:]]*$'; }
+# Tab is whitespace to read, so empty columns would collapse; split on US instead.
+fields() { rows | tr '\t' $'\x1f'; }
+
+# Runtime code: everything that ships and can call a binary. Package lists and
+# the preinstall add/remove scripts are bookkeeping, not callers.
+runtime_globs=(
+  --glob '!install/*.packages'
+  --glob '!bin/omarchy-install-preinstalls'
+  --glob '!bin/omarchy-remove-preinstalls'
+  --glob '!default/i18n/**'
+)
+runtime_paths=(bin config default shell applications install etc)
+
+status=0
+
+echo "# Prune audit"
+echo
+echo "Omarchy: \`$omarchy\` (version $(cat "$omarchy/version" 2>/dev/null || echo unknown))"
+echo
+
+# 1. Coverage: every upstream package must be classified, and only those.
+upstream=$(names "$base_list" | sort -u)
+classified=$(rows | cut -f1 | sort -u)
+unclassified=$(comm -23 <(echo "$upstream") <(echo "$classified"))
+stale=$(comm -13 <(echo "$upstream") <(echo "$classified"))
+
+echo "## Coverage"
+echo
+if [[ -z $unclassified && -z $stale ]]; then
+  echo "All $(echo "$upstream" | wc -l) upstream packages are classified."
+else
+  status=1
+  [[ -z $unclassified ]] || { echo "**Unclassified upstream packages:** $(echo $unclassified)"; echo; }
+  [[ -z $stale ]] || echo "**In the manifest but no longer upstream:** $(echo $stale)"
+fi
+echo
+
+# 2. Tier totals.
+echo "## Tiers"
+echo
+echo "| Tier | Count |"
+echo "|------|-------|"
+rows | cut -f2 | sort | uniq -c | sort -rn | awk '{ printf "| %s | %s |\n", $2, $1 }'
+echo
+
+# 3. Callers of every package we are not installing by default.
+echo "## Callers of pruned packages"
+echo
+echo "Runtime callers are what breaks (or must become a stub). Migrations matter because a future \`omarchy update\` can reinstall a package."
+echo
+echo "| Package | Tier | Runtime files | Migrations | Where |"
+echo "|---------|------|---------------|------------|-------|"
+
+while IFS=$'\x1f' read -r pkg tier pattern _note; do
+  [[ $tier == "core" || $tier == "cachy" ]] && continue
+  regex=${pattern:-"(^|[^[:alnum:]_.-])${pkg//./\\.}([^[:alnum:]_.-]|$)"}
+
+  mapfile -t hits < <(cd "$omarchy" && rg -l -e "$regex" "${runtime_globs[@]}" "${runtime_paths[@]}" 2>/dev/null | sort)
+  mig=$(cd "$omarchy" && rg -l -e "$regex" migrations 2>/dev/null | wc -l || true)
+
+  where=""
+  if (( ${#hits[@]} )); then
+    where=$(printf '%s\n' "${hits[@]}" | head -4 | sed 's/.*/`&`/' | paste -sd ' ' -)
+    (( ${#hits[@]} > 4 )) && where+=" +$(( ${#hits[@]} - 4 ))"
+  fi
+
+  echo "| $pkg | $tier | ${#hits[@]} | $mig | $where |"
+done < <(fields)
+
+exit $status

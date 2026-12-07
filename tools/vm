@@ -1,0 +1,345 @@
+#!/usr/bin/env python3
+"""Control the Omacachy test VM on Proxmox.
+
+Usage:
+  tools/vm install [--offline] [--answers FILE] [ISO_PATH]
+                              upload ISO if needed, attach to ide2, boot from it;
+                              --offline sets link_down=1 on net0, --answers passes
+                              FILE through QEMU fw_cfg (opt/omacachy/answers)
+  tools/vm run                boot the installed disk (network on, ISO detached)
+  tools/vm stop               power the VM off
+  tools/vm status             is it running?
+  tools/vm screenshot FILE    save the screen as PNG
+  tools/vm key KEY...         press keys, e.g. ret, tab, ctrl-alt-t, super-ret
+  tools/vm type [--delay S] TEXT  type text (US layout); a Hyprland session
+                              drops keys unless each waits about 0.3 s
+  tools/vm click X Y [right]  click at screen pixel X,Y (1920x1080); "double" double-clicks
+  tools/vm snapshot NAME      save a ZFS snapshot (replaces existing snapshot of same name)
+  tools/vm restore NAME       roll back to a saved snapshot (VM must be stopped)
+  tools/vm snapshots          list saved snapshots
+  tools/vm ssh [CMD...]       ssh into the guest (port 22, user from vm/user)
+  tools/vm agent [--wait S]   is the guest agent answering? --wait keeps asking up to S seconds
+  tools/vm exec [--timeout S] CMD  run CMD with bash -c as root through the guest agent; prints
+                              its output and exits with its status (no network or login needed)
+
+Environment overrides:
+  OMACACHY_PVE_HOST, OMACACHY_PVE_USER, OMACACHY_PVE_KEY, OMACACHY_PVE_VMID,
+  OMACACHY_PVE_MAC, OMACACHY_PVE_BRIDGE, OMACACHY_PVE_STORAGE, OMACACHY_PVE_ISO_DIR,
+  OMACACHY_VM_IP
+"""
+import json
+import os
+import pathlib
+import shlex
+import subprocess
+import sys
+import tempfile
+import time
+
+root = pathlib.Path(__file__).resolve().parent.parent
+vm = root / "vm"
+
+
+def _load_env_local():
+    env_file = root / ".env.local"
+    if not env_file.is_file():
+        return
+    for raw in env_file.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        k, v = line.split("=", 1)
+        os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+_load_env_local()
+
+PVE_HOST = os.environ.get("OMACACHY_PVE_HOST", "")
+PVE_USER = os.environ.get("OMACACHY_PVE_USER", "agents")
+PVE_KEY = os.path.expanduser(os.environ.get("OMACACHY_PVE_KEY", ""))
+VMID = os.environ.get("OMACACHY_PVE_VMID", "")
+MAC = os.environ.get("OMACACHY_PVE_MAC", "")
+BRIDGE = os.environ.get("OMACACHY_PVE_BRIDGE", "vmbr0")
+STORAGE = os.environ.get("OMACACHY_PVE_STORAGE", "local")
+ISO_DIR = os.environ.get("OMACACHY_PVE_ISO_DIR", "/var/lib/vz/template/iso")
+VM_IP = os.environ.get("OMACACHY_VM_IP", "")
+
+SSH_OPTS = [
+    "-i", PVE_KEY,
+    "-o", "IdentitiesOnly=yes",
+    "-o", "BatchMode=yes",
+    "-o", "StrictHostKeyChecking=no",
+    "-o", "UserKnownHostsFile=/dev/null",
+    "-o", "LogLevel=ERROR",
+]
+
+
+def die(msg):
+    sys.exit(f"tools/vm: {msg}")
+
+
+def pve_ssh(cmd, *, input_text=None, check=True, capture=True):
+    res = subprocess.run(
+        ["ssh", *SSH_OPTS, f"{PVE_USER}@{PVE_HOST}", cmd],
+        input=input_text,
+        text=True,
+        capture_output=capture,
+    )
+    if check and res.returncode != 0:
+        err = (res.stderr or res.stdout or "").strip()
+        die(f"ssh command failed ({res.returncode}): {cmd}\n{err}")
+    return res
+
+
+def pve_qm(*args, env=None, input_text=None, check=True, capture=True):
+    prefix = " ".join(f"{k}={shlex.quote(v)}" for k, v in (env or {}).items())
+    quoted = " ".join(shlex.quote(str(a)) for a in args)
+    cmd = f"sudo -n {prefix + ' ' if prefix else ''}qm {quoted}"
+    return pve_ssh(cmd, input_text=input_text, check=check, capture=capture)
+
+
+def running():
+    res = pve_qm("status", VMID, check=False)
+    return res.returncode == 0 and "status: running" in res.stdout
+
+
+def iso(override=None):
+    if override:
+        p = pathlib.Path(override)
+        if not p.is_file():
+            die(f"ISO not found: {p}")
+        return p
+    isos = sorted((root / "build" / "iso-out").glob("omacachy-*.iso")) + sorted(vm.glob("cachyos-*.iso"))
+    if not isos:
+        die("no ISO found in build/iso-out/ or vm/")
+    return isos[-1]
+
+
+def upload_iso(iso_path):
+    rsh = "ssh " + " ".join(shlex.quote(x) for x in SSH_OPTS)
+    res = subprocess.run(
+        [
+            "rsync", "-a", "--partial", "--rsync-path=sudo -n rsync",
+            "-e", rsh, str(iso_path), f"{PVE_USER}@{PVE_HOST}:{ISO_DIR}/{iso_path.name}",
+        ],
+        text=True,
+        capture_output=True,
+    )
+    if res.returncode != 0:
+        die(f"ISO upload failed: {res.stderr.strip()}")
+
+
+def upload_answers(answers_path):
+    p = pathlib.Path(answers_path).resolve()
+    if not p.is_file():
+        die(f"answers file not found: {p}")
+    remote = f"/var/tmp/omacachy-answers-{VMID}"
+    pve_ssh(f"cat > {shlex.quote(remote)} && chmod 644 {shlex.quote(remote)}", input_text=p.read_text())
+    return remote
+
+
+def nic_spec(offline=False):
+    base = f"virtio={MAC},bridge={BRIDGE}"
+    return f"{base},link_down=1" if offline else base
+
+
+def start(boot_iso, iso_override=None, offline=False, answers=None):
+    if running():
+        die("already running")
+    qemu_args = "-global VGA.xres=1920 -global VGA.yres=1080"
+    if boot_iso:
+        iso_path = iso(iso_override)
+        upload_iso(iso_path)
+        if answers:
+            remote_ans = upload_answers(answers)
+            qemu_args += f" -fw_cfg name=opt/omacachy/answers,file={remote_ans}"
+        pve_qm(
+            "set", VMID,
+            "--ide2", f"{STORAGE}:iso/{iso_path.name},media=cdrom",
+            "--boot", "order=ide2;virtio0",
+            "--net0", nic_spec(offline),
+            "--args", qemu_args,
+        )
+    else:
+        pve_qm(
+            "set", VMID,
+            "--ide2", "none,media=cdrom",
+            "--boot", "order=virtio0;ide2",
+            "--net0", nic_spec(False),
+            "--args", qemu_args,
+        )
+    pve_qm("start", VMID)
+    print(f"VM {VMID} started ({'ISO ' + iso_path.name if boot_iso else 'installed disk'}) on {PVE_HOST}")
+
+
+def hmp(commands, delay=0.0):
+    if delay > 0 and len(commands) > 1:
+        payload = "\n".join(commands) + "\n"
+        cmd = f"while IFS= read -r line; do printf '%s\\n' \"$line\"; sleep {delay:.3f}; done | sudo -n qm monitor {shlex.quote(VMID)}"
+        pve_ssh(cmd, input_text=payload)
+    else:
+        pve_qm("monitor", VMID, input_text="\n".join(commands) + "\n")
+
+
+def screenshot(out_path):
+    out = pathlib.Path(out_path).resolve()
+    remote_ppm = f"/tmp/omacachy-{VMID}.ppm"
+    q_ppm = shlex.quote(remote_ppm)
+    pve_ssh(
+        f"printf 'screendump %s\\ninfo version\\n' {q_ppm} | sudo -n qm monitor {shlex.quote(VMID)} >/dev/null 2>&1"
+        f" && sudo -n chmod 644 {q_ppm}"
+    )
+    with tempfile.NamedTemporaryFile(suffix=".ppm", delete=False) as tf:
+        ppm_path = pathlib.Path(tf.name)
+    try:
+        res = subprocess.run(
+            ["scp", "-q", *SSH_OPTS, f"{PVE_USER}@{PVE_HOST}:{remote_ppm}", str(ppm_path)],
+            capture_output=True,
+            text=True,
+        )
+        pve_ssh(f"sudo -n rm -f {q_ppm}", check=False)
+        if res.returncode != 0:
+            die(f"failed to fetch screendump: {res.stderr.strip()}")
+        subprocess.run(["magick", str(ppm_path), str(out)], check=True)
+    finally:
+        ppm_path.unlink(missing_ok=True)
+    print(out)
+
+
+def list_snapshots():
+    res = pve_qm("listsnapshot", VMID)
+    names = []
+    for line in res.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("`-> "):
+            name = line[4:].split()[0]
+            if name != "current":
+                names.append(name)
+    return names
+
+
+def agent_up():
+    res = pve_qm("agent", VMID, "ping", check=False)
+    return res.returncode == 0
+
+
+def guest_exec(command, timeout):
+    res = pve_qm("guest", "exec", VMID, "--timeout", str(int(timeout)), "--", "/bin/bash", "-c", command, check=False)
+    if res.returncode != 0 and not res.stdout.strip().startswith("{"):
+        die(f"guest exec failed: {(res.stderr or res.stdout).strip()}")
+    try:
+        st = json.loads(res.stdout)
+    except json.JSONDecodeError:
+        die(f"unexpected guest exec output: {res.stdout}")
+    if "out-data" in st and st["out-data"]:
+        sys.stdout.write(st["out-data"])
+    if "err-data" in st and st["err-data"]:
+        sys.stderr.write(st["err-data"])
+    if st.get("exited"):
+        return st.get("exitcode", 128 + st.get("signal", 0))
+    die(f"exec: no exit after {timeout}s: {command}")
+
+
+# Characters to QEMU key names (US layout).
+SHIFTED = {'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', '&': '7', '*': '8', '(': '9', ')': '0',
+           '_': 'minus', '+': 'equal', '{': 'bracket_left', '}': 'bracket_right', '|': 'backslash',
+           ':': 'semicolon', '"': 'apostrophe', '<': 'comma', '>': 'dot', '?': 'slash', '~': 'grave_accent'}
+PLAIN = {' ': 'spc', '-': 'minus', '=': 'equal', '[': 'bracket_left', ']': 'bracket_right', '\\': 'backslash',
+         ';': 'semicolon', "'": 'apostrophe', ',': 'comma', '.': 'dot', '/': 'slash', '`': 'grave_accent',
+         '\n': 'ret', '\t': 'tab'}
+
+
+def keys_for(ch):
+    if ch.isalpha():
+        return (["shift"] if ch.isupper() else []) + [ch.lower()]
+    if ch.isdigit():
+        return [ch]
+    if ch in PLAIN:
+        return [PLAIN[ch]]
+    if ch in SHIFTED:
+        return ["shift", SHIFTED[ch]]
+    die(f"can't type {ch!r}")
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return
+    cmd, args = argv[0], argv[1:]
+    if cmd == "install":
+        offline, answers = False, None
+        while args and args[0].startswith("--"):
+            if args[0] == "--offline":
+                offline, args = True, args[1:]
+            elif args[0] == "--answers" and len(args) > 1:
+                answers, args = args[1], args[2:]
+            else:
+                die(f"unknown install option {args[0]} (see --help)")
+        start(True, args[0] if args else None, offline, answers)
+    elif cmd == "run":
+        start(False)
+    elif cmd == "status":
+        print("running" if running() else "stopped")
+    elif cmd == "stop":
+        if running():
+            pve_qm("stop", VMID)
+        print("stopped")
+    elif cmd == "screenshot":
+        screenshot(args[0])
+    elif cmd == "key":
+        hmp([f"sendkey {k} 60" for k in args], delay=0.05)
+    elif cmd == "click":
+        x, y = int(args[0]), int(args[1])
+        btn = 2 if "right" in args[2:] else 1
+        hx, hy = x * 32767 // 1919, y * 32767 // 1079
+        cmds = [f"mouse_move {hx} {hy}"]
+        for _ in range(2 if "double" in args[2:] else 1):
+            cmds += [f"mouse_button {btn}", "mouse_button 0"]
+        hmp(cmds, delay=0.05)
+    elif cmd == "type":
+        delay = 0.05
+        if args[:1] == ["--delay"]:
+            delay, args = max(0.05, float(args[1])), args[2:]
+        cmds = [f"sendkey {'-'.join(keys_for(ch))} 60" for ch in " ".join(args)]
+        hmp(cmds, delay=delay)
+    elif cmd == "snapshot":
+        name = args[0]
+        if name in list_snapshots():
+            pve_qm("delsnapshot", VMID, name)
+        pve_qm("snapshot", VMID, name)
+        print(f"snapshot {name}: done")
+    elif cmd == "restore":
+        if running():
+            die("stop the VM first")
+        name = args[0]
+        pve_qm("rollback", VMID, name, env={"CONFIRM": VMID})
+        print(f"restore {name}: done")
+    elif cmd == "snapshots":
+        for name in list_snapshots():
+            print(name)
+    elif cmd == "agent":
+        wait = float(args[1]) if args[:1] == ["--wait"] else 0.0
+        deadline = time.monotonic() + wait
+        while not agent_up():
+            if time.monotonic() >= deadline:
+                die("the guest agent does not answer")
+            time.sleep(0.5)
+        print("up")
+    elif cmd == "exec":
+        timeout = 120.0
+        if args[:1] == ["--timeout"]:
+            timeout, args = float(args[1]), args[2:]
+        sys.stdout.flush()
+        sys.exit(guest_exec(" ".join(args), timeout))
+    elif cmd == "ssh":
+        user = (vm / "user").read_text().strip() if (vm / "user").exists() else os.environ.get("USER")
+        key = vm / "id_ed25519"
+        keyopt = ["-i", str(key)] if key.exists() else []
+        os.execvp("ssh", ["ssh", *keyopt, "-o", "StrictHostKeyChecking=no",
+                          "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR",
+                          f"{user}@{VM_IP}", *args])
+    else:
+        die(f"unknown command {cmd} (see --help)")
+
+
+main(sys.argv[1:])

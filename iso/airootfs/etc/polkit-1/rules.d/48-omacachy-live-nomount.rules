@@ -1,0 +1,12 @@
+/* Live ISO only: Omarchy's session runs udiskie --automount, which would
+ * mount the partitions Calamares creates while it formats them. Deny
+ * udisks mounts to liveuser; this sorts before 49-nopasswd_global.rules,
+ * which would otherwise allow them. Calamares runs as root and mounts
+ * directly, so it is unaffected.
+ */
+polkit.addRule(function(action, subject) {
+    if (subject.user == "liveuser" &&
+        action.id.indexOf("org.freedesktop.udisks2.filesystem-mount") == 0) {
+        return polkit.Result.NO;
+    }
+});

@@ -1,0 +1,23 @@
+# Build outputs and caches
+build/
+
+# Pinned upstream clones (managed by tools/sync-upstreams)
+omarchy/
+vendor/
+
+# Unused reference clones
+omarchy-on-cachyos/
+
+# Local VM test state, logs, screenshots, and SSH keys
+vm/
+
+# Local environment overrides (LAN servers, Proxmox VM settings)
+.env.local
+
+# Generated PKGBUILD (created by tools/make-omacachy-pkgbuild)
+packages/omacachy/PKGBUILD
+
+# Python bytecode and local agent metadata
+tools/__pycache__/
+*.pyc
+.claude/

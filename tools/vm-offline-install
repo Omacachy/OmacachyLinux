@@ -1,0 +1,237 @@
+#!/usr/bin/env python3
+"""Install an Omacachy offline ISO in QEMU with no network card, then check it.
+
+Boots the ISO with `tools/vm install --offline`, so the install cannot reach
+any mirror. The installer gets its answers through QEMU fw_cfg (testuser /
+12345678, Asia/Seoul, US keyboard, /dev/vda) and writes DONE as
+the last line of its log; the test follows the log through
+the guest agent the live system carries. The disk is saved as a
+snapshot, then booted with the network on, logged in through SDDM, and checked
+through the guest agent: the Calamares ISO's INSTALLED_CHECKS
+(tools/vm-iso-install) plus OFFLINE_CHECKS below.
+
+Examples:
+  tools/vm-offline-install
+  tools/vm-offline-install --iso build/iso-out/omacachy-offline-2026.11.25-x86_64.iso
+  tools/vm-offline-install --verify-only
+  tools/vm-offline-install --encrypt        (LUKS; the password is typed at the boot prompt)
+  tools/vm-offline-install --free-space     (a 64 GB disk with two partitions to keep)
+  tools/vm-offline-install --interactive     (boot it and leave the TUI to you, at VNC :5901)
+"""
+
+import argparse
+import importlib.machinery
+import importlib.util
+import os
+import pathlib
+import sys
+import tempfile
+import time
+
+root = pathlib.Path(__file__).resolve().parent.parent
+
+
+def load_iso_install():
+    loader = importlib.machinery.SourceFileLoader("vm_iso_install", str(root / "tools" / "vm-iso-install"))
+    spec = importlib.util.spec_from_loader("vm_iso_install", loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+iso_install = load_iso_install()
+log, run_vm, screenshot, ocr_words = iso_install.log, iso_install.run_vm, iso_install.screenshot, iso_install.ocr_words
+InstallerError = iso_install.InstallerError
+
+PASS = 'then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'
+
+# What only the offline installer does, checked on the installed system.
+OFFLINE_CHECKS = (
+    # chwd picked the VM's drivers from the ISO's driver repo, and the
+    # temporary repo config is gone.
+    "bash -c 'if pacman -Q qemu-guest-agent spice-vdagent vulkan-virtio"
+    " && [ ! -e /etc/omacachy-drivers.conf ] && ! pacman-conf --repo-list | grep -q drivers; " + PASS + "'",
+    # A machine-id of its own, Limine with entries for both kernels, the
+    # installation snapshot, and the log.
+    "bash -c 'm=$(cat /etc/machine-id); if [ ${#m} = 32 ] && [ -f /etc/cachyos/installation-snapshot ] && [ -f /var/log/omacachy-offline-install.log ]"
+    " && findmnt -no FSTYPE / | grep -qx btrfs && findmnt -no FSTYPE /boot | grep -qx vfat; " + PASS + "'",
+    # The black splash is selected and inside the initramfs, which the
+    # installer builds once, after chwd and the desktop setup.
+    "bash -c 'if plymouth-set-default-theme | grep -qx omacachy-black && echo {password} |"
+    " sudo -S -p \"\" bash -c \"lsinitcpio /boot/*/linux-cachyos/initramfs\" | grep -q omacachy-black.script; " + PASS + "'",
+    "bash -c 'if echo {password} | sudo -S -p \"\" grep -q linux-cachyos-lts /boot/limine.conf"
+    " && echo {password} | sudo -S -p \"\" grep -q \"^/+CachyOS\" /boot/limine.conf; " + PASS + "'",
+)
+
+
+# An encrypted install: / is the opened LUKS partition, and the initramfs
+# unlocks it.
+ENCRYPT_CHECKS = (
+    "bash -c 'if findmnt -no SOURCE / | grep -q /dev/mapper/omacachy-root && grep -q rd.luks.name= /proc/cmdline"
+    " && echo {password} | sudo -S -p \"\" bash -c \"lsinitcpio /boot/*/linux-cachyos/initramfs\" | grep -q systemd-cryptsetup; " + PASS + "'",
+    # One keyslot, the password's, argon2id: the installer's throwaway one is gone.
+    "bash -c 'd=$(echo {password} | sudo -S -p \"\" cryptsetup luksDump /dev/vda2);"
+    " if [ $(grep -c \"PBKDF:\" <<<\"$d\") = 1 ] && grep -q \"PBKDF: *argon2id\" <<<\"$d\"; " + PASS + "'",
+)
+
+# A free-space install: the two partitions that were there come first, and
+# Omacachy's EFI and root partitions follow them.
+FREE_SPACE_CHECKS = (
+    "bash -c 'if [ $(lsblk -nro NAME /dev/vda | grep -c vda[0-9]) = 4 ]"
+    " && findmnt -no SOURCE /boot | grep -qx /dev/vda3 && lsblk -no PARTLABEL /dev/vda | grep -qx \"Foreign data\"; " + PASS + "'",
+)
+
+# The free-space test disk: 64 GB, with an EFI partition and a data partition
+# as another system would have, each with random bytes at its start, which
+# the install must leave exactly as they are.
+FOREIGN_REGIONS = ((1 << 20, 16 << 20), (513 << 20, 64 << 20))
+
+
+def foreign_disk(disk: pathlib.Path) -> dict:
+    import hashlib
+    import subprocess
+    with open(disk, "wb") as f:
+        f.truncate(64 * 1024**3)
+    subprocess.run(["sfdisk", "-q", str(disk)], check=True, text=True, input=(
+        "label: gpt\n"
+        "start=1MiB, size=512MiB, type=uefi, name=\"Foreign EFI\"\n"
+        "size=20GiB, type=ebd0a0a2-b9e5-4433-87c0-68b6b72699c7, name=\"Foreign data\"\n"))
+    with open(disk, "r+b") as f:
+        for offset, size in FOREIGN_REGIONS:
+            f.seek(offset)
+            f.write(os.urandom(size))
+    return foreign_state(disk)
+
+
+def foreign_state(disk: pathlib.Path) -> dict:
+    import hashlib
+    import subprocess
+    dump = subprocess.run(["sfdisk", "-d", str(disk)], check=True, capture_output=True, text=True).stdout
+    parts = [line for line in dump.splitlines() if line.startswith(str(disk))][:2]
+    hashes = []
+    with open(disk, "rb") as f:
+        for offset, size in FOREIGN_REGIONS:
+            f.seek(offset)
+            hashes.append(hashlib.sha256(f.read(size)).hexdigest())
+    return {"partitions": parts, "hashes": hashes}
+
+
+def answers_file(args) -> pathlib.Path:
+    f = tempfile.NamedTemporaryFile("w", prefix="omacachy-answers-", suffix=".env", delete=False)
+    f.write(
+        f"disk=/dev/vda\nusername={args.user}\npassword={args.password}\n"
+        f"timezone={args.timezone}\nkeyboard=us\nlanguage=en\nhostname={args.hostname}\n"
+        f"encrypt={'yes' if args.encrypt else 'no'}\ninstall={'free' if args.free_space else 'full'}\n"
+    )
+    f.close()
+    return pathlib.Path(f.name)
+
+
+INSTALL_LOG = "/var/log/omacachy-offline-install.log"
+
+
+def wait_install(shot: pathlib.Path, timeout: int) -> None:
+    """Follow the installer's log in the live system through the guest agent:
+    each step as it starts, until its last line, DONE."""
+    deadline = time.monotonic() + timeout
+    iso_install.skip_boot_menus(root)
+    shown = 0
+    while time.monotonic() < deadline:
+        out = iso_install.guest(root, f"cat {INSTALL_LOG} 2>/dev/null").stdout.splitlines()
+        steps = [line for line in out if line.startswith(("==> [", "FAILED:")) or line == "DONE"]
+        for line in steps[shown:]:
+            log(f"    {line}")
+        shown = len(steps)
+        if "DONE" in steps:
+            return
+        if any(line.startswith("FAILED:") for line in steps):
+            screenshot(root, shot)
+            raise InstallerError(f"The installer failed. See {shot} and {INSTALL_LOG} in the live system")
+        time.sleep(0.5)
+    screenshot(root, shot)
+    raise InstallerError(f"No result after {timeout}s. See {shot}")
+
+
+def verify(shot: pathlib.Path, args) -> None:
+    checks = OFFLINE_CHECKS + (ENCRYPT_CHECKS if args.encrypt else ()) + (FREE_SPACE_CHECKS if args.free_space else ())
+    iso_install.verify_installed(root, shot, args.user, args.password, checks, unlock=args.encrypt)
+
+
+def newest_iso() -> pathlib.Path:
+    isos = sorted((root / "build" / "iso-out").glob("omacachy-offline-*.iso"), key=lambda p: p.stat().st_mtime)
+    if not isos:
+        raise InstallerError("No offline ISO in build/iso-out/: run sudo tools/build-iso --offline")
+    return isos[-1]
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(
+        description="Offline install of an Omacachy offline ISO in QEMU, then check it.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=__doc__.split("Examples:", 1)[1].join(["Examples:", ""]),
+    )
+    parser.add_argument("--iso", help="Offline ISO (default: newest build/iso-out/omacachy-offline-*.iso)")
+    parser.add_argument("--user", default="testuser")
+    parser.add_argument("--password", default="12345678")
+    parser.add_argument("--hostname", default="omacachy-vm")
+    parser.add_argument("--timezone", default="Asia/Seoul")
+    parser.add_argument("--snapshot", default="offline-installed", help="Snapshot saved after install")
+    parser.add_argument("--timeout", type=int, default=1800, help="Seconds to wait for the install")
+    parser.add_argument("--verify-only", action="store_true", help="Restore --snapshot, boot and check it")
+    parser.add_argument("--interactive", action="store_true", help="Boot offline without answers and stop")
+    parser.add_argument("--encrypt", action="store_true", help="Encrypted install; the password unlocks it at boot")
+    parser.add_argument("--free-space", action="store_true", help="Install into the free space of a disk with partitions to keep")
+    args = parser.parse_args(argv)
+    shot = root / "vm" / "offline-last.png"
+
+    if args.verify_only:
+        run_vm(root, "stop")
+        run_vm(root, "restore", args.snapshot)
+        run_vm(root, "run")
+        verify(shot, args)
+        log("==> Done.")
+        return 0
+
+    iso = pathlib.Path(args.iso) if args.iso else newest_iso()
+    log(f"==> Booting {iso.name} with no network card")
+    run_vm(root, "stop")
+    (root / "vm" / "disk.raw").unlink(missing_ok=True)
+    (root / "vm" / "OVMF_VARS.4m.fd").unlink(missing_ok=True)
+    if args.interactive:
+        run_vm(root, "install", "--offline", str(iso))
+        log("==> The installer is on VNC localhost:5901")
+        return 0
+
+    foreign = foreign_disk(root / "vm" / "disk.raw") if args.free_space else None
+    answers = answers_file(args)
+    try:
+        run_vm(root, "install", "--offline", "--answers", str(answers), str(iso))
+        log("==> Installing")
+        start = time.monotonic()
+        wait_install(shot, args.timeout)
+        log(f"==> Installed in {int(time.monotonic() - start)} s (boot included)")
+    finally:
+        answers.unlink(missing_ok=True)
+
+    run_vm(root, "stop")
+    if foreign:
+        if foreign_state(root / "vm" / "disk.raw") != foreign:
+            raise InstallerError("The partitions that were on the disk before changed")
+        log("==> The partitions that were on the disk are unchanged")
+    run_vm(root, "snapshot", args.snapshot)
+    log("==> Booting the installed disk (network on, for the hosted-repo check)")
+    run_vm(root, "run")
+    try:
+        verify(shot, args)
+    finally:
+        run_vm(root, "stop")
+    log("==> Done.")
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main(sys.argv[1:]))
+    except InstallerError as exc:
+        print(f"Error: {exc}", file=sys.stderr)
+        raise SystemExit(1)

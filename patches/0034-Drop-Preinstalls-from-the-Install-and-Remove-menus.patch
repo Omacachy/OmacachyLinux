@@ -1,0 +1,1285 @@
+From 54f091408e8b1352c9d9fd7f7b3a00d9b4abdf6c Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Mon, 23 Nov 2026 23:09:56 +0900
+Subject: [PATCH 34/46] Drop Preinstalls from the Install and Remove menus
+
+Restoring Omarchy's preinstalls would reinstall the apps omacachy leaves
+out (LibreOffice, Obsidian, Pinta and Omarchy's own apps), and removing
+them is close to a no-op here.
+---
+ default/i18n/ar/menu.json          | 6 ------
+ default/i18n/bg/menu.json          | 6 ------
+ default/i18n/bn/menu.json          | 6 ------
+ default/i18n/ca/menu.json          | 6 ------
+ default/i18n/cs/menu.json          | 6 ------
+ default/i18n/da/menu.json          | 6 ------
+ default/i18n/de/menu.json          | 6 ------
+ default/i18n/el/menu.json          | 6 ------
+ default/i18n/en/menu.json          | 6 ------
+ default/i18n/es-MX/menu.json       | 6 ------
+ default/i18n/et/menu.json          | 6 ------
+ default/i18n/fa/menu.json          | 6 ------
+ default/i18n/fi/menu.json          | 6 ------
+ default/i18n/fil/menu.json         | 6 ------
+ default/i18n/fr/menu.json          | 6 ------
+ default/i18n/ga/menu.json          | 6 ------
+ default/i18n/he/menu.json          | 6 ------
+ default/i18n/hi/menu.json          | 6 ------
+ default/i18n/hr/menu.json          | 6 ------
+ default/i18n/hu/menu.json          | 6 ------
+ default/i18n/id/menu.json          | 6 ------
+ default/i18n/is/menu.json          | 6 ------
+ default/i18n/it/menu.json          | 6 ------
+ default/i18n/ja/menu.json          | 6 ------
+ default/i18n/ko/menu.json          | 6 ------
+ default/i18n/lt/menu.json          | 6 ------
+ default/i18n/lv/menu.json          | 6 ------
+ default/i18n/ms/menu.json          | 6 ------
+ default/i18n/nl/menu.json          | 6 ------
+ default/i18n/no/menu.json          | 6 ------
+ default/i18n/pl/menu.json          | 6 ------
+ default/i18n/pt-BR/menu.json       | 6 ------
+ default/i18n/pt/menu.json          | 6 ------
+ default/i18n/ro/menu.json          | 6 ------
+ default/i18n/ru/menu.json          | 6 ------
+ default/i18n/si/menu.json          | 6 ------
+ default/i18n/sk/menu.json          | 6 ------
+ default/i18n/sl/menu.json          | 6 ------
+ default/i18n/sr/menu.json          | 6 ------
+ default/i18n/sv/menu.json          | 6 ------
+ default/i18n/sw/menu.json          | 6 ------
+ default/i18n/ta/menu.json          | 6 ------
+ default/i18n/th/menu.json          | 6 ------
+ default/i18n/tr/menu.json          | 6 ------
+ default/i18n/uk/menu.json          | 6 ------
+ default/i18n/ur/menu.json          | 6 ------
+ default/i18n/uz/menu.json          | 6 ------
+ default/i18n/vi/menu.json          | 6 ------
+ default/i18n/zh-CN/menu.json       | 6 ------
+ default/i18n/zh-TW/menu.json       | 6 ------
+ default/omarchy/omarchy-menu.jsonc | 2 --
+ 51 files changed, 302 deletions(-)
+
+diff --git a/default/i18n/ar/menu.json b/default/i18n/ar/menu.json
+index 57bea0f89..bc3b3c6e0 100644
+--- a/default/i18n/ar/menu.json
++++ b/default/i18n/ar/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "المثبتة مسبقًا"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "المثبتة مسبقًا"
+-  },
+   "remove.security": {
+     "label": "الأمان",
+     "title": "إزالة"
+diff --git a/default/i18n/bg/menu.json b/default/i18n/bg/menu.json
+index b63392280..5ec05229c 100644
+--- a/default/i18n/bg/menu.json
++++ b/default/i18n/bg/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Предварителни"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Предварителни"
+-  },
+   "remove.security": {
+     "label": "Сигурност",
+     "title": "Премахни"
+diff --git a/default/i18n/bn/menu.json b/default/i18n/bn/menu.json
+index 16eb23768..341dfb905 100644
+--- a/default/i18n/bn/menu.json
++++ b/default/i18n/bn/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "প্রিইনস্টল"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "প্রিইনস্টল"
+-  },
+   "remove.security": {
+     "label": "নিরাপত্তা",
+     "title": "সরান"
+diff --git a/default/i18n/ca/menu.json b/default/i18n/ca/menu.json
+index 0b617b31d..9e70f60b3 100644
+--- a/default/i18n/ca/menu.json
++++ b/default/i18n/ca/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Preinstal·lats"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Preinstal·lats"
+-  },
+   "remove.security": {
+     "label": "Seguretat",
+     "title": "Elimina"
+diff --git a/default/i18n/cs/menu.json b/default/i18n/cs/menu.json
+index 496d2cfcf..1edf38762 100644
+--- a/default/i18n/cs/menu.json
++++ b/default/i18n/cs/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Předinstalované"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Předinstalované"
+-  },
+   "remove.security": {
+     "label": "Zabezpečení",
+     "title": "Odebrat"
+diff --git a/default/i18n/da/menu.json b/default/i18n/da/menu.json
+index b80806c3c..fd0a988fd 100644
+--- a/default/i18n/da/menu.json
++++ b/default/i18n/da/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Forudinstallerede"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Forudinstallerede"
+-  },
+   "remove.security": {
+     "label": "Sikkerhed",
+     "title": "Fjern"
+diff --git a/default/i18n/de/menu.json b/default/i18n/de/menu.json
+index e0aa203c2..90915a722 100644
+--- a/default/i18n/de/menu.json
++++ b/default/i18n/de/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Vorinstallierte"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Vorinstallierte"
+-  },
+   "remove.security": {
+     "label": "Sicherheit",
+     "title": "Entfernen"
+diff --git a/default/i18n/el/menu.json b/default/i18n/el/menu.json
+index 4f907e91a..cc274431a 100644
+--- a/default/i18n/el/menu.json
++++ b/default/i18n/el/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Προεγκατεστημένα"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Προεγκατεστημένα"
+-  },
+   "remove.security": {
+     "label": "Ασφάλεια",
+     "title": "Αφαίρεση"
+diff --git a/default/i18n/en/menu.json b/default/i18n/en/menu.json
+index 5b831a760..e0adf355f 100644
+--- a/default/i18n/en/menu.json
++++ b/default/i18n/en/menu.json
+@@ -681,9 +681,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Preinstalls"
+-  },
+   "install.browser.chromium": {
+     "label": "Chromium"
+   },
+@@ -776,9 +773,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Preinstalls"
+-  },
+   "remove.security": {
+     "label": "Security",
+     "title": "Remove"
+diff --git a/default/i18n/es-MX/menu.json b/default/i18n/es-MX/menu.json
+index 254edfd7c..7cd722616 100644
+--- a/default/i18n/es-MX/menu.json
++++ b/default/i18n/es-MX/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Preinstalados"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Preinstalados"
+-  },
+   "remove.security": {
+     "label": "Seguridad",
+     "title": "Quitar"
+diff --git a/default/i18n/et/menu.json b/default/i18n/et/menu.json
+index 6ca028116..7bb8e5135 100644
+--- a/default/i18n/et/menu.json
++++ b/default/i18n/et/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Eelpaigaldatud"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Eelpaigaldatud"
+-  },
+   "remove.security": {
+     "label": "Turvalisus",
+     "title": "Eemalda"
+diff --git a/default/i18n/fa/menu.json b/default/i18n/fa/menu.json
+index 0ed2c7c38..505fd9473 100644
+--- a/default/i18n/fa/menu.json
++++ b/default/i18n/fa/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "پیش‌نصب‌ها"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "پیش‌نصب‌ها"
+-  },
+   "remove.security": {
+     "label": "امنیت",
+     "title": "حذف"
+diff --git a/default/i18n/fi/menu.json b/default/i18n/fi/menu.json
+index 3b41bc365..2622f6509 100644
+--- a/default/i18n/fi/menu.json
++++ b/default/i18n/fi/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Esiasennukset"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Esiasennukset"
+-  },
+   "remove.security": {
+     "label": "Turvallisuus",
+     "title": "Poista"
+diff --git a/default/i18n/fil/menu.json b/default/i18n/fil/menu.json
+index 23b25e843..4213265ef 100644
+--- a/default/i18n/fil/menu.json
++++ b/default/i18n/fil/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Mga Preinstall"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Mga Preinstall"
+-  },
+   "remove.security": {
+     "label": "Seguridad",
+     "title": "Alisin"
+diff --git a/default/i18n/fr/menu.json b/default/i18n/fr/menu.json
+index 0ce308370..997851c01 100644
+--- a/default/i18n/fr/menu.json
++++ b/default/i18n/fr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Préinstallés"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Préinstallés"
+-  },
+   "remove.security": {
+     "label": "Sécurité",
+     "title": "Supprimer"
+diff --git a/default/i18n/ga/menu.json b/default/i18n/ga/menu.json
+index 131c640b3..f9e002998 100644
+--- a/default/i18n/ga/menu.json
++++ b/default/i18n/ga/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Réamhshuiteálacha"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Réamhshuiteálacha"
+-  },
+   "remove.security": {
+     "label": "Slándáil",
+     "title": "Bain"
+diff --git a/default/i18n/he/menu.json b/default/i18n/he/menu.json
+index 920ba4d85..7c68a0345 100644
+--- a/default/i18n/he/menu.json
++++ b/default/i18n/he/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "התקנות מראש"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "התקנות מראש"
+-  },
+   "remove.security": {
+     "label": "אבטחה",
+     "title": "הסרה"
+diff --git a/default/i18n/hi/menu.json b/default/i18n/hi/menu.json
+index 59c437944..1eacf84aa 100644
+--- a/default/i18n/hi/menu.json
++++ b/default/i18n/hi/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "पूर्व-इंस्टॉल"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "पूर्व-इंस्टॉल"
+-  },
+   "remove.security": {
+     "label": "सुरक्षा",
+     "title": "हटाएं"
+diff --git a/default/i18n/hr/menu.json b/default/i18n/hr/menu.json
+index 9a06ffaaa..746a81664 100644
+--- a/default/i18n/hr/menu.json
++++ b/default/i18n/hr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Predinstalacije"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Predinstalacije"
+-  },
+   "remove.security": {
+     "label": "Sigurnost",
+     "title": "Ukloni"
+diff --git a/default/i18n/hu/menu.json b/default/i18n/hu/menu.json
+index ce02fef4f..2be98cf2f 100644
+--- a/default/i18n/hu/menu.json
++++ b/default/i18n/hu/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Előtelepítettek"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Előtelepítettek"
+-  },
+   "remove.security": {
+     "label": "Biztonság",
+     "title": "Eltávolítás"
+diff --git a/default/i18n/id/menu.json b/default/i18n/id/menu.json
+index 73b2e8f00..035f16ed5 100644
+--- a/default/i18n/id/menu.json
++++ b/default/i18n/id/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Pra-pasang"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Pra-pasang"
+-  },
+   "remove.security": {
+     "label": "Keamanan",
+     "title": "Hapus"
+diff --git a/default/i18n/is/menu.json b/default/i18n/is/menu.json
+index c78f110ec..4423c3371 100644
+--- a/default/i18n/is/menu.json
++++ b/default/i18n/is/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Foruppsett"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Foruppsett"
+-  },
+   "remove.security": {
+     "label": "Öryggi",
+     "title": "Fjarlægja"
+diff --git a/default/i18n/it/menu.json b/default/i18n/it/menu.json
+index fee3e5847..058d21d24 100644
+--- a/default/i18n/it/menu.json
++++ b/default/i18n/it/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Preinstallati"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Preinstallati"
+-  },
+   "remove.security": {
+     "label": "Sicurezza",
+     "title": "Rimuovi"
+diff --git a/default/i18n/ja/menu.json b/default/i18n/ja/menu.json
+index 00015cb81..c7f512111 100644
+--- a/default/i18n/ja/menu.json
++++ b/default/i18n/ja/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "プリインストール"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "プリインストール"
+-  },
+   "remove.security": {
+     "label": "セキュリティ",
+     "title": "削除"
+diff --git a/default/i18n/ko/menu.json b/default/i18n/ko/menu.json
+index ac1666d34..e124663ad 100644
+--- a/default/i18n/ko/menu.json
++++ b/default/i18n/ko/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "사전 설치"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "사전 설치"
+-  },
+   "remove.security": {
+     "label": "보안",
+     "title": "제거"
+diff --git a/default/i18n/lt/menu.json b/default/i18n/lt/menu.json
+index 9480b11db..f82475c0b 100644
+--- a/default/i18n/lt/menu.json
++++ b/default/i18n/lt/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Išankstiniai"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Išankstiniai"
+-  },
+   "remove.security": {
+     "label": "Sauga",
+     "title": "Pašalinti"
+diff --git a/default/i18n/lv/menu.json b/default/i18n/lv/menu.json
+index 8c8ff1df4..2934ed87e 100644
+--- a/default/i18n/lv/menu.json
++++ b/default/i18n/lv/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Iepriekš instalētie"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Iepriekš instalētie"
+-  },
+   "remove.security": {
+     "label": "Drošība",
+     "title": "Noņemt"
+diff --git a/default/i18n/ms/menu.json b/default/i18n/ms/menu.json
+index 63c824e63..6a73503b8 100644
+--- a/default/i18n/ms/menu.json
++++ b/default/i18n/ms/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Prapasang"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Prapasang"
+-  },
+   "remove.security": {
+     "label": "Keselamatan",
+     "title": "Buang"
+diff --git a/default/i18n/nl/menu.json b/default/i18n/nl/menu.json
+index 2553f7e7a..fd6063901 100644
+--- a/default/i18n/nl/menu.json
++++ b/default/i18n/nl/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Voorinstallaties"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Voorinstallaties"
+-  },
+   "remove.security": {
+     "label": "Beveiliging",
+     "title": "Verwijderen"
+diff --git a/default/i18n/no/menu.json b/default/i18n/no/menu.json
+index 0aa991c06..1c85cf6c6 100644
+--- a/default/i18n/no/menu.json
++++ b/default/i18n/no/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Forhåndsinstallerte"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Forhåndsinstallerte"
+-  },
+   "remove.security": {
+     "label": "Sikkerhet",
+     "title": "Fjern"
+diff --git a/default/i18n/pl/menu.json b/default/i18n/pl/menu.json
+index 7ab970bc8..02ee7361d 100644
+--- a/default/i18n/pl/menu.json
++++ b/default/i18n/pl/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Preinstalowane"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Preinstalowane"
+-  },
+   "remove.security": {
+     "label": "Bezpieczeństwo",
+     "title": "Usuń"
+diff --git a/default/i18n/pt-BR/menu.json b/default/i18n/pt-BR/menu.json
+index a57b9ab7c..b75844366 100644
+--- a/default/i18n/pt-BR/menu.json
++++ b/default/i18n/pt-BR/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Pré-instalados"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Pré-instalados"
+-  },
+   "remove.security": {
+     "label": "Segurança",
+     "title": "Remover"
+diff --git a/default/i18n/pt/menu.json b/default/i18n/pt/menu.json
+index 930325f77..82a101c11 100644
+--- a/default/i18n/pt/menu.json
++++ b/default/i18n/pt/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Pré-instaladas"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Pré-instaladas"
+-  },
+   "remove.security": {
+     "label": "Segurança",
+     "title": "Remover"
+diff --git a/default/i18n/ro/menu.json b/default/i18n/ro/menu.json
+index 50321f935..1e769c58f 100644
+--- a/default/i18n/ro/menu.json
++++ b/default/i18n/ro/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Preinstalate"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Preinstalate"
+-  },
+   "remove.security": {
+     "label": "Securitate",
+     "title": "Elimină"
+diff --git a/default/i18n/ru/menu.json b/default/i18n/ru/menu.json
+index 8bf5b2a48..5dbc821f8 100644
+--- a/default/i18n/ru/menu.json
++++ b/default/i18n/ru/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Предустановленные"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Предустановленные"
+-  },
+   "remove.security": {
+     "label": "Безопасность",
+     "title": "Удалить"
+diff --git a/default/i18n/si/menu.json b/default/i18n/si/menu.json
+index 4825f9f3f..fcb9a0c45 100644
+--- a/default/i18n/si/menu.json
++++ b/default/i18n/si/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "පෙර ස්ථාපිත"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "පෙර ස්ථාපිත"
+-  },
+   "remove.security": {
+     "label": "ආරක්ෂාව",
+     "title": "ඉවත් කරන්න"
+diff --git a/default/i18n/sk/menu.json b/default/i18n/sk/menu.json
+index cd3d1b427..c023d8247 100644
+--- a/default/i18n/sk/menu.json
++++ b/default/i18n/sk/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Predinštalované"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Predinštalované"
+-  },
+   "remove.security": {
+     "label": "Bezpečnosť",
+     "title": "Odstrániť"
+diff --git a/default/i18n/sl/menu.json b/default/i18n/sl/menu.json
+index e67623629..e94342089 100644
+--- a/default/i18n/sl/menu.json
++++ b/default/i18n/sl/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Prednameščeno"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Prednameščeno"
+-  },
+   "remove.security": {
+     "label": "Varnost",
+     "title": "Odstrani"
+diff --git a/default/i18n/sr/menu.json b/default/i18n/sr/menu.json
+index 7285f691f..1ef7b015e 100644
+--- a/default/i18n/sr/menu.json
++++ b/default/i18n/sr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Унапред инсталирано"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Унапред инсталирано"
+-  },
+   "remove.security": {
+     "label": "Безбедност",
+     "title": "Уклони"
+diff --git a/default/i18n/sv/menu.json b/default/i18n/sv/menu.json
+index 51a67393c..2fd5b4456 100644
+--- a/default/i18n/sv/menu.json
++++ b/default/i18n/sv/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Förinstaller"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Förinstaller"
+-  },
+   "remove.security": {
+     "label": "Säkerhet",
+     "title": "Ta bort"
+diff --git a/default/i18n/sw/menu.json b/default/i18n/sw/menu.json
+index fdfe3410d..23d3bceb6 100644
+--- a/default/i18n/sw/menu.json
++++ b/default/i18n/sw/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Zilizosakinishwa awali"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Zilizosakinishwa awali"
+-  },
+   "remove.security": {
+     "label": "Usalama",
+     "title": "Ondoa"
+diff --git a/default/i18n/ta/menu.json b/default/i18n/ta/menu.json
+index db45fb265..cb1c9290d 100644
+--- a/default/i18n/ta/menu.json
++++ b/default/i18n/ta/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "முன்நிறுவல்கள்"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "முன்நிறுவல்கள்"
+-  },
+   "remove.security": {
+     "label": "பாதுகாப்பு",
+     "title": "நீக்கு"
+diff --git a/default/i18n/th/menu.json b/default/i18n/th/menu.json
+index b06e804e9..105dd746f 100644
+--- a/default/i18n/th/menu.json
++++ b/default/i18n/th/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "แอปติดตั้งล่วงหน้า"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "แอปติดตั้งล่วงหน้า"
+-  },
+   "remove.security": {
+     "label": "ความปลอดภัย",
+     "title": "นำออก"
+diff --git a/default/i18n/tr/menu.json b/default/i18n/tr/menu.json
+index bf9f71344..da395cb33 100644
+--- a/default/i18n/tr/menu.json
++++ b/default/i18n/tr/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Önceden Kurulu"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Önceden Kurulu"
+-  },
+   "remove.security": {
+     "label": "Güvenlik",
+     "title": "Kaldır"
+diff --git a/default/i18n/uk/menu.json b/default/i18n/uk/menu.json
+index 294352a4c..4c483e758 100644
+--- a/default/i18n/uk/menu.json
++++ b/default/i18n/uk/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Попередньо встановлені"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Попередньо встановлені"
+-  },
+   "remove.security": {
+     "label": "Безпека",
+     "title": "Видалити"
+diff --git a/default/i18n/ur/menu.json b/default/i18n/ur/menu.json
+index 48b3adb6b..d5ea055cc 100644
+--- a/default/i18n/ur/menu.json
++++ b/default/i18n/ur/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "پہلے سے انسٹال"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "پہلے سے انسٹال"
+-  },
+   "remove.security": {
+     "label": "سیکیورٹی",
+     "title": "ہٹائیں"
+diff --git a/default/i18n/uz/menu.json b/default/i18n/uz/menu.json
+index 2ef899b2b..ef3349b05 100644
+--- a/default/i18n/uz/menu.json
++++ b/default/i18n/uz/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Oldindan oʻrnatilganlar"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Oldindan oʻrnatilganlar"
+-  },
+   "remove.security": {
+     "label": "Xavfsizlik",
+     "title": "Olib tashlash"
+diff --git a/default/i18n/vi/menu.json b/default/i18n/vi/menu.json
+index f0ca33a01..b8794281b 100644
+--- a/default/i18n/vi/menu.json
++++ b/default/i18n/vi/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "Cài sẵn"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "Cài sẵn"
+-  },
+   "remove.security": {
+     "label": "Bảo mật",
+     "title": "Gỡ bỏ"
+diff --git a/default/i18n/zh-CN/menu.json b/default/i18n/zh-CN/menu.json
+index 35fffa42f..dcf55456b 100644
+--- a/default/i18n/zh-CN/menu.json
++++ b/default/i18n/zh-CN/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "预装应用"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "预装应用"
+-  },
+   "remove.security": {
+     "label": "安全",
+     "title": "移除"
+diff --git a/default/i18n/zh-TW/menu.json b/default/i18n/zh-TW/menu.json
+index d3c133f45..f0b9804f2 100644
+--- a/default/i18n/zh-TW/menu.json
++++ b/default/i18n/zh-TW/menu.json
+@@ -556,9 +556,6 @@
+   "install.tui": {
+     "label": "TUI"
+   },
+-  "install.preinstalls": {
+-    "label": "預先安裝"
+-  },
+   "install.browser.chrome": {
+     "label": "Chrome"
+   },
+@@ -639,9 +636,6 @@
+   "remove.windows": {
+     "label": "Windows"
+   },
+-  "remove.preinstalls": {
+-    "label": "預先安裝"
+-  },
+   "remove.security": {
+     "label": "安全性",
+     "title": "移除"
+diff --git a/default/omarchy/omarchy-menu.jsonc b/default/omarchy/omarchy-menu.jsonc
+index 5023497ef..0437db895 100644
+--- a/default/omarchy/omarchy-menu.jsonc
++++ b/default/omarchy/omarchy-menu.jsonc
+@@ -270,7 +270,6 @@
+   "install.terminal": {"icon":"","label":"Terminal"},
+   "install.webapp": {"icon":"","label":"Web App","action":"omarchy-launch-floating-terminal-with-presentation omarchy-webapp-install"},
+   "install.tui": {"icon":"","label":"TUI","action":"omarchy-launch-floating-terminal-with-presentation omarchy-tui-install"},
+-  "install.preinstalls": {"icon":"󰏓","label":"Preinstalls","disabled":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-install-preinstalls"},
+   "install.browser.chromium": {"icon":"","label":"Chromium","disabled":"omarchy-pkg-present chromium","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chromium'"},
+   "install.browser.ungoogled-chromium": {"icon":"","label":"Ungoogled Chromium","when":"omarchy-hw-x86","disabled":"omarchy-pkg-present ungoogled-chromium-bin","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser ungoogled-chromium'"},
+   "install.browser.chrome": {"icon":"󰊯","label":"Chrome","disabled":"omarchy-pkg-present google-chrome","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-install-browser chrome'"},
+@@ -327,7 +326,6 @@
+   "remove.webapp": {"icon":"","label":"Web App","when":"grep -qE '^Exec=.*(omarchy-launch-webapp|omarchy-webapp-handler)' $HOME/.local/share/applications/*.desktop","action":"omarchy-webapp-remove"},
+   "remove.tui": {"icon":"","label":"TUI","when":"grep -qE '^Exec=.*(\\$TERMINAL|xdg-terminal-exec).*-e' $HOME/.local/share/applications/*.desktop","action":"omarchy-tui-remove"},
+   "remove.windows": {"icon":"󰍲","label":"Windows","when":"[[ -f $HOME/.local/share/applications/windows-vm.desktop ]]","action":"omarchy-launch-floating-terminal-with-presentation 'omarchy-windows-vm remove'"},
+-  "remove.preinstalls": {"icon":"󰏓","label":"Preinstalls","when":"[[ ! -f $HOME/.local/state/omarchy/preinstalls-removed ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-preinstalls"},
+   "remove.security": {"icon":"","label":"Security","title":"Remove"},
+   "remove.factory-reset": {"icon":"󰑓","label":"Factory Reset","when":"! omarchy-desktop-only && [[ $(findmnt -no FSTYPE /) == btrfs ]]","action":"omarchy-launch-floating-terminal-with-presentation omarchy-system-factory-reset"},
+   "remove.security.fingerprint": {"icon":"󰈷","label":"Fingerprint","when":"omarchy-pkg-present fprintd","action":"omarchy-launch-floating-terminal-with-presentation omarchy-remove-security-fingerprint"},
+-- 
+2.56.1
+
