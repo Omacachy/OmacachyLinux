@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="branding/omacachy-mockup-transparent-01.png" alt="Omacachy" width="360" />
+</p>
+
 # Omacachy
 
 Omarchy desktop on a CachyOS base.
