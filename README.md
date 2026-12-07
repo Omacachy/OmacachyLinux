@@ -96,3 +96,7 @@ Copy `.env.example` to `.env.local` (gitignored) to point `tools/publish-repo`, 
 - `iso/` and `iso-offline/`: Online (Calamares) and offline archiso overlays.
 - `tools/`: Build, upstream sync, rebase, publish, and VM test scripts.
 - `branding/`: Fastfetch logo template and SDDM/branding assets.
+
+## License
+
+This repository is distributed under the **GNU General Public License v3.0** ([LICENSE](LICENSE)) to cover CachyOS-derived ISO overlays and branding templates, while Omarchy-derived packages and patches retain their **MIT** license terms. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [`LICENSES/`](LICENSES/) for full upstream copyright notices and verbatim license texts.
