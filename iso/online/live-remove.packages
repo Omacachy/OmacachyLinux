@@ -1,4 +1,4 @@
-# Packages from vendor/cachyos-live-iso/archiso/packages_desktop.x86_64 that the
+# Packages from upstream/cachyos-live-iso/archiso/packages_desktop.x86_64 that the
 # Omacachy live ISO leaves out. tools/build-iso subtracts these, then adds the
 # Omacachy core set (profiles/omarchy-packages.tsv) so the live session runs the
 # same Hyprland desktop the installer puts on disk.

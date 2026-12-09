@@ -2,7 +2,7 @@
 # Audit the package prune manifest against an Omarchy checkout.
 #
 # Usage: tools/prune-audit [omarchy-dir] [manifest]
-#   omarchy-dir  default: ./omarchy
+#   omarchy-dir  default: ./upstream/omarchy
 #   manifest     default: ./profiles/omarchy-packages.tsv
 #
 # Prints a Markdown report to stdout. It exits 1 when the manifest and
@@ -12,7 +12,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-omarchy=${1:-$root/omarchy}
+omarchy=${1:-$root/upstream/omarchy}
 manifest=${2:-$root/profiles/omarchy-packages.tsv}
 base_list="$omarchy/install/omarchy-base.packages"
 

@@ -6,7 +6,7 @@
 #   --dry-run   Build and stage everything, print what would be uploaded, upload nothing
 #               (and record the plan: a publish uploads only what the last dry
 #               run planned, the build tools/vm-update-test checked)
-#   --iso       Also upload the newest build/iso-out/*.iso (with its .sha256) to iso/
+#   --iso       Also upload the newest artifacts/build/iso-out/*.iso (with its .sha256) to iso/
 #
 # The server keeps every package ever published; only the database moves on,
 # so a client can always roll back to a cached or published version.
@@ -37,8 +37,8 @@ fi
 target=${OMACACHY_PUBLISH_TARGET:-gh:Omacachy/OmacachyLinux@repo-x86_64}
 export GNUPGHOME=${OMACACHY_GNUPGHOME:-$HOME/.local/share/omacachy/signing-gnupg}
 signing_key=8A95FEECA87FA55935B3DA007F530C173158D6EB
-mirror=$root/build/published
-repo=$root/build/repo
+mirror=$root/artifacts/build/published
+repo=$root/artifacts/build/repo
 dry_run=0
 with_iso=0
 
@@ -61,8 +61,8 @@ gpg --batch --list-secret-keys "$signing_key" &>/dev/null ||
 hash_files() {
   (cd "$root" && find "$@" -type f ! -name '*.pkg.tar.zst*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
 }
-pinned=$(git -C "$root/omarchy" rev-parse --verify "$(<"$root/profiles/omarchy-pin")^{commit}")
-omarchy_inputs=$( { echo "$pinned"; hash_files patches profiles/omarchy-pin packages/omacachy-settings tools/make-omacachy-pkgbuild vendor/omarchy-pkgs/pkgbuilds/omarchy/PKGBUILD; } | sha256sum | cut -c1-16)
+pinned=$(git -C "$root/upstream/omarchy" rev-parse --verify "$(<"$root/profiles/omarchy-pin")^{commit}")
+omarchy_inputs=$( { echo "$pinned"; hash_files patches profiles/omarchy-pin packages/omacachy-settings tools/make-omacachy-pkgbuild upstream/omarchy-pkgs/pkgbuilds/omarchy/PKGBUILD; } | sha256sum | cut -c1-16)
 declare -A inputs=(
   [omacachy]=$omarchy_inputs
   [omacachy-settings]=$omarchy_inputs
@@ -142,7 +142,7 @@ declare -A curated
 while IFS=$'\t' read -r name ver rel digest file; do
   curated[$name]=$digest
   inputs[$name]=$digest
-done <"$root/build/curated/selected.tsv"
+done <"$root/artifacts/build/curated/selected.tsv"
 
 declare -A pkgrel_for status_for
 rebuild=0
@@ -184,7 +184,7 @@ for pkg in "$repo"/*.pkg.tar.zst; do
   fi
 done
 
-# build/repo/.published lists what build/repo holds once the server has it
+# artifacts/build/repo/.published lists what artifacts/build/repo holds once the server has it
 # too: tools/build-iso refuses to bundle anything else, since an ISO carrying
 # a version the server later publishes with other contents would never get it.
 mark_published() {
@@ -201,7 +201,7 @@ fi
 # exactly what the last dry run planned. The build is redone here and can
 # differ: on 2026-11-26 Omarchy published a hyprland rebuild between the dry
 # run and the publish, and it went out untested and broke every update.
-plan_file=$root/build/publish-plan.txt
+plan_file=$root/artifacts/build/publish-plan.txt
 plan=$(for pkg in "${new[@]}" "${relist[@]}"; do read -r name _ _ < <(split_name "$pkg"); printf '%s %s\n' "${pkg##*/}" "${inputs[$name]}"; done | sort)
 if (( dry_run )); then
   printf '%s\n' "$plan" >"$plan_file"
@@ -209,11 +209,11 @@ elif [[ ! -f $plan_file ]] || [[ $plan != "$(<"$plan_file")" ]]; then
   echo "What would be published:" >&2
   printf '    %s\n' "$plan" >&2
   [[ -f $plan_file ]] && { echo "What the last dry run planned:" >&2; sed 's/^/    /' "$plan_file" >&2; }
-  die "this is not what the last dry run planned: run tools/publish-repo --dry-run and tools/vm-update-test --repo build/publish-stage/x86_64 again"
+  die "this is not what the last dry run planned: run tools/publish-repo --dry-run and tools/vm-update-test --repo artifacts/build/publish-stage/x86_64 again"
 fi
 
 # --- Stage ---------------------------------------------------------------------
-stage=$root/build/publish-stage
+stage=$root/artifacts/build/publish-stage
 rm -rf "${stage:?}"
 mkdir -p "$stage/x86_64" "$stage/state"
 cp -a "$mirror/x86_64/." "$stage/x86_64/"
@@ -238,7 +238,7 @@ if (( dry_run )); then
   for pkg in "${new[@]}"; do printf '    x86_64/%s (+ .sig)\n' "${pkg##*/}"; done
   for pkg in "${relist[@]}"; do printf '    x86_64/%s listed again (already on the server)\n' "${pkg##*/}"; done
   printf '    x86_64/omacachy.db, omacachy.files (signed), state/inputs.tsv, omacachy.gpg\n'
-  (( with_iso )) && printf '    iso/%s\n' "$(ls -t "$root"/build/iso-out/omacachy-*.iso | head -1 | xargs -n1 basename)"
+  (( with_iso )) && printf '    iso/%s\n' "$(ls -t "$root"/artifacts/build/iso-out/omacachy-*.iso | head -1 | xargs -n1 basename)"
   exit 0
 fi
 
@@ -276,8 +276,8 @@ else
     "$stage/x86_64/" "$target/x86_64/"
   rsync -a "$stage/omacachy.gpg" "$target/omacachy.gpg"
   if (( with_iso )); then
-    iso=$(ls -t "$root"/build/iso-out/omacachy-*.iso 2>/dev/null | head -1)
-    [[ -n $iso ]] || die "no ISO in build/iso-out; run sudo tools/build-iso"
+    iso=$(ls -t "$root"/artifacts/build/iso-out/omacachy-*.iso 2>/dev/null | head -1)
+    [[ -n $iso ]] || die "no ISO in artifacts/build/iso-out; run sudo tools/build-iso"
     [[ ! -e $iso.unpublished ]] || die "${iso##*/} is a test ISO built from unpublished packages; rebuild it after this publish"
     (cd "${iso%/*}" && sha256sum "${iso##*/}" >"${iso##*/}.sha256")
     say "Uploading ${iso##*/}"

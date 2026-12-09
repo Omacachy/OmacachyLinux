@@ -4,10 +4,10 @@
 # Usage: tools/vm-bootstrap-test
 #
 # Restores snapshot "base" (clean CachyOS, No Desktop), boots it, installs
-# vm/id_ed25519 for SSH, grants testuser passwordless sudo for the duration,
-# copies build/repo, bootstrap.sh, profiles/ and the repo-order script in, runs
+# artifacts/vm/id_ed25519 for SSH, grants testuser passwordless sudo for the duration,
+# copies artifacts/build/repo, bootstrap.sh, profiles/ and the repo-order script in, runs
 # bootstrap.sh --yes, removes the grant and reboots into SDDM. The guest log
-# lands in vm/bootstrap.log. Destroys whatever state the VM was in.
+# lands in artifacts/logs/bootstrap.log. Destroys whatever state the VM was in.
 
 set -euo pipefail
 
@@ -15,12 +15,13 @@ root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$root"
 vm=tools/vm
 password=12345678
-ssh_opts=(-p 2222 -i vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
-scp_opts=(-q -P 2222 -i vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
+ssh_opts=(-p 2222 -i artifacts/vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
+scp_opts=(-q -P 2222 -i artifacts/vm/id_ed25519 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 say() { printf '\e[32m==>\e[0m %s\n' "$*"; }
 
-[[ -f build/repo/omacachy.db ]] || { echo "Build first: tools/build-packages" >&2; exit 1; }
-[[ -f vm/id_ed25519 ]] || ssh-keygen -q -t ed25519 -N '' -C omacachy-vm -f vm/id_ed25519
+mkdir -p artifacts/vm artifacts/logs
+[[ -f artifacts/build/repo/omacachy.db ]] || { echo "Build first: tools/build-packages" >&2; exit 1; }
+[[ -f artifacts/vm/id_ed25519 ]] || ssh-keygen -q -t ed25519 -N '' -C omacachy-vm -f artifacts/vm/id_ed25519
 
 say "Restoring the clean CachyOS snapshot"
 $vm stop >/dev/null
@@ -40,7 +41,7 @@ printf '#!/bin/sh\necho %s\n' "$password" >"$askpass"
 chmod 700 "$askpass"
 SSH_ASKPASS=$askpass SSH_ASKPASS_REQUIRE=force DISPLAY=${DISPLAY:-:0} setsid -w \
   ssh "${ssh_opts[@]}" -o PubkeyAuthentication=no testuser@127.0.0.1 \
-  'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' <vm/id_ed25519.pub
+  'mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys' <artifacts/vm/id_ed25519.pub
 
 guest() { ssh "${ssh_opts[@]}" testuser@127.0.0.1 bash -c "$(printf '%q' "$1")"; }
 
@@ -49,7 +50,7 @@ guest "echo $password | sudo -S -p '' sh -c 'echo \"testuser ALL=(ALL) NOPASSWD:
 
 say "Copying the build in"
 guest 'rm -rf ~/omacachy && mkdir -p ~/omacachy/build'
-scp "${scp_opts[@]}" -r build/repo testuser@127.0.0.1:omacachy/build/
+scp "${scp_opts[@]}" -r artifacts/build/repo testuser@127.0.0.1:omacachy/build/
 scp "${scp_opts[@]}" bootstrap.sh testuser@127.0.0.1:omacachy/
 scp "${scp_opts[@]}" -r profiles testuser@127.0.0.1:omacachy/
 guest 'mkdir -p ~/omacachy/packages/omacachy-keyring'
@@ -57,14 +58,14 @@ scp "${scp_opts[@]}" packages/omacachy-keyring/omacachy-repo-first testuser@127.
 
 say "Running bootstrap.sh"
 status=0
-guest 'cd ~/omacachy && ./bootstrap.sh --repo ~/omacachy/build/repo --yes' >vm/bootstrap.log 2>&1 || status=$?
-sed 's/\x1b\[[0-9;]*m//g' vm/bootstrap.log | grep -E '^==>|^Error' || true
+guest 'cd ~/omacachy && ./bootstrap.sh --repo ~/omacachy/build/repo --yes' >artifacts/logs/bootstrap.log 2>&1 || status=$?
+sed 's/\x1b\[[0-9;]*m//g' artifacts/logs/bootstrap.log | grep -E '^==>|^Error' || true
 
 say "Removing the sudo grant"
 guest 'sudo rm -f /etc/sudoers.d/99-omacachy-test'
 
 if (( status != 0 )); then
-  echo "bootstrap.sh failed (exit $status); see vm/bootstrap.log" >&2
+  echo "bootstrap.sh failed (exit $status); see artifacts/logs/bootstrap.log" >&2
   exit "$status"
 fi
 

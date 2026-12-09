@@ -11,7 +11,7 @@ sed -i -E 's/^HOOKS=.*/HOOKS=(base systemd autodetect microcode modconf block ke
   /etc/mkinitcpio.conf
 grep -qx 'HOOKS=(base systemd autodetect microcode modconf block keyboard sd-vconsole plymouth filesystems)' /etc/mkinitcpio.conf
 
-# bootloader-post-setup (vendor/cachyos-calamares/src/scripts) for Limine.
+# bootloader-post-setup (upstream/cachyos-calamares/src/scripts) for Limine.
 if [[ -e /etc/limine-snapper-sync.conf ]]; then
   sed -i 's/TARGET_OS_NAME=".*"/TARGET_OS_NAME="CachyOS"/' /etc/limine-snapper-sync.conf
   printf 'HOOKS+=(sd-btrfs-overlayfs)\n' >/etc/mkinitcpio.conf.d/10-limine-snapper-sync.conf

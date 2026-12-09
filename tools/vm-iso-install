@@ -7,7 +7,7 @@ Asia/Seoul, English US keyboard, Limine, Erase disk + Btrfs).
 
 Examples:
   tools/vm-iso-install
-  tools/vm-iso-install --iso build/iso-out/omacachy-2026.11.24-x86_64.iso
+  tools/vm-iso-install --iso artifacts/build/iso-out/omacachy-2026.11.24-x86_64.iso
   tools/vm-iso-install --user alice --password secret --no-reboot
   tools/vm-iso-install --verify-only
 
@@ -375,9 +375,9 @@ def finish_checks(root: pathlib.Path, checks: list[str], name: str, first: int =
 
 
 def find_newest_iso(root: pathlib.Path) -> pathlib.Path:
-    isos = sorted((root / "build" / "iso-out").glob("omacachy-*.iso"), key=lambda p: p.stat().st_mtime)
+    isos = sorted((root / "artifacts" / "build" / "iso-out").glob("omacachy-*.iso"), key=lambda p: p.stat().st_mtime)
     if not isos:
-        raise InstallerError("No ISO found in build/iso-out/; pass --iso PATH or run sudo tools/build-iso")
+        raise InstallerError("No ISO found in artifacts/build/iso-out/; pass --iso PATH or run sudo tools/build-iso")
     return isos[-1]
 
 
@@ -388,18 +388,18 @@ def main(argv: list[str]) -> int:
         epilog=(
             "Examples:\n"
             "  tools/vm-iso-install\n"
-            "  tools/vm-iso-install --iso build/iso-out/omacachy-2026.11.24-x86_64.iso\n"
+            "  tools/vm-iso-install --iso artifacts/build/iso-out/omacachy-2026.11.24-x86_64.iso\n"
             "  tools/vm-iso-install --user alice --password secret --no-reboot"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("--iso", help="Path to Omacachy ISO (default: newest in build/iso-out/)")
+    parser.add_argument("--iso", help="Path to Omacachy ISO (default: newest in artifacts/build/iso-out/)")
     parser.add_argument("--user", default="testuser", help="Username and full name (default: testuser)")
     parser.add_argument("--password", default="12345678", help="User and root password (default: 12345678)")
     parser.add_argument("--hostname", default="omacachy-vm", help="Computer name (default: omacachy-vm)")
     parser.add_argument("--locale", default="en_US.UTF-8", help="Numbers/dates locale (default: en_US.UTF-8)")
     parser.add_argument("--snapshot", default="iso-v2-installed", help="Snapshot name after install (empty disables)")
-    parser.add_argument("--keep-disk", action="store_true", help="Do not delete vm/disk.raw before booting")
+    parser.add_argument("--keep-disk", action="store_true", help="Do not delete artifacts/vm/disk.raw before booting")
     parser.add_argument("--attach", action="store_true", help="Attach to an already-open Calamares Welcome window")
     parser.add_argument("--no-reboot", action="store_true", help="Do not boot and check the installed disk after snapshotting")
     parser.add_argument(
@@ -416,7 +416,9 @@ def main(argv: list[str]) -> int:
         run_vm(root, "restore", args.snapshot)
         log(f"==> Booting snapshot {args.snapshot!r}")
         run_vm(root, "run")
-        verify_installed(root, root / "vm" / "iso-auto-last.png", args.user, args.password)
+        shot_dir = root / "artifacts" / "vm" / "screenshots"
+        shot_dir.mkdir(parents=True, exist_ok=True)
+        verify_installed(root, shot_dir / "iso-auto-last.png", args.user, args.password)
         log("==> Done.")
         return 0
 
@@ -427,8 +429,10 @@ def main(argv: list[str]) -> int:
     if not iso_path.is_file():
         sys.exit(f"Error: ISO not found: {iso_path}")
 
-    vm_dir = root / "vm"
-    shot = vm_dir / "iso-auto-last.png"
+    vm_dir = root / "artifacts" / "vm"
+    shot_dir = vm_dir / "screenshots"
+    shot_dir.mkdir(parents=True, exist_ok=True)
+    shot = shot_dir / "iso-auto-last.png"
 
     if not args.attach:
         log(f"==> Booting {iso_path.name} in QEMU")

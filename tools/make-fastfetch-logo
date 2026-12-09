@@ -21,7 +21,7 @@ import re
 import subprocess
 
 root = pathlib.Path(__file__).resolve().parent.parent
-icon = (root / "omarchy/icon.txt").read_text().rstrip("\n").split("\n")
+icon = (root / "upstream/omarchy/icon.txt").read_text().rstrip("\n").split("\n")
 W = max(len(l) for l in icon)
 H = len(icon)
 icon = [l.ljust(W) for l in icon]

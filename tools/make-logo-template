@@ -4,7 +4,7 @@ theme's {{ accent }}), a plus ({{ foreground }}) and CachyOS's mark (upper
 right, its own colours) on a transparent 640x640 canvas.
 
 Omarchy renders *.svg.tpl files from default/themed/ on every theme switch,
-so the logo follows the theme. Sources: omarchy/icon.txt (one rectangle per
+so the logo follows the theme. Sources: upstream/omarchy/icon.txt (one rectangle per
 block; a terminal cell is twice as tall as wide) and CachyOS's own SVG.
 """
 import argparse
@@ -18,8 +18,8 @@ ap.add_argument("--out", default="branding/fastfetch-logo.svg.tpl")
 args = ap.parse_args()
 
 root = pathlib.Path(__file__).resolve().parent.parent
-icon = (root / "omarchy/icon.txt").read_text().rstrip("\n").split("\n")
-cachy = (root / "vendor/cachyos-settings/usr/share/icons/cachyos.svg").read_text()
+icon = (root / "upstream/omarchy/icon.txt").read_text().rstrip("\n").split("\n")
+cachy = (root / "upstream/cachyos-settings/usr/share/icons/cachyos.svg").read_text()
 
 # Omarchy: merge each row's runs of blocks into rectangles (1 wide, 2 tall per cell).
 rects = []

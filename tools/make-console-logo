@@ -75,7 +75,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog="Examples:" + __doc__.split("Examples:")[1])
     parser.add_argument("--png", default=root / "packages/omacachy-settings/sddm-logo.png", type=pathlib.Path)
-    parser.add_argument("--out", default=root / "iso-offline/airootfs/usr/share/omacachy-offline", type=pathlib.Path)
+    parser.add_argument("--out", default=root / "iso/offline/airootfs/usr/share/omacachy-offline", type=pathlib.Path)
     parser.add_argument("--widths", default="120,96,72")
     parser.add_argument("--show", type=int, help="print the logo at this width instead of writing files")
     args = parser.parse_args()

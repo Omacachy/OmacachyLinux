@@ -10,20 +10,20 @@
 # Usage: tools/build-iso --offline [--stage-only] [--reuse-image] [--keep-work]
 #                                  [--unpublished] [--out DIR]
 #
-#   --stage-only   Stage the live profile in build/offline/iso-profile and exit
+#   --stage-only   Stage the live profile in artifacts/build/offline/iso-profile and exit
 #                  (needs an image from an earlier run)
-#   --reuse-image  Keep build/offline/rootfs/, its packed image and drivers/
+#   --reuse-image  Keep artifacts/build/offline/rootfs/, its packed image and drivers/
 #                  from the last run (packing the image again if it is missing)
 #                  and rebuild only the live system (installer changes)
-#   --keep-work    Keep build/offline/iso-work after building
+#   --keep-work    Keep artifacts/build/offline/iso-work after building
 #   --unpublished  Allow packages tools/publish-repo hasn't published (test ISO,
 #                  marked <iso>.unpublished)
-#   --out DIR      Output directory (default: build/iso-out)
+#   --out DIR      Output directory (default: artifacts/build/iso-out)
 #
 # Examples:
 #   sudo tools/build-iso --offline
 #   sudo tools/build-iso --offline --unpublished --reuse-image
-#   tools/vm-offline-install build/iso-out/omacachy-offline-2026.11.25-x86_64.iso
+#   tools/vm-offline-install artifacts/build/iso-out/omacachy-offline-2026.11.25-x86_64.iso
 
 set -euo pipefail
 
@@ -32,7 +32,7 @@ stage_only=0
 reuse_image=0
 keep_work=0
 unpublished=0
-out_dir="$root/build/iso-out"
+out_dir="$root/artifacts/build/iso-out"
 
 usage() { sed -n '2,25p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
@@ -54,33 +54,33 @@ die() { printf '\e[31mError:\e[0m %s\n' "$*" >&2; exit 1; }
 # shellcheck source=lib/iso-common.sh
 source "$root/tools/lib/iso-common.sh"
 
-vendor="$root/vendor/cachyos-live-iso/archiso"
-iso_src="$root/iso-offline"
-off="$root/build/offline"
+upstream="$root/upstream/cachyos-live-iso/archiso"
+iso_src="$root/iso/offline"
+off="$root/artifacts/build/offline"
 rootfs="$off/rootfs"
 drivers="$off/drivers"
 image="$off/rootfs.sfs"
 writer="$off/omarchy-image-write"
 profile_dir="$off/iso-profile"
 work_dir="$off/iso-work"
-gnupg_dir="$root/build/iso-gnupg"
+gnupg_dir="$root/artifacts/build/iso-gnupg"
 build_conf="$off/pacman-build.conf"
 
-[[ -f $root/build/repo/omacachy.db.sig ]] ||
-  die "build/repo is missing or unsigned: run tools/build-packages (with the signing key)"
-[[ -d $vendor ]] || die "vendor/cachyos-live-iso/archiso not found; run tools/sync-upstreams"
+[[ -f $root/artifacts/build/repo/omacachy.db.sig ]] ||
+  die "artifacts/build/repo is missing or unsigned: run tools/build-packages (with the signing key)"
+[[ -d $upstream ]] || die "upstream/cachyos-live-iso/archiso not found; run tools/sync-upstreams"
 if ! repo_is_published; then
-  ((unpublished)) || die "build/repo holds packages the hosted repo hasn't published: run tools/publish-repo first, or pass --unpublished for a test ISO"
-  say "Test ISO: build/repo is not what the hosted repo serves (--unpublished)"
+  ((unpublished)) || die "artifacts/build/repo holds packages the hosted repo hasn't published: run tools/publish-repo first, or pass --unpublished for a test ISO"
+  say "Test ISO: artifacts/build/repo is not what the hosted repo serves (--unpublished)"
 fi
 if ((stage_only || reuse_image)); then
   [[ -f $drivers/omacachy-drivers.db && -d $rootfs/usr/share/omarchy ]] ||
-    die "no image from an earlier run in build/offline: build once without --stage-only/--reuse-image"
+    die "no image from an earlier run in artifacts/build/offline: build once without --stage-only/--reuse-image"
 fi
 ((stage_only || EUID == 0)) || die "run with sudo (sudo tools/build-iso --offline)"
 
-exec 9>>"$root/build/.iso-build.lock"
-chmod 666 "$root/build/.iso-build.lock" 2>/dev/null || true
+exec 9>>"$root/artifacts/build/.iso-build.lock"
+chmod 666 "$root/artifacts/build/.iso-build.lock" 2>/dev/null || true
 flock -n 9 || die "another ISO build is running"
 mkdir -p "$off"
 
@@ -100,15 +100,15 @@ Include = /etc/pacman.d/cachyos-v3-mirrorlist\
 \
 [cachyos-core-v3]\
 Include = /etc/pacman.d/cachyos-v3-mirrorlist\
-' "$root/iso/airootfs/etc/pacman-more.conf"
+' "$root/iso/online/airootfs/etc/pacman-more.conf"
 }
 
-# The same repos for the build, reading build/repo and the build keyring.
+# The same repos for the build, reading artifacts/build/repo and the build keyring.
 write_build_conf() {
   target_pacman_conf |
     sed -e "/^\[options\]/a GPGDir = $gnupg_dir\nDisableSandbox" \
-      -e "s|^Server = file:///var/cache/omacachy-repo$|Server = file://$root/build/repo|" >"$build_conf"
-  grep -q "^Server = file://$root/build/repo$" "$build_conf" || die "could not point [omacachy] at build/repo"
+      -e "s|^Server = file:///var/cache/omacachy-repo$|Server = file://$root/artifacts/build/repo|" >"$build_conf"
+  grep -q "^Server = file://$root/artifacts/build/repo$" "$build_conf" || die "could not point [omacachy] at artifacts/build/repo"
 }
 
 # What Calamares installs with Limine on Btrfs: pacstrap's basePackages (minus
@@ -117,7 +117,7 @@ write_build_conf() {
 # default netinstall selection.
 image_packages() {
   {
-    sed -n '/^basePackages:/,/^[a-zA-Z]/s/^  - //p' "$root/vendor/cachyos-calamares/src/modules/pacstrap/pacstrap.conf" |
+    sed -n '/^basePackages:/,/^[a-zA-Z]/s/^  - //p' "$root/upstream/cachyos-calamares/src/modules/pacstrap/pacstrap.conf" |
       grep -vx netctl
     printf '%s\n' limine limine-mkinitcpio-hook snapper btrfs-assistant limine-snapper-sync \
       cachyos-snapper-support intel-ucode amd-ucode
@@ -140,14 +140,14 @@ build_image() {
 
   say "Adding the bundled [omacachy] repo and pacman.conf"
   mkdir -p "$rootfs/var/cache/omacachy-repo"
-  cp -a "$root/build/repo/." "$rootfs/var/cache/omacachy-repo/"
+  cp -a "$root/artifacts/build/repo/." "$rootfs/var/cache/omacachy-repo/"
   rm -f "$rootfs/var/cache/omacachy-repo/.published"
   chmod -R a+rX "$rootfs/var/cache/omacachy-repo"
   target_pacman_conf >"$rootfs/etc/pacman.conf"
 
   build_driver_repo
 
-  say "Configuring the image (iso-offline/image-setup)"
+  say "Configuring the image (iso/offline/image-setup)"
   install -m 755 "$iso_src/image-setup" "$rootfs/root/image-setup"
   arch-chroot "$rootfs" /root/image-setup
   rm -f "$rootfs/root/image-setup"
@@ -158,7 +158,7 @@ build_image() {
 }
 
 build_image_writer() {
-  local src="$root/vendor/omarchy-iso/builder/omarchy-image-write.c"
+  local src="$root/upstream/omarchy-iso/builder/omarchy-image-write.c"
   [[ -f $src ]] || die "omarchy-image-write.c not found at $src"
   if [[ ! -x $writer || $src -nt $writer ]]; then
     say "Compiling omarchy-image-write"
@@ -286,16 +286,16 @@ stage_profile() {
   say "Staging the live profile in $profile_dir"
   rm -rf "$profile_dir"
   mkdir -p "$profile_dir/airootfs/etc"
-  cp -a "$vendor/grub" "$vendor/syslinux" "$vendor/efiboot" "$profile_dir/"
+  cp -a "$upstream/grub" "$upstream/syslinux" "$upstream/efiboot" "$profile_dir/"
   cp "$iso_src/profiledef.sh" "$profile_dir/profiledef.sh"
   grep -vE '^\s*(#|$)' "$iso_src/live.packages" >"$profile_dir/packages.x86_64"
-  sed "/^\[options\]/a GPGDir = $gnupg_dir" "$vendor/pacman.conf" >"$profile_dir/pacman.conf"
+  sed "/^\[options\]/a GPGDir = $gnupg_dir" "$upstream/pacman.conf" >"$profile_dir/pacman.conf"
 
   # Identity and boot files from CachyOS's live system; its desktop, users'
   # skel and services are left out.
   local f
   for f in hostname hosts locale.conf localtime os-release cachyos-release passwd group shadow gshadow mkinitcpio.d; do
-    cp -a "$vendor/airootfs/etc/$f" "$profile_dir/airootfs/etc/"
+    cp -a "$upstream/airootfs/etc/$f" "$profile_dir/airootfs/etc/"
   done
   cp -a "$iso_src/airootfs/." "$profile_dir/airootfs/"
   build_image_writer

@@ -6,7 +6,7 @@
 
 Omarchy desktop on a CachyOS base.
 
-CachyOS owns the system layer (boot, kernel, initramfs, disk encryption, snapshots, pacman, PAM policy, sysctl, networking, and hardware). Omacachy provides Hyprland, the Omarchy shell and apps, desktop configuration, and the minimal session hooks needed to run them. See [BOUNDARY.md](BOUNDARY.md) for the exact split.
+CachyOS owns the system layer (boot, kernel, initramfs, disk encryption, snapshots, pacman, PAM policy, sysctl, networking, and hardware). Omacachy provides Hyprland, the Omarchy shell and apps, desktop configuration, and the minimal session hooks needed to run them. See [docs/BOUNDARY.md](docs/BOUNDARY.md) for the exact split.
 
 ## Host Build Prerequisites
 
@@ -29,7 +29,7 @@ cd OmacachyLinux
 # 1. Fetch pinned Omarchy and CachyOS upstream repositories
 ./tools/sync-upstreams
 
-# 2. Build Omacachy packages and local [omacachy] pacman repo in build/repo/
+# 2. Build Omacachy packages and local [omacachy] pacman repo in artifacts/build/repo/
 ./tools/build-packages
 
 # 3. Optional: build the online or offline installer ISO
@@ -47,13 +47,13 @@ To verify that all upstream checkouts match their pinned commits without modifyi
 
 Omacachy stays rebuildable by pinning every upstream input explicitly:
 
-- `profiles/omarchy-pin`: Pinned Omarchy commit (`https://github.com/omacom/omarchy.git`). `tools/build-packages` archives this exact commit and applies `patches/*.patch`.
-- `profiles/upstreams.tsv`: Pinned commits for the 5 required CachyOS and Omarchy helper repositories under `vendor/`:
-  - `vendor/cachyos-live-iso` (archiso base profile)
-  - `vendor/cachyos-calamares` (`pacstrap.conf` base package list for offline ISO)
-  - `vendor/omarchy-pkgs` (`omarchy` PKGBUILD template)
-  - `vendor/omarchy-iso` (`omarchy-image-write.c` for offline ISO)
-  - `vendor/cachyos-settings` (`cachyos.svg` for branding template regeneration)
+- `profiles/omarchy-pin`: Pinned Omarchy commit (`https://github.com/omacom/omarchy.git`, synced to `upstream/omarchy/`). `tools/build-packages` archives this exact commit and applies `patches/*.patch`.
+- `profiles/upstreams.tsv`: Pinned commits for the 5 required CachyOS and Omarchy helper repositories under `upstream/`:
+  - `upstream/cachyos-live-iso` (archiso base profile)
+  - `upstream/cachyos-calamares` (`pacstrap.conf` base package list for offline ISO)
+  - `upstream/omarchy-pkgs` (`omarchy` PKGBUILD template)
+  - `upstream/omarchy-iso` (`omarchy-image-write.c` for offline ISO)
+  - `upstream/cachyos-settings` (`cachyos.svg` for branding template regeneration)
 - `profiles/curated-stack.tsv`: Curated upstream packages carried in `[omacachy]` ahead of CachyOS (currently `hyprland`).
 
 To rebase `patches/*.patch` onto a newer Omarchy commit:
@@ -97,9 +97,12 @@ Copy `.env.example` to `.env.local` (gitignored) to point `tools/publish-repo`, 
 - `packages/`: PKGBUILDs and sources for `omacachy`, `omacachy-settings`, `omacachy-fish`, and `omacachy-keyring`.
 - `patches/`: Ordered patch queue applied on top of pinned Omarchy.
 - `profiles/`: Package manifests, curated stack pins, and upstream commit pins.
-- `iso/` and `iso-offline/`: Online (Calamares) and offline archiso overlays.
+- `iso/`: Online (`iso/online/`, Calamares) and offline (`iso/offline/`) archiso overlays.
 - `tools/`: Build, upstream sync, rebase, publish, and VM test scripts.
 - `branding/`: Fastfetch logo template and SDDM/branding assets.
+- `docs/`: Architecture boundary (`BOUNDARY.md`), project plan (`PLAN.md`), package pruning (`PRUNE.md`), and prune audit (`prune-audit.md`).
+- `artifacts/` (gitignored): Generated outputs organized into `build/` (packages, local repo, ISOs, staging), `vm/` (VM state, SSH keys, and `screenshots/`), and `logs/`.
+- `upstream/` (gitignored): Pinned upstream Omarchy and CachyOS clones managed by `tools/sync-upstreams`.
 
 ## License
 

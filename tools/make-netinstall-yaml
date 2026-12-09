@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate Calamares netinstall.yaml for the Omacachy ISO.
 
-Reads iso/upstream-netinstall.yaml, filters out unwanted desktop/CachyOS
+Reads iso/online/upstream-netinstall.yaml, filters out unwanted desktop/CachyOS
 packages using profiles/cachyos-remove.packages, and appends the Omacachy
 desktop group from profiles/omarchy-packages.tsv.
 
@@ -14,7 +14,7 @@ Examples:
   tools/make-netinstall-yaml
   tools/make-netinstall-yaml --core-packages
   tools/make-netinstall-yaml --selected-packages
-  tools/make-netinstall-yaml -o build/iso-profile/airootfs/etc/calamares/modules/netinstall.yaml
+  tools/make-netinstall-yaml -o artifacts/build/iso-profile/airootfs/etc/calamares/modules/netinstall.yaml
 """
 
 import argparse
@@ -239,13 +239,13 @@ def main(argv: list[str]) -> int:
     root = pathlib.Path(__file__).resolve().parent.parent
     parser = argparse.ArgumentParser(
         description="Generate Calamares netinstall.yaml for Omacachy.",
-        epilog="Examples:\n  tools/make-netinstall-yaml\n  tools/make-netinstall-yaml -o build/iso-profile/airootfs/etc/calamares/modules/netinstall.yaml",
+        epilog="Examples:\n  tools/make-netinstall-yaml\n  tools/make-netinstall-yaml -o artifacts/build/iso-profile/airootfs/etc/calamares/modules/netinstall.yaml",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("-o", "--output", help="Write output to file instead of stdout")
     parser.add_argument(
         "--upstream",
-        default=str(root / "iso" / "upstream-netinstall.yaml"),
+        default=str(root / "iso" / "online" / "upstream-netinstall.yaml"),
         help="Path to upstream netinstall.yaml",
     )
     parser.add_argument(

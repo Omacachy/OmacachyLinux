@@ -4,9 +4,9 @@
 # Usage: tools/rebase-patches [--fetch] [--write] REF
 #
 #   REF      an Omarchy commit, tag or branch (e.g. origin/quattro, v4.6.0)
-#   --fetch  git fetch in omarchy/ first
+#   --fetch  git fetch in upstream/omarchy/ first
 #   --write  when every patch applies, export the rebased queue to
-#            build/rebased-patches/ (review it, then replace patches/ and move
+#            artifacts/build/rebased-patches/ (review it, then replace patches/ and move
 #            the pin in profiles/omarchy-pin)
 #
 # Applies patches/*.patch in order in a throwaway worktree and reports each as
@@ -36,14 +36,14 @@ while (($#)); do
 done
 [[ -n $ref ]] || { echo "Usage: tools/rebase-patches [--fetch] [--write] REF" >&2; exit 2; }
 
-(( fetch )) && git -C "$root/omarchy" fetch --quiet --tags origin
-commit=$(git -C "$root/omarchy" rev-parse --verify "$ref^{commit}")
-echo "==> $(git -C "$root/omarchy" describe --tags --always "$commit") ($commit)"
+(( fetch )) && git -C "$root/upstream/omarchy" fetch --quiet --tags origin
+commit=$(git -C "$root/upstream/omarchy" rev-parse --verify "$ref^{commit}")
+echo "==> $(git -C "$root/upstream/omarchy" describe --tags --always "$commit") ($commit)"
 
 tree=$(mktemp -d)
-cleanup() { git -C "$root/omarchy" worktree remove --force "$tree" 2>/dev/null || rm -rf "$tree"; }
+cleanup() { git -C "$root/upstream/omarchy" worktree remove --force "$tree" 2>/dev/null || rm -rf "$tree"; }
 trap cleanup EXIT
-git -C "$root/omarchy" worktree add -q --detach "$tree" "$commit"
+git -C "$root/upstream/omarchy" worktree add -q --detach "$tree" "$commit"
 g() { git -C "$tree" -c user.name=omacachy -c user.email=omacachy@localhost "$@"; }
 
 failed=0
@@ -67,8 +67,9 @@ if (( failed )); then
 fi
 echo "==> Every patch applies to $ref"
 if (( write )); then
-  out=$root/build/rebased-patches
+  out=$root/artifacts/build/rebased-patches
   rm -rf "$out"
+  mkdir -p "$(dirname "$out")"
   count=$(ls "$root"/patches/*.patch | wc -l)
   g format-patch -q -o "$out" "HEAD~$count"
   echo "==> Rebased queue: $out"

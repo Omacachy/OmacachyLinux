@@ -23,12 +23,12 @@ runs ahead of CachyOS waits until CachyOS catches up. When no pkgrel fits,
 CachyOS has moved a library past the held build: rebuild or move the pin.
 
   --into DIR   copy the verified packages into DIR (tools/build-packages uses
-               build/repo; it signs them with the omacachy key)
+               artifacts/build/repo; it signs them with the omacachy key)
   --check      report only: what is held, what upstream offers, ABI status
   --offline    use the host's synced pacman databases instead of fetching
 
 Exit status: 0 fine, 1 error, 3 a soname is missing (rebuild needed).
-Files: build/curated/ (downloads, keys, selected.tsv).
+Files: artifacts/build/curated/ (downloads, keys, selected.tsv).
 """
 import argparse
 import hashlib
@@ -43,7 +43,7 @@ import urllib.request
 
 root = pathlib.Path(__file__).resolve().parent.parent
 pins_file = root / "profiles" / "curated-stack.tsv"
-work = root / "build" / "curated"
+work = root / "artifacts" / "build" / "curated"
 arch = "x86_64"
 
 

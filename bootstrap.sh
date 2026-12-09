@@ -4,7 +4,7 @@
 #
 # Usage: ./bootstrap.sh --repo <dir> [--no-fish] [--yes]
 #
-#   --repo DIR   the local repository tools/build-packages made (build/repo)
+#   --repo DIR   the local repository tools/build-packages made (artifacts/build/repo)
 #   --no-fish    keep bash as the interactive shell (default: fish)
 #   --yes        don't ask before changing the system
 #

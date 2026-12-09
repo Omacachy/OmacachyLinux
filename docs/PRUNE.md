@@ -3,7 +3,7 @@
 Covers both Omarchy's default set and CachyOS's default install. It extends section 2.4 of `PLAN.md`.
 
 - **Source of truth:** `profiles/omarchy-packages.tsv`. It assigns one tier to each of the 172 upstream packages.
-- **Evidence:** `tools/prune-audit` writes `reports/prune-audit.md`. It lists every file that calls each pruned package, plus the migrations that could reinstall one. It exits 1 when a new Omarchy release adds or removes a package the manifest doesn't know, so a rebase can't quietly pull bloat back in.
+- **Evidence:** `tools/prune-audit` writes `docs/prune-audit.md`. It lists every file that calls each pruned package, plus the migrations that could reinstall one. It exits 1 when a new Omarchy release adds or removes a package the manifest doesn't know, so a rebase can't quietly pull bloat back in.
 
 ## 1. Omarchy already has most of the mechanism
 
@@ -124,7 +124,7 @@ mise stays core, and every _Install > Development_ language (Ruby/Rails, Node, G
 
 Tests that used web apps as examples of a preinstalled or regional binding now use Tmux and Signal. Orphaned keybinding, download and menu strings were pruned in all 50 locales, and the manifest was regenerated with `scripts/i18n-sync.py`. Every affected shell suite and `./test/cli` pass, apart from the two failures that also fail on upstream (`keybindings-menu` translation, `brave-widevine`).
 
-### 2.7 What the audit says must change (from `reports/prune-audit.md`)
+### 2.7 What the audit says must change (from `docs/prune-audit.md`)
 
 - **Zero callers, so they can simply be dropped:** pinta, signed, dotnet-runtime, qemu-user-static-binfmt, lua51, luarocks, mariadb-libs, postgresql-libs, python-poetry-core, tree-sitter-cli, docker-buildx, cups-filters, fcitx5-gtk/qt.
 - **Keybindings and dock** (`default/hypr/bindings/applications.lua`, `config/omarchy/shell.json` `dock.pinned`): omacalc, omawrite, obsidian, cliamp, hype, monologue, Herdr and Tmux. Turn these into stubs (section 3), or unpin them from the dock.

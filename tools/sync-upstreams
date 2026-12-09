@@ -2,8 +2,8 @@
 # Fetch and verify all pinned upstream repositories (Omarchy and CachyOS).
 #
 # Reads:
-#   profiles/omarchy-pin    pinned commit for omarchy/
-#   profiles/upstreams.tsv  pinned commits for vendor/*
+#   profiles/omarchy-pin    pinned commit for upstream/omarchy/
+#   profiles/upstreams.tsv  pinned commits for upstream/*
 #
 # Usage: tools/sync-upstreams [--check]
 #
@@ -40,24 +40,25 @@ omarchy_pin=$(tr -d '[:space:]' <"$root/profiles/omarchy-pin")
 drift=0
 
 sync_omarchy() {
-  local dir="$root/omarchy"
+  local dir="$root/upstream/omarchy"
   if (( check_only )); then
     if [[ ! -d "$dir/.git" ]]; then
-      echo "MISSING: omarchy/ (expected commit $omarchy_pin)" >&2
+      echo "MISSING: upstream/omarchy/ (expected commit $omarchy_pin)" >&2
       drift=1
       return
     fi
     if ! git -C "$dir" rev-parse --verify --quiet "$omarchy_pin^{commit}" >/dev/null; then
-      echo "DRIFT: omarchy/ does not contain pinned commit $omarchy_pin" >&2
+      echo "DRIFT: upstream/omarchy/ does not contain pinned commit $omarchy_pin" >&2
       drift=1
       return
     fi
-    echo "OK: omarchy/ has pinned commit ${omarchy_pin:0:12}"
+    echo "OK: upstream/omarchy/ has pinned commit ${omarchy_pin:0:12}"
     return
   fi
 
   if [[ ! -d "$dir/.git" ]]; then
-    say "Cloning omarchy/ (blobless partial clone)"
+    say "Cloning upstream/omarchy/ (blobless partial clone)"
+    mkdir -p "$(dirname "$dir")"
     git clone --filter=blob:none --no-checkout "$omarchy_url" "$dir"
     git -C "$dir" fetch --tags origin
     git -C "$dir" checkout --quiet --detach "$omarchy_pin"
@@ -71,11 +72,11 @@ sync_omarchy() {
       die "omarchy commit $omarchy_pin not found on origin"
   fi
   if [[ -n $(git -C "$dir" status --porcelain) ]]; then
-    warn "omarchy/ has uncommitted changes (leaving working tree untouched)"
+    warn "upstream/omarchy/ has uncommitted changes (leaving working tree untouched)"
   fi
 }
 
-sync_vendor() {
+sync_upstream() {
   local rel=$1 url=$2 commit=$3 branch=$4
   local dir="$root/$rel"
 
@@ -125,7 +126,7 @@ sync_omarchy
 
 while IFS=$'\t' read -r rel url commit branch role; do
   [[ -z $rel || $rel == \#* ]] && continue
-  sync_vendor "$rel" "$url" "$commit" "$branch"
+  sync_upstream "$rel" "$url" "$commit" "$branch"
 done <"$root/profiles/upstreams.tsv"
 
 if (( check_only )); then

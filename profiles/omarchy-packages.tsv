@@ -1,4 +1,4 @@
-# Classification of every package in omarchy/install/omarchy-base.packages (Omarchy 4.0.0.alpha).
+# Classification of every package in upstream/omarchy/install/omarchy-base.packages (Omarchy 4.0.0.alpha).
 # Columns: package<TAB>tier<TAB>search-regex (blank = the package name as a whole word)<TAB>note
 #
 # Tiers:

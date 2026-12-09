@@ -17,7 +17,7 @@ Usage:
   tools/vm snapshot NAME      save a ZFS snapshot (replaces existing snapshot of same name)
   tools/vm restore NAME       roll back to a saved snapshot (VM must be stopped)
   tools/vm snapshots          list saved snapshots
-  tools/vm ssh [CMD...]       ssh into the guest (port 22, user from vm/user)
+  tools/vm ssh [CMD...]       ssh into the guest (port 22, user from artifacts/vm/user)
   tools/vm agent [--wait S]   is the guest agent answering? --wait keeps asking up to S seconds
   tools/vm exec [--timeout S] CMD  run CMD with bash -c as root through the guest agent; prints
                               its output and exits with its status (no network or login needed)
@@ -37,7 +37,7 @@ import tempfile
 import time
 
 root = pathlib.Path(__file__).resolve().parent.parent
-vm = root / "vm"
+vm = root / "artifacts" / "vm"
 
 
 def _load_env_local():
@@ -109,9 +109,9 @@ def iso(override=None):
         if not p.is_file():
             die(f"ISO not found: {p}")
         return p
-    isos = sorted((root / "build" / "iso-out").glob("omacachy-*.iso")) + sorted(vm.glob("cachyos-*.iso"))
+    isos = sorted((root / "artifacts" / "build" / "iso-out").glob("omacachy-*.iso")) + sorted(vm.glob("cachyos-*.iso"))
     if not isos:
-        die("no ISO found in build/iso-out/ or vm/")
+        die("no ISO found in artifacts/build/iso-out/ or artifacts/vm/")
     return isos[-1]
 
 

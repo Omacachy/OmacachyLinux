@@ -10,7 +10,7 @@
 # 3. Builds omacachy, omacachy-settings, omacachy-fish and omacachy-keyring
 #    with makepkg, adds the curated packages tools/curate-stack verifies
 #    (profiles/curated-stack.tsv: Omarchy's Hyprland build), and indexes all of
-#    them in build/repo/omacachy.db.
+#    them in artifacts/build/repo/omacachy.db.
 # 4. Signs every package and the database with the repository key when it is
 #    present (OMACACHY_GNUPGHOME, default ~/.local/share/omacachy/signing-gnupg),
 #    since installed systems require signatures. Without it the repo is unsigned
@@ -20,21 +20,22 @@
 # package's pkgrel; tools/publish-repo sets them so a rebuild that changed
 # outranks the published one.
 #
-# Everything lands under build/, which is safe to delete.
+# Everything lands under artifacts/build/ (and logs under artifacts/logs/), which is safe to delete.
 
 set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 commit=${1:-$(<"$root/profiles/omarchy-pin")}
-build=$root/build
+build=$root/artifacts/build
+logs=$root/artifacts/logs
 tree=$build/omarchy
 repo=$build/repo
 
-[[ -d "$root/omarchy/.git" ]] || { echo "omarchy/ not found; run tools/sync-upstreams" >&2; exit 1; }
-[[ -f "$root/vendor/omarchy-pkgs/pkgbuilds/omarchy/PKGBUILD" ]] || { echo "vendor/omarchy-pkgs not found; run tools/sync-upstreams" >&2; exit 1; }
+[[ -d "$root/upstream/omarchy/.git" ]] || { echo "upstream/omarchy/ not found; run tools/sync-upstreams" >&2; exit 1; }
+[[ -f "$root/upstream/omarchy-pkgs/pkgbuilds/omarchy/PKGBUILD" ]] || { echo "upstream/omarchy-pkgs not found; run tools/sync-upstreams" >&2; exit 1; }
 
-commit=$(git -C "$root/omarchy" rev-parse --verify "$commit^{commit}")
-describe=$(git -C "$root/omarchy" describe --tags "$commit")            # v4.5.0-rc1-1114-g54cffbd5d
+commit=$(git -C "$root/upstream/omarchy" rev-parse --verify "$commit^{commit}")
+describe=$(git -C "$root/upstream/omarchy" describe --tags "$commit")            # v4.5.0-rc1-1114-g54cffbd5d
 patches=("$root"/patches/*.patch)
 base=${describe#v}
 base=${base%%-*}                                                        # 4.5.0
@@ -44,10 +45,10 @@ pkgver="${base}${pre}.r${count}.${sha}.omacachy${#patches[@]}"
 echo "==> omacachy $pkgver (Omarchy $describe, ${#patches[@]} patches)"
 
 rm -rf "$tree"
-mkdir -p "$tree" "$repo"
+mkdir -p "$tree" "$repo" "$logs"
 # Each build is a fresh repository: older builds would linger in it.
 rm -f "${repo:?}"/*.pkg.tar.zst "${repo:?}"/*.pkg.tar.zst.sig "${repo:?}"/omacachy.db* "${repo:?}"/omacachy.files* "${repo:?}"/.published
-git -C "$root/omarchy" archive "$commit" | tar -x -C "$tree"
+git -C "$root/upstream/omarchy" archive "$commit" | tar -x -C "$tree"
 # git apply skips every file outside a repository, so give it one.
 git -C "$tree" init -q
 for patch in "${patches[@]}"; do
@@ -70,8 +71,8 @@ build_one() {
     sed -i "s/^pkgrel=.*/pkgrel=${!override}/" "$dir/PKGBUILD"
   fi
   echo "==> Building $name"
-  (cd "$dir" && OMARCHY_SRC=$tree PKGDEST=$repo makepkg -f --nodeps --noconfirm >"$build/$name.log" 2>&1) ||
-    { echo "makepkg failed for $name; see $build/$name.log" >&2; tail -20 "$build/$name.log" >&2; exit 1; }
+  (cd "$dir" && OMARCHY_SRC=$tree PKGDEST=$repo makepkg -f --nodeps --noconfirm >"$logs/$name.log" 2>&1) ||
+    { echo "makepkg failed for $name; see $logs/$name.log" >&2; tail -20 "$logs/$name.log" >&2; exit 1; }
 }
 
 build_one omacachy "$root/packages/omacachy/PKGBUILD"

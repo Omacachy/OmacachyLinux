@@ -12,7 +12,7 @@ through the guest agent: the Calamares ISO's INSTALLED_CHECKS
 
 Examples:
   tools/vm-offline-install
-  tools/vm-offline-install --iso build/iso-out/omacachy-offline-2026.11.25-x86_64.iso
+  tools/vm-offline-install --iso artifacts/build/iso-out/omacachy-offline-2026.11.25-x86_64.iso
   tools/vm-offline-install --verify-only
   tools/vm-offline-install --encrypt        (LUKS; the password is typed at the boot prompt)
   tools/vm-offline-install --free-space     (a 64 GB disk with two partitions to keep)
@@ -158,9 +158,9 @@ def verify(shot: pathlib.Path, args) -> None:
 
 
 def newest_iso() -> pathlib.Path:
-    isos = sorted((root / "build" / "iso-out").glob("omacachy-offline-*.iso"), key=lambda p: p.stat().st_mtime)
+    isos = sorted((root / "artifacts" / "build" / "iso-out").glob("omacachy-offline-*.iso"), key=lambda p: p.stat().st_mtime)
     if not isos:
-        raise InstallerError("No offline ISO in build/iso-out/: run sudo tools/build-iso --offline")
+        raise InstallerError("No offline ISO in artifacts/build/iso-out/: run sudo tools/build-iso --offline")
     return isos[-1]
 
 
@@ -170,7 +170,7 @@ def main(argv: list[str]) -> int:
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=__doc__.split("Examples:", 1)[1].join(["Examples:", ""]),
     )
-    parser.add_argument("--iso", help="Offline ISO (default: newest build/iso-out/omacachy-offline-*.iso)")
+    parser.add_argument("--iso", help="Offline ISO (default: newest artifacts/build/iso-out/omacachy-offline-*.iso)")
     parser.add_argument("--user", default="testuser")
     parser.add_argument("--password", default="12345678")
     parser.add_argument("--hostname", default="omacachy-vm")
@@ -182,7 +182,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--encrypt", action="store_true", help="Encrypted install; the password unlocks it at boot")
     parser.add_argument("--free-space", action="store_true", help="Install into the free space of a disk with partitions to keep")
     args = parser.parse_args(argv)
-    shot = root / "vm" / "offline-last.png"
+    vm_dir = root / "artifacts" / "vm"
+    shot = vm_dir / "screenshots" / "offline-last.png"
+    shot.parent.mkdir(parents=True, exist_ok=True)
 
     if args.verify_only:
         run_vm(root, "stop")
@@ -195,14 +197,14 @@ def main(argv: list[str]) -> int:
     iso = pathlib.Path(args.iso) if args.iso else newest_iso()
     log(f"==> Booting {iso.name} with no network card")
     run_vm(root, "stop")
-    (root / "vm" / "disk.raw").unlink(missing_ok=True)
-    (root / "vm" / "OVMF_VARS.4m.fd").unlink(missing_ok=True)
+    (vm_dir / "disk.raw").unlink(missing_ok=True)
+    (vm_dir / "OVMF_VARS.4m.fd").unlink(missing_ok=True)
     if args.interactive:
         run_vm(root, "install", "--offline", str(iso))
         log("==> The installer is on VNC localhost:5901")
         return 0
 
-    foreign = foreign_disk(root / "vm" / "disk.raw") if args.free_space else None
+    foreign = foreign_disk(vm_dir / "disk.raw") if args.free_space else None
     answers = answers_file(args)
     try:
         run_vm(root, "install", "--offline", "--answers", str(answers), str(iso))
@@ -215,7 +217,7 @@ def main(argv: list[str]) -> int:
 
     run_vm(root, "stop")
     if foreign:
-        if foreign_state(root / "vm" / "disk.raw") != foreign:
+        if foreign_state(vm_dir / "disk.raw") != foreign:
             raise InstallerError("The partitions that were on the disk before changed")
         log("==> The partitions that were on the disk are unchanged")
     run_vm(root, "snapshot", args.snapshot)

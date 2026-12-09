@@ -13,8 +13,8 @@ and checks that each profile resolves from it alone.
 Usage: tools/chwd-offline-packages ROOTFS
 
 Examples:
-  tools/chwd-offline-packages build/offline/rootfs
-  tools/chwd-offline-packages build/offline/rootfs | cut -f2 | tr ' ' '\\n' | sort -u
+  tools/chwd-offline-packages artifacts/build/offline/rootfs
+  tools/chwd-offline-packages artifacts/build/offline/rootfs | cut -f2 | tr ' ' '\\n' | sort -u
 """
 
 import pathlib

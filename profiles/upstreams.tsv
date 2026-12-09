@@ -1,11 +1,11 @@
 # Pinned upstream Git repositories required to build Omacachy packages, ISOs, and branding.
 # Columns (tab-separated): path	url	commit	branch	role
 #
-# Note: omarchy/ (https://github.com/omacom/omarchy.git) is pinned in profiles/omarchy-pin
+# Note: upstream/omarchy/ (https://github.com/omacom/omarchy.git) is pinned in profiles/omarchy-pin
 # as the single source of truth used by tools/build-packages, tools/rebase-patches, and
-# tools/publish-repo. tools/sync-upstreams syncs both omarchy/ and the repositories below.
-vendor/cachyos-live-iso	https://github.com/CachyOS/cachyos-live-iso.git	6366e766ee7e4db6b537d4d20e2ae42d3caff747	master	iso
-vendor/cachyos-calamares	https://github.com/CachyOS/cachyos-calamares.git	2462d7a6124a1989d0d9747f67a0e97376e18f3d	cachyos	offline-iso
-vendor/omarchy-pkgs	https://github.com/omacom-io/omarchy-pkgs.git	f8768f675341f3c76f2ed412c62ff9af23cbd178	master	packages
-vendor/omarchy-iso	https://github.com/omacom/omarchy-iso.git	d8711c37755be45a3681b7ae9944ac8d66e47dcc	quattro	offline-iso
-vendor/cachyos-settings	https://github.com/CachyOS/cachyos-settings.git	eeaa3d95710c52d86b5a99707de808f02bde44d9	master	branding
+# tools/publish-repo. tools/sync-upstreams syncs both upstream/omarchy/ and the repositories below.
+upstream/cachyos-live-iso	https://github.com/CachyOS/cachyos-live-iso.git	6366e766ee7e4db6b537d4d20e2ae42d3caff747	master	iso
+upstream/cachyos-calamares	https://github.com/CachyOS/cachyos-calamares.git	2462d7a6124a1989d0d9747f67a0e97376e18f3d	cachyos	offline-iso
+upstream/omarchy-pkgs	https://github.com/omacom-io/omarchy-pkgs.git	f8768f675341f3c76f2ed412c62ff9af23cbd178	master	packages
+upstream/omarchy-iso	https://github.com/omacom/omarchy-iso.git	d8711c37755be45a3681b7ae9944ac8d66e47dcc	quattro	offline-iso
+upstream/cachyos-settings	https://github.com/CachyOS/cachyos-settings.git	eeaa3d95710c52d86b5a99707de808f02bde44d9	master	branding

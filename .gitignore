@@ -1,15 +1,8 @@
-# Build outputs and caches
-build/
+# Generated build outputs, VM state, screenshots, and logs
+artifacts/
 
 # Pinned upstream clones (managed by tools/sync-upstreams)
-omarchy/
-vendor/
-
-# Unused reference clones
-omarchy-on-cachyos/
-
-# Local VM test state, logs, screenshots, and SSH keys
-vm/
+upstream/
 
 # Local environment overrides (LAN servers, Proxmox VM settings)
 .env.local
