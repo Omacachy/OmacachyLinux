@@ -188,7 +188,7 @@ INSTALLED_CHECKS = (
     "bash -c 'if ! cat /etc/sddm.conf /etc/sddm.conf.d/*.conf 2>/dev/null | grep -q \"^User=.\"; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
     # The hosted repo comes first, signatures are required, and the offline
     # fallback holds a signed database.
-    "bash -c 'if pacman-conf -r omacachy | grep -m1 ^Server | grep -q pkgs.infra"
+    "bash -c 'if pacman-conf -r omacachy | grep -m1 ^Server | grep -q github.com/Omacachy/OmacachyLinux"
     " && pacman-conf -r omacachy | grep -q DatabaseRequired && pacman -Q omacachy-keyring"
     " && [ -f /var/cache/omacachy-repo/omacachy.db.sig ]; then echo VERDICT-PASS; else echo VERDICT-FAIL; fi'",
     # [omacachy] comes first, so Hyprland is the curated build
