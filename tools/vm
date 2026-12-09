@@ -172,6 +172,48 @@ def start(boot_iso, iso_override=None, offline=False, answers=None):
     print(f"VM {VMID} started ({'ISO ' + iso_path.name if boot_iso else 'installed disk'}) on {PVE_HOST}")
 
 
+def qmp_click(x, y, button="left", clicks=1):
+    hx, hy = x * 32767 // 1919, y * 32767 // 1079
+    script = (
+        "import json, socket, sys, time\n"
+        "sock_path, hx, hy, btn, clicks = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), sys.argv[4], int(sys.argv[5])\n"
+        "s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)\n"
+        "s.connect(sock_path)\n"
+        "f = s.makefile('rwb', buffering=0)\n"
+        "def send(obj):\n"
+        "    f.write((json.dumps(obj) + '\\n').encode())\n"
+        "    while True:\n"
+        "        line = f.readline()\n"
+        "        if not line:\n"
+        "            raise RuntimeError('QMP closed')\n"
+        "        msg = json.loads(line)\n"
+        "        if 'return' in msg or 'error' in msg:\n"
+        "            if 'error' in msg:\n"
+        "                raise RuntimeError(str(msg['error']))\n"
+        "            return msg\n"
+        "f.readline()\n"
+        "send({'execute': 'qmp_capabilities'})\n"
+        "send({'execute': 'input-send-event', 'arguments': {'events': [\n"
+        "    {'type': 'abs', 'data': {'axis': 'x', 'value': hx}},\n"
+        "    {'type': 'abs', 'data': {'axis': 'y', 'value': hy}},\n"
+        "]}})\n"
+        "time.sleep(0.05)\n"
+        "for _ in range(clicks):\n"
+        "    send({'execute': 'input-send-event', 'arguments': {'events': [\n"
+        "        {'type': 'btn', 'data': {'button': btn, 'down': True}},\n"
+        "    ]}})\n"
+        "    time.sleep(0.05)\n"
+        "    send({'execute': 'input-send-event', 'arguments': {'events': [\n"
+        "        {'type': 'btn', 'data': {'button': btn, 'down': False}},\n"
+        "    ]}})\n"
+        "    time.sleep(0.05)\n"
+    )
+    pve_ssh(
+        f"sudo -n python3 -c {shlex.quote(script)} "
+        f"{shlex.quote(f'/var/run/qemu-server/{VMID}.qmp')} {hx} {hy} {shlex.quote(button)} {clicks}"
+    )
+
+
 def hmp(commands, delay=0.0):
     if delay > 0 and len(commands) > 1:
         payload = "\n".join(commands) + "\n"
@@ -290,12 +332,12 @@ def main(argv):
         hmp([f"sendkey {k} 60" for k in args], delay=0.05)
     elif cmd == "click":
         x, y = int(args[0]), int(args[1])
-        btn = 2 if "right" in args[2:] else 1
-        hx, hy = x * 32767 // 1919, y * 32767 // 1079
-        cmds = [f"mouse_move {hx} {hy}"]
-        for _ in range(2 if "double" in args[2:] else 1):
-            cmds += [f"mouse_button {btn}", "mouse_button 0"]
-        hmp(cmds, delay=0.05)
+        qmp_click(
+            x,
+            y,
+            button="right" if "right" in args[2:] else "left",
+            clicks=2 if "double" in args[2:] else 1,
+        )
     elif cmd == "type":
         delay = 0.05
         if args[:1] == ["--delay"]:
