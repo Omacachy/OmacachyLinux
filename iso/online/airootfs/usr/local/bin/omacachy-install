@@ -27,8 +27,10 @@ notify "Preparing the installer" "Refreshing package signing keys…"
 # keyrings and add Omarchy's key before Calamares starts.
 {
   sudo timedatectl set-ntp true
-  sudo rm -rf /etc/pacman.d/gnupg
+  sudo gpgconf --homedir /etc/pacman.d/gnupg --kill all 2>/dev/null || true
+  sudo find /etc/pacman.d/gnupg -mindepth 1 -delete 2>/dev/null || true
   sudo pacman-key --init
+  sudo pacman-key --populate archlinux cachyos omacachy
   sudo pacman -Sy --noconfirm archlinux-keyring cachyos-keyring
   sudo pacman-key --populate archlinux cachyos
   omarchy_key=40DFB630FF42BCFFB047046CF0134EE680CAC571
