@@ -148,6 +148,75 @@ fi
 drop_cached_omacachy_packages
 ensure_build_keyring "$gnupg_dir"
 
+# CachyOS occasionally lags behind Arch's extra repo on kpmcore soname bumps,
+# leaving cachyos-calamares linking a libkpmcore.so.N that extra no longer ships.
+# Check before mkarchiso; if mismatched, serve a verified matching kpmcore build
+# ahead of [extra] for this ISO build only (Calamares is live-session-only).
+ensure_calamares_kpmcore_abi() {
+  local abi_db="$root/artifacts/build/iso-abi-db"
+  local compat_repo="$root/artifacts/build/iso-compat-repo"
+  local tmp_extract=""
+  rm -rf "$abi_db" "$compat_repo"
+  mkdir -p "$abi_db"
+  pacman --config "$profile_dir/pacman.conf" --dbpath "$abi_db" -Sy --logfile /dev/null >/dev/null
+  pacman --config "$profile_dir/pacman.conf" --dbpath "$abi_db" --cachedir /var/cache/pacman/pkg \
+    -Sw --noconfirm --nodeps --logfile /dev/null cachyos-calamares kpmcore >/dev/null
+
+  local calamares_nv kpmcore_nv calamares_pkg kpmcore_pkg
+  calamares_nv=$(pacman --config "$profile_dir/pacman.conf" --dbpath "$abi_db" -Sp --nodeps --print-format '%n-%v' cachyos-calamares | tail -1)
+  kpmcore_nv=$(pacman --config "$profile_dir/pacman.conf" --dbpath "$abi_db" -Sp --nodeps --print-format '%n-%v' kpmcore | tail -1)
+  calamares_pkg=$(ls -1 /var/cache/pacman/pkg/"$calamares_nv"-*.pkg.tar.zst 2>/dev/null | head -1)
+  kpmcore_pkg=$(ls -1 /var/cache/pacman/pkg/"$kpmcore_nv"-*.pkg.tar.zst 2>/dev/null | head -1)
+  [[ -f $calamares_pkg && -f $kpmcore_pkg ]] || die "failed to locate cached cachyos-calamares or kpmcore package"
+
+  tmp_extract=$(mktemp -d)
+  bsdtar -xf "$calamares_pkg" -C "$tmp_extract" usr/lib/
+  local needed_so
+  needed_so=$(find "$tmp_extract/usr/lib" -maxdepth 1 -name 'libcalamares.so*' -type f -exec readelf -d {} + 2>/dev/null |
+    sed -n 's/.*Shared library: \[\(libkpmcore\.so\.[^]]*\)\].*/\1/p' | head -1)
+  rm -rf "$tmp_extract"
+  rm -rf "$abi_db"
+
+  if [[ -z $needed_so ]] || bsdtar -tf "$kpmcore_pkg" | grep -qx "usr/lib/$needed_so"; then
+    return 0
+  fi
+
+  say "ABI mismatch: cachyos-calamares needs $needed_so, which $kpmcore_nv lacks; finding matching kpmcore"
+  local cand match=""
+  for cand in $(ls -1t /var/cache/pacman/pkg/kpmcore-*.pkg.tar.zst 2>/dev/null || true); do
+    [[ -f $cand.sig ]] || continue
+    if bsdtar -tf "$cand" | grep -qx "usr/lib/$needed_so" &&
+       pacman-key --gpgdir "$gnupg_dir" --verify "$cand.sig" "$cand" &>/dev/null; then
+      match=$cand
+      break
+    fi
+  done
+
+  if [[ -z $match ]]; then
+    local archive_url="https://archive.archlinux.org/packages/k/kpmcore"
+    local archive_file
+    for archive_file in $(curl -fsSL "$archive_url/" | grep -oE 'kpmcore-[0-9][^"]*-x86_64\.pkg\.tar\.zst(?=")' | sort -Vr); do
+      local dl="/var/cache/pacman/pkg/$archive_file"
+      curl -fsSL "$archive_url/$archive_file" -o "$dl" || continue
+      curl -fsSL "$archive_url/$archive_file.sig" -o "$dl.sig" || { rm -f "$dl"; continue; }
+      if bsdtar -tf "$dl" | grep -qx "usr/lib/$needed_so" &&
+         pacman-key --gpgdir "$gnupg_dir" --verify "$dl.sig" "$dl" &>/dev/null; then
+        match=$dl
+        break
+      fi
+    done
+  fi
+
+  [[ -n $match ]] || die "no verified kpmcore package providing $needed_so found"
+  say "Staging $(basename "$match") in build-only [iso-compat] repo"
+  mkdir -p "$compat_repo"
+  cp "$match" "$match.sig" "$compat_repo/"
+  repo-add -q "$compat_repo/iso-compat.db.tar.zst" "$compat_repo/$(basename "$match")"
+  sed -i "/^\[extra\]$/i [iso-compat]\nSigLevel = PackageRequired DatabaseOptional\nServer = file://$compat_repo\n" "$profile_dir/pacman.conf"
+}
+
+ensure_calamares_kpmcore_abi
+
 missing=()
 for bin in mkarchiso mksquashfs xorriso grub-mkstandalone; do
   command -v "$bin" >/dev/null || missing+=("$bin")
