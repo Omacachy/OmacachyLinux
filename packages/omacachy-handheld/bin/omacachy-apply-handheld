@@ -28,11 +28,11 @@ done
 }
 
 # Prevent chwd-installed InputPlumber from grabbing devices before HHD.
+# Mask unconditionally: in offline installs chwd runs in parallel and may
+# install inputplumber after this script finishes.
 for unit in inputplumber.service inputplumber-suspend.service; do
-  if systemctl list-unit-files --no-legend "$unit" 2>/dev/null | grep -q .; then
-    systemctl disable "$unit" 2>/dev/null || true
-    systemctl mask "$unit"
-  fi
+  systemctl disable "$unit" 2>/dev/null || true
+  systemctl mask "$unit"
 done
 
 if systemctl list-unit-files --no-legend 'hhd@.service' 2>/dev/null | grep -q .; then

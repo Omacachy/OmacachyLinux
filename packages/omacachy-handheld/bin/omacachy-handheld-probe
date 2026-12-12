@@ -122,9 +122,10 @@ collect_report() {
 
   printf '\n=== Input Daemon Services ===\n'
   for svc in "hhd@${target_user}.service" inputplumber.service inputplumber-suspend.service steamos-manager.service; do
-    printf '%s: enabled=%s active=%s\n' "$svc" \
-      "$(systemctl is-enabled "$svc" 2>/dev/null || echo unknown)" \
-      "$(systemctl is-active "$svc" 2>/dev/null || echo unknown)"
+    local enabled active
+    enabled=$(systemctl is-enabled "$svc" 2>/dev/null) || [[ -n $enabled ]] || enabled=not-installed
+    active=$(systemctl is-active "$svc" 2>/dev/null) || [[ -n $active ]] || active=unknown
+    printf '%s: enabled=%s active=%s\n' "$svc" "$enabled" "$active"
   done
 }
 

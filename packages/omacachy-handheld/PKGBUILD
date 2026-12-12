@@ -1,7 +1,7 @@
 # Maintainer: omacachy
 pkgname=omacachy-handheld
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Handheld gaming integration and input probe tools for Omacachy (HHD)'
 arch=('any')
 url='https://github.com/Omacachy/OmacachyLinux'
