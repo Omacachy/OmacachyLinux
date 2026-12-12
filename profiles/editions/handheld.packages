@@ -1,2 +1,7 @@
-# Handheld gaming edition packages (InputPlumber stack + hardware probe tools).
+# Handheld gaming edition packages (Steam Game Mode, Vulkan drivers, InputPlumber stack).
 omacachy-handheld
+steam
+vulkan-radeon
+lib32-vulkan-radeon
+vulkan-intel
+lib32-vulkan-intel

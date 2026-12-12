@@ -193,17 +193,20 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     state = GuardState(args.workspace, args.profile)
-    state.sync(ws_id, force_profile=True)
 
     if args.once:
+        state.sync(ws_id, force_profile=True)
         return 0
 
     lock_fh = acquire_lock()
     if lock_fh is None:
         return 0
 
+    # Start D-Bus monitor before initial sync so early CompositeDevice0 startup
+    # cannot slip between a failed sync and monitor attachment.
     dbus_thread = threading.Thread(target=watch_inputplumber_dbus, args=(state,), daemon=True)
     dbus_thread.start()
+    state.sync(ws_id, force_profile=True)
 
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.connect(sock_path)

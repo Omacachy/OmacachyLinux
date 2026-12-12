@@ -23,7 +23,5 @@ o.window({ class = "^gamescope$" }, {
   idle_inhibit = "fullscreen",
 })
 
-hl.on("hyprland.start", function()
-  hl.exec_cmd(o.launch("omacachy-handheld-ws-guard"))
-  hl.exec_cmd(o.launch("omacachy-handheld-gamemode"))
-end)
+o.launch_on_start("omacachy-handheld-ws-guard")
+o.launch_on_start("omacachy-handheld-gamemode")
