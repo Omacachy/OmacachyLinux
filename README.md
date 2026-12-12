@@ -100,7 +100,7 @@ Copy `.env.example` to `.env.local` (gitignored) to point `tools/publish-repo`, 
 - `iso/`: Online (`iso/online/`, Calamares) and offline (`iso/offline/`) archiso overlays.
 - `tools/`: Build, upstream sync, rebase, publish, and VM test scripts.
 - `branding/`: Fastfetch logo template and SDDM/branding assets.
-- `docs/`: Architecture boundary (`BOUNDARY.md`), project plan (`PLAN.md`), package pruning (`PRUNE.md`), and prune audit (`prune-audit.md`).
+- `docs/`: Architecture boundary (`BOUNDARY.md`), handheld setup (`HANDHELD.md`), project plan (`PLAN.md`), package pruning (`PRUNE.md`), and prune audit (`prune-audit.md`).
 - `artifacts/` (gitignored): Generated outputs organized into `build/` (packages, local repo, ISOs, staging), `vm/` (VM state, SSH keys, and `screenshots/`), and `logs/`.
 - `upstream/` (gitignored): Pinned upstream Omarchy and CachyOS clones managed by `tools/sync-upstreams`.
 

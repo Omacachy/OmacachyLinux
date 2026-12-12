@@ -1,0 +1,777 @@
+From 512fe8e2c6cb3cb3ab566f6a0313bed534214b94 Mon Sep 17 00:00:00 2001
+From: daedalus <daedalus@lchllp716-lt.localdomain>
+Date: Sun, 13 Dec 2026 05:34:11 +0900
+Subject: [PATCH] feat(gpd): debounce Win Mini L4/R4 F20/F21 pulses and forward
+ keyboard keys
+
+---
+ .../inputplumber/devices/50-gpd_winmini.yaml  |   4 +-
+ src/drivers/gpd_device/event.rs               |  16 +
+ src/drivers/gpd_device/hid_report.rs          |   6 +-
+ .../gpd_device/macro_keyboard_driver.rs       | 375 +++++++++++++-----
+ .../hidraw/gpd_device/macro_keyboard.rs       |  23 +-
+ src/input/source/hidraw/gpd_device/mod.rs     | 150 ++++++-
+ 6 files changed, 457 insertions(+), 117 deletions(-)
+
+diff --git a/rootfs/usr/share/inputplumber/devices/50-gpd_winmini.yaml b/rootfs/usr/share/inputplumber/devices/50-gpd_winmini.yaml
+index d5e887c..1f7c36c 100644
+--- a/rootfs/usr/share/inputplumber/devices/50-gpd_winmini.yaml
++++ b/rootfs/usr/share/inputplumber/devices/50-gpd_winmini.yaml
+@@ -36,8 +36,10 @@ source_devices:
+     blocked: true
+     evdev:
+       name: "  Mouse for Windows"
+-      phys_path: usb-0000:63:00.3-3/input1
++      phys_path: "{usb-0000:63:00.3-3/input1,usb-0000:c3:00.3-3/input1}"
+       handler: event*
++  # 2023 model PixArt touchpad (093A:0255). 2024+ models (HTIX5288:00 0911:5288)
++  # are left unmanaged so Wayland/libinput retains native multitouch gestures.
+   - group: mouse
+     hidraw:
+       vendor_id: 0x093A
+diff --git a/src/drivers/gpd_device/event.rs b/src/drivers/gpd_device/event.rs
+index f8bb58b..d8ee5a9 100644
+--- a/src/drivers/gpd_device/event.rs
++++ b/src/drivers/gpd_device/event.rs
+@@ -6,6 +6,7 @@ pub enum Event {
+     TouchAxis(TouchAxisEvent),
+     TouchButton(TouchButtonEvent),
+     GamepadButton(GamepadButtonEvent),
++    Keyboard(KeyboardEvent),
+     Trigger(TriggerEvent),
+ }
+ 
+@@ -16,12 +17,27 @@ impl Event {
+             (Event::TouchAxis(_), Event::TouchAxis(_)) => true,
+             (Event::TouchButton(a), Event::TouchButton(b)) => a.variant_eq(b),
+             (Event::GamepadButton(a), Event::GamepadButton(b)) => a.variant_eq(b),
++            (Event::Keyboard(a), Event::Keyboard(b)) => a.variant_eq(b),
+             (Event::Trigger(a), Event::Trigger(b)) => a.variant_eq(b),
+             _ => false,
+         }
+     }
+ }
+ 
++/// Keyboard event from the macro keyboard using HID Usage Page 0x07 codes
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct KeyboardEvent {
++    pub usage: u8,
++    pub pressed: bool,
++}
++
++impl KeyboardEvent {
++    /// Whether two keyboard events target the same HID usage code
++    pub fn variant_eq(&self, other: &Self) -> bool {
++        self.usage == other.usage
++    }
++}
++
+ /// Axis input contain (x, y) coordinates
+ #[derive(Clone, Debug, Default)]
+ pub struct TouchAxisEvent {
+diff --git a/src/drivers/gpd_device/hid_report.rs b/src/drivers/gpd_device/hid_report.rs
+index 857e404..303880b 100644
+--- a/src/drivers/gpd_device/hid_report.rs
++++ b/src/drivers/gpd_device/hid_report.rs
+@@ -323,7 +323,7 @@ pub struct TouchpadDataReport2024 {
+ // E: 000043.968795 8 00 00 48 00 00 00 00 00
+ // #  LeftControl: 0 | LeftShift: 0 | LeftAlt: 0 | Left GUI: 0 | RightControl: 0 | RightShift: 0 | RightAlt: 0 | Right GUI: 0 | # |Keyboard ['0x70000', '0x70000', '0x70000', '0x70000', '0x70000', '0x70000']
+ // E: 000044.264845 8 00 00 00 00 00 00 00 00
+-#[derive(PackedStruct, Debug, Copy, Clone, PartialEq)]
++#[derive(PackedStruct, Debug, Copy, Clone, PartialEq, Default)]
+ #[packed_struct(bit_numbering = "msb0", size_bytes = "8")]
+ pub struct MacroKeyboardDataReport {
+     #[packed_field(bytes = "0")]
+@@ -338,4 +338,8 @@ impl MacroKeyboardDataReport {
+     pub fn has_key(&self, code: u8) -> bool {
+         self.keys.contains(&code)
+     }
++
++    pub fn has_any_key(&self, codes: &[u8]) -> bool {
++        self.keys.iter().any(|code| codes.contains(code))
++    }
+ }
+diff --git a/src/drivers/gpd_device/macro_keyboard_driver.rs b/src/drivers/gpd_device/macro_keyboard_driver.rs
+index d7712d9..d8cb550 100644
+--- a/src/drivers/gpd_device/macro_keyboard_driver.rs
++++ b/src/drivers/gpd_device/macro_keyboard_driver.rs
+@@ -1,4 +1,5 @@
+ use std::{
++    collections::BTreeSet,
+     error::Error,
+     ffi::CString,
+     time::{Duration, Instant},
+@@ -10,7 +11,7 @@ use packed_struct::PackedStruct;
+ use crate::udev::device::UdevDevice;
+ 
+ use super::{
+-    event::{BinaryInput, Event, GamepadButtonEvent},
++    event::{BinaryInput, Event, GamepadButtonEvent, KeyboardEvent},
+     hid_report::MacroKeyboardDataReport,
+ };
+ 
+@@ -18,10 +19,12 @@ pub const VID: u16 = 0x2f24;
+ pub const PID: u16 = 0x0135;
+ pub const IID: i32 = 0x01;
+ 
+-const RELEASE_DELAY: Duration = Duration::from_millis(40);
++// X510K504 firmware pulses L4/R4 every 40-44 ms while held (24 ms down / 16-20 ms up).
++const RELEASE_DELAY: Duration = Duration::from_millis(60);
+ 
+-pub const L4_CODE: u8 = 0x46;
+-pub const R4_CODE: u8 = 0x48;
++// Support both WinControls defaults (PrintScreen/Pause) and HHD defaults (F20/F21).
++pub const L4_CODES: [u8; 2] = [0x46, 0x6f];
++pub const R4_CODES: [u8; 2] = [0x48, 0x70];
+ 
+ // Input report size
+ const KEYBOARD_PACKET_SIZE: usize = 8;
+@@ -29,19 +32,143 @@ const KEYBOARD_PACKET_SIZE: usize = 8;
+ // HID buffer read timeout
+ const HID_TIMEOUT: i32 = 10;
+ 
++// HID Usage IDs for Keyboard modifiers (0xE0..=0xE7) and first real key (>= 0x04)
++const HID_USAGE_ERROR_ROLLOVER: u8 = 0x01;
++const HID_USAGE_FIRST_KEY: u8 = 0x04;
++const HID_USAGE_LEFT_CTRL: u8 = 0xE0;
++
++#[derive(Debug, Clone)]
++struct DebouncedPaddle {
++    pressed: bool,
++    last_pressed: Instant,
++}
++
++impl DebouncedPaddle {
++    fn new(now: Instant) -> Self {
++        Self {
++            pressed: false,
++            last_pressed: now,
++        }
++    }
++
++    /// Update active hold timestamp when held in the current report and return an
++    /// optional edge event on press or debounce timeout.
++    fn step(
++        &mut self,
++        is_held_in_report: bool,
++        now: Instant,
++        make_event: fn(BinaryInput) -> GamepadButtonEvent,
++    ) -> Option<Event> {
++        if is_held_in_report {
++            self.last_pressed = now;
++            if !self.pressed {
++                self.pressed = true;
++                return Some(Event::GamepadButton(make_event(BinaryInput {
++                    pressed: true,
++                })));
++            }
++            return None;
++        }
++
++        if self.pressed && now.duration_since(self.last_pressed) > RELEASE_DELAY {
++            self.pressed = false;
++            return Some(Event::GamepadButton(make_event(BinaryInput {
++                pressed: false,
++            })));
++        }
++
++        None
++    }
++}
++
++/// Pure HID report decoder and debouncer for the 2f24:0135 macro keyboard interface.
++#[derive(Debug)]
++pub struct MacroKeyboardState {
++    l4: DebouncedPaddle,
++    r4: DebouncedPaddle,
++    keyboard_state: MacroKeyboardDataReport,
++    pressed_usages: BTreeSet<u8>,
++}
++
++impl MacroKeyboardState {
++    pub fn new(now: Instant) -> Self {
++        Self {
++            l4: DebouncedPaddle::new(now),
++            r4: DebouncedPaddle::new(now),
++            keyboard_state: MacroKeyboardDataReport::default(),
++            pressed_usages: BTreeSet::new(),
++        }
++    }
++
++    pub fn process_tick(
++        &mut self,
++        report: Option<MacroKeyboardDataReport>,
++        now: Instant,
++    ) -> Vec<Event> {
++        let mut events = Vec::new();
++        let state = match report {
++            Some(input_report) => {
++                self.keyboard_state = input_report;
++                self.diff_keyboard_usages(&input_report, &mut events);
++                input_report
++            }
++            None => self.keyboard_state,
++        };
++
++        if let Some(ev) = self
++            .l4
++            .step(state.has_any_key(&L4_CODES), now, GamepadButtonEvent::L4)
++        {
++            events.push(ev);
++        }
++        if let Some(ev) = self
++            .r4
++            .step(state.has_any_key(&R4_CODES), now, GamepadButtonEvent::R4)
++        {
++            events.push(ev);
++        }
++
++        events
++    }
++
++    fn diff_keyboard_usages(&mut self, report: &MacroKeyboardDataReport, events: &mut Vec<Event>) {
++        if report.keys.iter().all(|&k| k == HID_USAGE_ERROR_ROLLOVER) {
++            return;
++        }
++
++        let mut next_usages = BTreeSet::new();
++        for bit in 0..8u8 {
++            if (report.modifiers & (1 << bit)) != 0 {
++                next_usages.insert(HID_USAGE_LEFT_CTRL + bit);
++            }
++        }
++        for &code in &report.keys {
++            if code >= HID_USAGE_FIRST_KEY && !L4_CODES.contains(&code) && !R4_CODES.contains(&code)
++            {
++                next_usages.insert(code);
++            }
++        }
++
++        for &usage in self.pressed_usages.difference(&next_usages) {
++            events.push(Event::Keyboard(KeyboardEvent {
++                usage,
++                pressed: false,
++            }));
++        }
++        for &usage in next_usages.difference(&self.pressed_usages) {
++            events.push(Event::Keyboard(KeyboardEvent {
++                usage,
++                pressed: true,
++            }));
++        }
++        self.pressed_usages = next_usages;
++    }
++}
++
+ pub struct MacroKeyboardDriver {
+     /// HIDRAW device instance
+     device: HidDevice,
+-    /// Whether or not we are currently holding L4
+-    l4_pressed: bool,
+-    /// Whether or not we are currently holding R4
+-    r4_pressed: bool,
+-    /// Timestamp of the last L4 event.
+-    l4_last_pressed: Instant,
+-    /// Timestamp of the last R4 event.
+-    r4_last_pressed: Instant,
+-    /// State for the keyboard device
+-    keyboard_state: Option<MacroKeyboardDataReport>,
++    state: MacroKeyboardState,
+     filtered_events: Vec<Event>,
+ }
+ 
+@@ -58,16 +185,12 @@ impl MacroKeyboardDriver {
+ 
+         Ok(Self {
+             device,
+-            l4_pressed: false,
+-            r4_pressed: false,
+-            l4_last_pressed: Instant::now(),
+-            r4_last_pressed: Instant::now(),
+-            keyboard_state: None,
++            state: MacroKeyboardState::new(Instant::now()),
+             filtered_events: vec![],
+         })
+     }
+ 
+-    /// Poll the device and read input reports
++    /// Update filtered capabilities that should not be emitted by this driver
+     pub fn update_filtered_events(&mut self, events: Vec<Event>) {
+         self.filtered_events = events;
+     }
+@@ -76,119 +199,159 @@ impl MacroKeyboardDriver {
+         self.filtered_events.iter().any(|f| f.variant_eq(event))
+     }
+ 
+-    fn emit(&mut self, events: &mut Vec<Event>, event: Event) {
+-        if !self.is_filtered(&event) {
+-            events.push(event);
+-        }
++    fn emit_filtered(&self, events: Vec<Event>) -> Vec<Event> {
++        events
++            .into_iter()
++            .filter(|e| !self.is_filtered(e))
++            .collect()
+     }
+ 
+     pub fn poll(&mut self) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
+-        // Read data from the device into a buffer
+         let mut buf = [0; KEYBOARD_PACKET_SIZE];
+         let bytes_read = self.device.read_timeout(&mut buf[..], HID_TIMEOUT)?;
+ 
+-        let slice = &buf[..bytes_read];
+-
+-        let mut events = match bytes_read {
++        let report = match bytes_read {
+             KEYBOARD_PACKET_SIZE => {
+                 log::trace!("Got macro event");
+-                let sized_buf = slice.try_into()?;
+-                self.handle_input_report(sized_buf)?
+-            }
+-            0 => {
+-                // Timed out, replay previous events to renew last_pressed
+-                self.translate_events(self.keyboard_state)
++                Some(MacroKeyboardDataReport::unpack(&buf)?)
+             }
++            0 => None,
+             _ => {
+                 return Err("Invalid packet size for macro keyboard data.".into());
+             }
+         };
+ 
+-        // Check for release conditions
+-        if self.l4_pressed && self.l4_last_pressed.elapsed() > RELEASE_DELAY {
+-            log::trace!("Ended L4 event");
+-            self.emit(
+-                &mut events,
+-                Event::GamepadButton(GamepadButtonEvent::L4(BinaryInput { pressed: false })),
+-            );
+-            self.l4_pressed = false;
+-        }
++        let events = self.state.process_tick(report, Instant::now());
++        Ok(self.emit_filtered(events))
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
+ 
+-        if self.r4_pressed && self.r4_last_pressed.elapsed() > RELEASE_DELAY {
+-            log::trace!("Ended R4 event");
+-            self.emit(
+-                &mut events,
+-                Event::GamepadButton(GamepadButtonEvent::R4(BinaryInput { pressed: false })),
+-            );
+-            self.r4_pressed = false;
++    fn report(modifiers: u8, keys: [u8; 6]) -> MacroKeyboardDataReport {
++        MacroKeyboardDataReport {
++            modifiers,
++            reserved: 0,
++            keys,
+         }
+-
+-        Ok(events)
+     }
+ 
+-    /// Unpacks the buffer into a [MacroKeyboardData] structure and updates
+-    /// the internal keyboard_state
+-    fn handle_input_report(
+-        &mut self,
+-        buf: [u8; KEYBOARD_PACKET_SIZE],
+-    ) -> Result<Vec<Event>, Box<dyn Error + Send + Sync>> {
+-        let input_report = MacroKeyboardDataReport::unpack(&buf)?;
++    #[test]
++    fn debounces_l4_and_r4_pulsing_for_wincontrols_and_hhd_codes() {
++        let t0 = Instant::now();
++        let mut state = MacroKeyboardState::new(t0);
+ 
+-        // Update the state
+-        let old_state = self.update_keyboard_state(input_report);
++        // First packet with HHD F20 (0x6f) immediately presses L4.
++        let evs = state.process_tick(Some(report(0, [0x6f, 0, 0, 0, 0, 0])), t0);
++        assert_eq!(evs.len(), 1);
++        assert!(matches!(
++            evs[0],
++            Event::GamepadButton(GamepadButtonEvent::L4(BinaryInput { pressed: true }))
++        ));
+ 
+-        // Translate the state into a stream of input events
+-        let events = self.translate_events(old_state);
++        // 24 ms release report + 20 ms gap (44 ms total pulse period) keeps L4 held.
++        assert!(state
++            .process_tick(Some(report(0, [0; 6])), t0 + Duration::from_millis(24))
++            .is_empty());
++        assert!(state
++            .process_tick(None, t0 + Duration::from_millis(40))
++            .is_empty());
++        assert!(state
++            .process_tick(
++                Some(report(0, [0x6f, 0, 0, 0, 0, 0])),
++                t0 + Duration::from_millis(44)
++            )
++            .is_empty());
+ 
+-        Ok(events)
+-    }
++        // Final release + >60 ms silence releases L4.
++        assert!(state
++            .process_tick(Some(report(0, [0; 6])), t0 + Duration::from_millis(68))
++            .is_empty());
++        let evs = state.process_tick(None, t0 + Duration::from_millis(110));
++        assert_eq!(evs.len(), 1);
++        assert!(matches!(
++            evs[0],
++            Event::GamepadButton(GamepadButtonEvent::L4(BinaryInput { pressed: false }))
++        ));
+ 
+-    /// Update macro keyboard state
+-    fn update_keyboard_state(
+-        &mut self,
+-        input_report: MacroKeyboardDataReport,
+-    ) -> Option<MacroKeyboardDataReport> {
+-        let old_state = self.keyboard_state;
+-        self.keyboard_state = Some(input_report);
+-        old_state
++        // PrintScreen (0x46) and Pause (0x48) also work together.
++        let t1 = t0 + Duration::from_millis(200);
++        let evs = state.process_tick(Some(report(0, [0x46, 0x48, 0, 0, 0, 0])), t1);
++        assert_eq!(evs.len(), 2);
++        assert!(matches!(
++            evs[0],
++            Event::GamepadButton(GamepadButtonEvent::L4(BinaryInput { pressed: true }))
++        ));
++        assert!(matches!(
++            evs[1],
++            Event::GamepadButton(GamepadButtonEvent::R4(BinaryInput { pressed: true }))
++        ));
+     }
+ 
+-    /// Translate the state into individual events
+-    fn translate_events(&mut self, old_state: Option<MacroKeyboardDataReport>) -> Vec<Event> {
+-        let mut events = Vec::new();
+-        let Some(state) = self.keyboard_state else {
+-            return events;
+-        };
++    #[test]
++    fn forwards_mouse_mode_keyboard_usages_and_modifiers_without_timeout_dups() {
++        let t0 = Instant::now();
++        let mut state = MacroKeyboardState::new(t0);
+ 
+-        // Translate state changes into events if they have changed
+-        let Some(_) = old_state else {
+-            return events;
+-        };
++        // LeftShift (0x02 -> 0xE1) + W (0x1a)
++        let evs = state.process_tick(Some(report(0x02, [0x1a, 0, 0, 0, 0, 0])), t0);
++        assert_eq!(evs.len(), 2);
++        assert!(matches!(
++            evs[0],
++            Event::Keyboard(KeyboardEvent {
++                usage: 0x1a,
++                pressed: true
++            })
++        ));
++        assert!(matches!(
++            evs[1],
++            Event::Keyboard(KeyboardEvent {
++                usage: 0xE1,
++                pressed: true
++            })
++        ));
+ 
+-        if state.has_key(L4_CODE) {
+-            self.l4_last_pressed = Instant::now();
+-            if !self.l4_pressed {
+-                log::trace!("Started L4 event");
+-                self.emit(
+-                    &mut events,
+-                    Event::GamepadButton(GamepadButtonEvent::L4(BinaryInput { pressed: true })),
+-                );
+-                self.l4_pressed = true;
+-            }
+-        }
++        // Polling timeout emits nothing for held keyboard keys.
++        assert!(state
++            .process_tick(None, t0 + Duration::from_millis(20))
++            .is_empty());
+ 
+-        if state.has_key(R4_CODE) {
+-            self.r4_last_pressed = Instant::now();
+-            if !self.r4_pressed {
+-                log::trace!("Started R4 event");
+-                self.emit(
+-                    &mut events,
+-                    Event::GamepadButton(GamepadButtonEvent::R4(BinaryInput { pressed: true })),
+-                );
+-                self.r4_pressed = true;
+-            }
+-        }
++        // ErrorRollOver packet leaves current keys untouched.
++        assert!(state
++            .process_tick(
++                Some(report(0x02, [0x01; 6])),
++                t0 + Duration::from_millis(30)
++            )
++            .is_empty());
+ 
+-        events
++        // Transition to A (0x04) releases W and Shift, presses A.
++        let evs = state.process_tick(
++            Some(report(0x00, [0x04, 0, 0, 0, 0, 0])),
++            t0 + Duration::from_millis(40),
++        );
++        assert_eq!(evs.len(), 3);
++        assert!(matches!(
++            evs[0],
++            Event::Keyboard(KeyboardEvent {
++                usage: 0x1a,
++                pressed: false
++            })
++        ));
++        assert!(matches!(
++            evs[1],
++            Event::Keyboard(KeyboardEvent {
++                usage: 0xE1,
++                pressed: false
++            })
++        ));
++        assert!(matches!(
++            evs[2],
++            Event::Keyboard(KeyboardEvent {
++                usage: 0x04,
++                pressed: true
++            })
++        ));
+     }
+ }
+diff --git a/src/input/source/hidraw/gpd_device/macro_keyboard.rs b/src/input/source/hidraw/gpd_device/macro_keyboard.rs
+index a2ca823..de2e529 100644
+--- a/src/input/source/hidraw/gpd_device/macro_keyboard.rs
++++ b/src/input/source/hidraw/gpd_device/macro_keyboard.rs
+@@ -39,7 +39,16 @@ impl SourceInputDevice for GpdMacroKeyboard {
+     }
+ 
+     fn get_capabilities(&self) -> Result<Vec<Capability>, InputError> {
+-        Ok(CAPABILITIES.into())
++        let mut caps = vec![
++            Capability::Gamepad(Gamepad::Button(GamepadButton::LeftPaddle1)),
++            Capability::Gamepad(Gamepad::Button(GamepadButton::RightPaddle1)),
++        ];
++        caps.extend(
++            super::KEY_USAGE_MAP
++                .iter()
++                .map(|(_, kb)| Capability::Keyboard(kb.clone())),
++        );
++        Ok(caps)
+     }
+ }
+ 
+@@ -59,11 +68,9 @@ fn translate_events(events: Vec<event::Event>) -> Vec<NativeEvent> {
+ /// Translate the given event into a native event
+ fn translate_event(event: event::Event) -> Option<NativeEvent> {
+     let value = event.to_value()?;
+-    Some(NativeEvent::new(event.to_capability(), value))
++    let cap = event.to_capability();
++    if matches!(cap, Capability::NotImplemented) {
++        return None;
++    }
++    Some(NativeEvent::new(cap, value))
+ }
+-
+-/// List of all input capabilities that the GPD Win Mini macro keyboard driver implements
+-pub const CAPABILITIES: &[Capability] = &[
+-    Capability::Gamepad(Gamepad::Button(GamepadButton::LeftPaddle1)),
+-    Capability::Gamepad(Gamepad::Button(GamepadButton::RightPaddle1)),
+-];
+diff --git a/src/input/source/hidraw/gpd_device/mod.rs b/src/input/source/hidraw/gpd_device/mod.rs
+index 68667c8..92a4917 100644
+--- a/src/input/source/hidraw/gpd_device/mod.rs
++++ b/src/input/source/hidraw/gpd_device/mod.rs
+@@ -2,7 +2,8 @@ use crate::{
+     drivers::gpd_device::event,
+     input::{
+         capability::{
+-            Capability, Gamepad, GamepadButton, GamepadTrigger, Touch, TouchButton, Touchpad,
++            Capability, Gamepad, GamepadButton, GamepadTrigger, Keyboard, Touch, TouchButton,
++            Touchpad,
+         },
+         event::value::InputValue,
+         source::EventCapability,
+@@ -13,12 +14,148 @@ pub mod macro_keyboard;
+ pub mod touchpad_2023;
+ pub mod touchpad_2024;
+ 
++/// Single bidirectional lookup table mapping USB HID Usage Page 0x07 codes
++/// (excluding L4/R4 paddle codes handled separately) to InputPlumber [Keyboard].
++pub const KEY_USAGE_MAP: &[(u8, Keyboard)] = &[
++    (0x04, Keyboard::KeyA),
++    (0x05, Keyboard::KeyB),
++    (0x06, Keyboard::KeyC),
++    (0x07, Keyboard::KeyD),
++    (0x08, Keyboard::KeyE),
++    (0x09, Keyboard::KeyF),
++    (0x0a, Keyboard::KeyG),
++    (0x0b, Keyboard::KeyH),
++    (0x0c, Keyboard::KeyI),
++    (0x0d, Keyboard::KeyJ),
++    (0x0e, Keyboard::KeyK),
++    (0x0f, Keyboard::KeyL),
++    (0x10, Keyboard::KeyM),
++    (0x11, Keyboard::KeyN),
++    (0x12, Keyboard::KeyO),
++    (0x13, Keyboard::KeyP),
++    (0x14, Keyboard::KeyQ),
++    (0x15, Keyboard::KeyR),
++    (0x16, Keyboard::KeyS),
++    (0x17, Keyboard::KeyT),
++    (0x18, Keyboard::KeyU),
++    (0x19, Keyboard::KeyV),
++    (0x1a, Keyboard::KeyW),
++    (0x1b, Keyboard::KeyX),
++    (0x1c, Keyboard::KeyY),
++    (0x1d, Keyboard::KeyZ),
++    (0x1e, Keyboard::Key1),
++    (0x1f, Keyboard::Key2),
++    (0x20, Keyboard::Key3),
++    (0x21, Keyboard::Key4),
++    (0x22, Keyboard::Key5),
++    (0x23, Keyboard::Key6),
++    (0x24, Keyboard::Key7),
++    (0x25, Keyboard::Key8),
++    (0x26, Keyboard::Key9),
++    (0x27, Keyboard::Key0),
++    (0x28, Keyboard::KeyEnter),
++    (0x29, Keyboard::KeyEsc),
++    (0x2a, Keyboard::KeyBackspace),
++    (0x2b, Keyboard::KeyTab),
++    (0x2c, Keyboard::KeySpace),
++    (0x2d, Keyboard::KeyMinus),
++    (0x2e, Keyboard::KeyEqual),
++    (0x2f, Keyboard::KeyLeftBrace),
++    (0x30, Keyboard::KeyRightBrace),
++    (0x31, Keyboard::KeyBackslash),
++    (0x33, Keyboard::KeySemicolon),
++    (0x34, Keyboard::KeyApostrophe),
++    (0x35, Keyboard::KeyGrave),
++    (0x36, Keyboard::KeyComma),
++    (0x37, Keyboard::KeyDot),
++    (0x38, Keyboard::KeySlash),
++    (0x39, Keyboard::KeyCapslock),
++    (0x3a, Keyboard::KeyF1),
++    (0x3b, Keyboard::KeyF2),
++    (0x3c, Keyboard::KeyF3),
++    (0x3d, Keyboard::KeyF4),
++    (0x3e, Keyboard::KeyF5),
++    (0x3f, Keyboard::KeyF6),
++    (0x40, Keyboard::KeyF7),
++    (0x41, Keyboard::KeyF8),
++    (0x42, Keyboard::KeyF9),
++    (0x43, Keyboard::KeyF10),
++    (0x44, Keyboard::KeyF11),
++    (0x45, Keyboard::KeyF12),
++    (0x47, Keyboard::KeyScrollLock),
++    (0x49, Keyboard::KeyInsert),
++    (0x4a, Keyboard::KeyHome),
++    (0x4b, Keyboard::KeyPageUp),
++    (0x4c, Keyboard::KeyDelete),
++    (0x4d, Keyboard::KeyEnd),
++    (0x4e, Keyboard::KeyPageDown),
++    (0x4f, Keyboard::KeyRight),
++    (0x50, Keyboard::KeyLeft),
++    (0x51, Keyboard::KeyDown),
++    (0x52, Keyboard::KeyUp),
++    (0x53, Keyboard::KeyNumlock),
++    (0x54, Keyboard::KeyKpSlash),
++    (0x55, Keyboard::KeyKpAsterisk),
++    (0x56, Keyboard::KeyKpMinus),
++    (0x57, Keyboard::KeyKpPlus),
++    (0x58, Keyboard::KeyKpEnter),
++    (0x59, Keyboard::KeyKp1),
++    (0x5a, Keyboard::KeyKp2),
++    (0x5b, Keyboard::KeyKp3),
++    (0x5c, Keyboard::KeyKp4),
++    (0x5d, Keyboard::KeyKp5),
++    (0x5e, Keyboard::KeyKp6),
++    (0x5f, Keyboard::KeyKp7),
++    (0x60, Keyboard::KeyKp8),
++    (0x61, Keyboard::KeyKp9),
++    (0x62, Keyboard::KeyKp0),
++    (0x63, Keyboard::KeyKpDot),
++    (0x64, Keyboard::Key102nd),
++    (0x65, Keyboard::KeyCompose),
++    (0x66, Keyboard::KeyPower),
++    (0x67, Keyboard::KeyKpEqual),
++    (0x68, Keyboard::KeyF13),
++    (0x69, Keyboard::KeyF14),
++    (0x6a, Keyboard::KeyF15),
++    (0x6b, Keyboard::KeyF16),
++    (0x6c, Keyboard::KeyF17),
++    (0x6d, Keyboard::KeyF18),
++    (0x6e, Keyboard::KeyF19),
++    (0x71, Keyboard::KeyF22),
++    (0x72, Keyboard::KeyF23),
++    (0x73, Keyboard::KeyF24),
++    (0x7f, Keyboard::KeyMute),
++    (0x80, Keyboard::KeyVolumeUp),
++    (0x81, Keyboard::KeyVolumeDown),
++    (0xe0, Keyboard::KeyLeftCtrl),
++    (0xe1, Keyboard::KeyLeftShift),
++    (0xe2, Keyboard::KeyLeftAlt),
++    (0xe3, Keyboard::KeyLeftMeta),
++    (0xe4, Keyboard::KeyRightCtrl),
++    (0xe5, Keyboard::KeyRightShift),
++    (0xe6, Keyboard::KeyRightAlt),
++    (0xe7, Keyboard::KeyRightMeta),
++];
++
++fn hid_usage_to_keyboard(usage: u8) -> Option<Keyboard> {
++    KEY_USAGE_MAP
++        .iter()
++        .find_map(|(code, kb)| (*code == usage).then(|| kb.clone()))
++}
++
++fn keyboard_to_hid_usage(kb: &Keyboard) -> Option<u8> {
++    KEY_USAGE_MAP
++        .iter()
++        .find_map(|(code, entry)| (entry == kb).then_some(*code))
++}
++
+ /// All GPD sources share the driver events, so the capability mapping is
+ /// shared. It covers the union of all three devices' capabilities.
+ impl EventCapability for event::Event {
+     fn to_value(&self) -> Option<InputValue> {
+         match self {
+             event::Event::GamepadButton(button) => Some(InputValue::Bool(button.pressed())),
++            event::Event::Keyboard(key) => Some(InputValue::Bool(key.pressed)),
+             event::Event::TouchButton(button) => Some(InputValue::Bool(button.pressed())),
+             // The touchpad axis and force trigger use per-model max values,
+             // so the touchpad sources normalize them in translate_event
+@@ -36,6 +173,10 @@ impl EventCapability for event::Event {
+                     Capability::Gamepad(Gamepad::Button(GamepadButton::RightPaddle1))
+                 }
+             },
++            event::Event::Keyboard(key) => match hid_usage_to_keyboard(key.usage) {
++                Some(kb) => Capability::Keyboard(kb),
++                None => Capability::NotImplemented,
++            },
+             event::Event::TouchAxis(_) => Capability::Touchpad(Touchpad::RightPad(Touch::Motion)),
+             event::Event::TouchButton(button) => match button {
+                 event::TouchButtonEvent::Left(_) => {
+@@ -60,6 +201,13 @@ impl EventCapability for event::Event {
+                 };
+                 Some(event::Event::GamepadButton(event))
+             }
++            Capability::Keyboard(kb) => {
++                let usage = keyboard_to_hid_usage(kb)?;
++                Some(event::Event::Keyboard(event::KeyboardEvent {
++                    usage,
++                    pressed: false,
++                }))
++            }
+             Capability::Gamepad(Gamepad::Trigger(GamepadTrigger::RightTouchpadForce)) => Some(
+                 event::Event::Trigger(event::TriggerEvent::PadForce(Default::default())),
+             ),
+-- 
+2.56.1
+

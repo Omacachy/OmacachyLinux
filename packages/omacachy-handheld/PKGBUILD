@@ -1,14 +1,14 @@
 # Maintainer: omacachy
 pkgname=omacachy-handheld
-pkgver=0.2.0
-pkgrel=2
+pkgver=0.3.0
+pkgrel=1
 pkgdesc='Handheld gaming integration (InputPlumber) and probe tools for Omacachy'
 arch=('any')
 url='https://github.com/Omacachy/OmacachyLinux'
 license=('MIT')
 depends=(
   'bash'
-  'inputplumber'
+  'inputplumber>=0.86.0.omacachy1'
   'steamos-manager'
   'evtest'
   'hid-tools'
@@ -17,25 +17,10 @@ depends=(
   'usbutils'
   'libinput'
 )
-backup=(
-  'etc/inputplumber/devices.d/50-gpd_winmini.yaml'
-  'etc/inputplumber/capability_maps.d/gpd_winmini_custom.yaml'
-)
 install='omacachy-handheld.install'
 
 package() {
   local here="$startdir"
   install -Dm755 "$here/bin/omacachy-apply-handheld" "$pkgdir/usr/bin/omacachy-apply-handheld"
   install -Dm755 "$here/bin/omacachy-handheld-probe" "$pkgdir/usr/bin/omacachy-handheld-probe"
-  install -Dm755 "$here/bin/apply-inputplumber-overrides" "$pkgdir/usr/lib/omacachy-handheld/apply-inputplumber-overrides"
-
-  install -Dm644 "$here/inputplumber/devices.d/50-gpd_winmini.yaml" \
-    "$pkgdir/etc/inputplumber/devices.d/50-gpd_winmini.yaml"
-  install -Dm644 "$here/inputplumber/capability_maps.d/gpd_winmini_custom.yaml" \
-    "$pkgdir/etc/inputplumber/capability_maps.d/gpd_winmini_custom.yaml"
-
-  install -Dm644 "$here/hooks/90-omacachy-inputplumber-overrides.hook" \
-    "$pkgdir/usr/share/libalpm/hooks/90-omacachy-inputplumber-overrides.hook"
-  install -Dm644 "$here/hooks/91-omacachy-inputplumber-overrides-restore.hook" \
-    "$pkgdir/usr/share/libalpm/hooks/91-omacachy-inputplumber-overrides-restore.hook"
 }

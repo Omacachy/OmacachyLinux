@@ -1,0 +1,37 @@
+# Maintainer: omacachy
+pkgname=inputplumber
+pkgver=0.86.0.omacachy1
+pkgrel=1
+pkgdesc='Open source input router and remapper daemon for Linux (Omacachy fork)'
+arch=('x86_64')
+url='https://github.com/Omacachy/InputPlumber'
+license=('GPL-3.0-or-later')
+depends=('dbus' 'libgcc' 'glibc' 'libevdev' 'libiio' 'systemd-libs')
+provides=('inputplumber')
+conflicts=('inputplumber')
+options=('!lto')
+
+build() {
+  [[ -n ${INPUTPLUMBER_SRC:-} && -d $INPUTPLUMBER_SRC ]] || {
+    echo "inputplumber builds only from a patched InputPlumber tree: set INPUTPLUMBER_SRC (tools/build-packages)" >&2
+    exit 1
+  }
+  rm -rf "$srcdir/inputplumber"
+  cp -a "$INPUTPLUMBER_SRC" "$srcdir/inputplumber"
+  cd "$srcdir/inputplumber"
+  local host_triple
+  host_triple=$(rustc -vV | sed -n 's/host: //p')
+  RUSTFLAGS="" cargo build --release --locked --target "$host_triple"
+}
+
+check() {
+  cd "$srcdir/inputplumber"
+  local host_triple
+  host_triple=$(rustc -vV | sed -n 's/host: //p')
+  RUSTFLAGS="" cargo test --release --locked --target "$host_triple" gpd_device
+}
+
+package() {
+  cd "$srcdir/inputplumber"
+  make install BUILD_TYPE=release PREFIX="$pkgdir/usr"
+}

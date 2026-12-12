@@ -69,6 +69,7 @@ declare -A inputs=(
   [omacachy-fish]=$(hash_files packages/omacachy-fish)
   [omacachy-keyring]=$(hash_files packages/omacachy-keyring)
   [omacachy-handheld]=$(hash_files packages/omacachy-handheld)
+  [inputplumber]=$( { grep '^upstream/inputplumber[[:space:]]' "$root/profiles/upstreams.tsv"; hash_files packages/inputplumber; } | sha256sum | cut -c1-16 )
 )
 
 # --- What is published ---------------------------------------------------------

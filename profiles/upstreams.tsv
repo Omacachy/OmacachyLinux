@@ -9,3 +9,4 @@ upstream/cachyos-calamares	https://github.com/CachyOS/cachyos-calamares.git	2462
 upstream/omarchy-pkgs	https://github.com/omacom-io/omarchy-pkgs.git	f8768f675341f3c76f2ed412c62ff9af23cbd178	master	packages
 upstream/omarchy-iso	https://github.com/omacom/omarchy-iso.git	d8711c37755be45a3681b7ae9944ac8d66e47dcc	quattro	offline-iso
 upstream/cachyos-settings	https://github.com/CachyOS/cachyos-settings.git	eeaa3d95710c52d86b5a99707de808f02bde44d9	master	branding
+upstream/inputplumber	https://github.com/Omacachy/InputPlumber.git	400d42c39fef529f5608fc16525f17314f74429d	main	inputplumber
