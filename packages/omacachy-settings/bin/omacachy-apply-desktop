@@ -79,6 +79,10 @@ if [[ -f /usr/lib/systemd/system/scx_loader.service && ! -f /etc/scx_loader.toml
   systemctl enable scx_loader.service
 fi
 
+if command -v omacachy-apply-handheld >/dev/null; then
+  omacachy-apply-handheld --user "$user"
+fi
+
 # Omacachy's black boot splash, unless a Plymouth theme was chosen
 # (plymouthd.conf names one). The initramfs carries the splash, so it is
 # rebuilt here when this changed it; the offline image selects it at build

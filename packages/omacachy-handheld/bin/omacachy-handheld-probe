@@ -1,0 +1,139 @@
+#!/bin/bash
+# Capture DMI, evdev, hidraw, USB, I2C, IIO, chwd, and HHD diagnostics to help
+# author an InputPlumber device config for a handheld gaming PC.
+#
+# Usage: omacachy-handheld-probe [--out PATH | --stdout]
+#
+# Examples:
+#   sudo omacachy-handheld-probe
+#   sudo omacachy-handheld-probe --out /tmp/win-mini-2025.txt
+#   omacachy-handheld-probe --stdout
+
+set -euo pipefail
+
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+out_path=""
+to_stdout=0
+while (($#)); do
+  case "$1" in
+    --out) out_path=${2:-}; shift 2 ;;
+    --stdout) to_stdout=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+  esac
+done
+
+target_user=${SUDO_USER:-$USER}
+target_home=$(getent passwd "$target_user" | cut -d: -f6)
+[[ -n $target_home ]] || target_home=$HOME
+
+if (( ! to_stdout )) && [[ -z $out_path ]]; then
+  out_path="$target_home/omacachy-handheld-probe-$(date +%Y%m%d-%H%M%S).txt"
+fi
+
+run_section() {
+  local title=$1
+  shift
+  printf '\n=== %s ===\n' "$title"
+  "$@" 2>&1 || true
+}
+
+collect_report() {
+  printf 'Omacachy Handheld Probe\n'
+  printf 'Generated: %s\n' "$(date -Is)"
+  printf 'User: %s (euid=%s)\n' "$target_user" "$EUID"
+
+  printf '\n=== DMI (/sys/class/dmi/id) ===\n'
+  local field
+  for field in sys_vendor product_name product_version product_sku board_vendor board_name bios_vendor bios_version bios_date; do
+    if [[ -r /sys/class/dmi/id/$field ]]; then
+      printf '%s=%s\n' "$field" "$(<"/sys/class/dmi/id/$field")"
+    fi
+  done
+
+  if command -v dmidecode >/dev/null; then
+    run_section "dmidecode (system, baseboard)" dmidecode -t system -t baseboard
+  fi
+
+  run_section "Kernel and CPU" uname -a
+  if command -v lscpu >/dev/null; then
+    printf '\n--- lscpu summary ---\n'
+    lscpu | grep -E '^(Architecture|Model name|Vendor ID):' || true
+  fi
+
+  if [[ -r /proc/bus/input/devices ]]; then
+    run_section "/proc/bus/input/devices" cat /proc/bus/input/devices
+  fi
+
+  if command -v libinput >/dev/null; then
+    run_section "libinput list-devices" libinput list-devices
+  fi
+
+  if command -v lsusb >/dev/null; then
+    run_section "lsusb" lsusb
+    run_section "lsusb -t" lsusb -t
+  fi
+
+  printf '\n=== hidraw devices (/sys/class/hidraw) ===\n'
+  local h
+  for h in /sys/class/hidraw/hidraw*; do
+    [[ -e $h ]] || continue
+    printf -- '--- %s ---\n' "${h##*/}"
+    [[ -r $h/device/uevent ]] && sed 's/^/  uevent: /' "$h/device/uevent"
+    [[ -r $h/device/modalias ]] && printf '  modalias: %s\n' "$(<"$h/device/modalias")"
+    for iname in "$h"/device/input/input*/name; do
+      [[ -r $iname ]] && printf '  input_name: %s\n' "$(<"$iname")"
+    done
+    if [[ -r $h/device/report_descriptor ]]; then
+      local rbytes
+      rbytes=$(wc -c <"$h/device/report_descriptor")
+      printf '  report_descriptor_bytes: %s\n' "$rbytes"
+      if command -v hid-decode >/dev/null; then
+        hid-decode "$h/device/report_descriptor" 2>&1 | sed 's/^/  /' || true
+      fi
+    fi
+  done
+
+  printf '\n=== IIO sensors (/sys/bus/iio/devices) ===\n'
+  local iio
+  for iio in /sys/bus/iio/devices/iio:device*; do
+    [[ -e $iio ]] || continue
+    printf -- '--- %s ---\n' "${iio##*/}"
+    [[ -r $iio/name ]] && printf '  name: %s\n' "$(<"$iio/name")"
+    [[ -r $iio/mount_matrix ]] && printf '  mount_matrix: %s\n' "$(<"$iio/mount_matrix")"
+    [[ -r $iio/in_mount_matrix ]] && printf '  in_mount_matrix: %s\n' "$(<"$iio/in_mount_matrix")"
+    ls -1 "$iio" 2>/dev/null | grep -E '^(in_accel|in_anglvel)' | sed 's/^/  attr: /' || true
+  done
+
+  printf '\n=== I2C devices (/sys/bus/i2c/devices) ===\n'
+  local i2c
+  for i2c in /sys/bus/i2c/devices/*; do
+    [[ -r $i2c/name ]] || continue
+    printf '%s: name=%s' "${i2c##*/}" "$(<"$i2c/name")"
+    [[ -r $i2c/modalias ]] && printf ' modalias=%s' "$(<"$i2c/modalias")"
+    printf '\n'
+  done
+
+  if command -v chwd >/dev/null; then
+    run_section "chwd --list" chwd --list
+    run_section "chwd --list-all" chwd --list-all
+  fi
+
+  printf '\n=== Input Daemon Services ===\n'
+  for svc in "hhd@${target_user}.service" inputplumber.service inputplumber-suspend.service steamos-manager.service; do
+    printf '%s: enabled=%s active=%s\n' "$svc" \
+      "$(systemctl is-enabled "$svc" 2>/dev/null || echo unknown)" \
+      "$(systemctl is-active "$svc" 2>/dev/null || echo unknown)"
+  done
+}
+
+if (( to_stdout )); then
+  collect_report
+else
+  collect_report >"$out_path"
+  if [[ -n ${SUDO_UID:-} && -n ${SUDO_GID:-} ]]; then
+    chown "$SUDO_UID:$SUDO_GID" "$out_path"
+  fi
+  echo "Wrote handheld probe report: $out_path"
+fi

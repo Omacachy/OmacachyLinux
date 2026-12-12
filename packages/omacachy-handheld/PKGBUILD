@@ -1,0 +1,26 @@
+# Maintainer: omacachy
+pkgname=omacachy-handheld
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Handheld gaming integration and input probe tools for Omacachy (HHD)'
+arch=('any')
+url='https://github.com/Omacachy/OmacachyLinux'
+license=('MIT')
+depends=(
+  'bash'
+  'hhd'
+  'hhd-ui'
+  'evtest'
+  'hid-tools'
+  'dmidecode'
+  'i2c-tools'
+  'usbutils'
+  'libinput'
+)
+install='omacachy-handheld.install'
+
+package() {
+  local here="$startdir"
+  install -Dm755 "$here/bin/omacachy-apply-handheld" "$pkgdir/usr/bin/omacachy-apply-handheld"
+  install -Dm755 "$here/bin/omacachy-handheld-probe" "$pkgdir/usr/bin/omacachy-handheld-probe"
+}
