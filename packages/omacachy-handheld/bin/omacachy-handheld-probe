@@ -121,12 +121,21 @@ collect_report() {
   fi
 
   printf '\n=== Input Daemon Services ===\n'
-  for svc in "hhd@${target_user}.service" inputplumber.service inputplumber-suspend.service steamos-manager.service; do
+  for svc in inputplumber.service inputplumber-suspend.service steamos-manager.service "hhd@${target_user}.service"; do
     local enabled active
     enabled=$(systemctl is-enabled "$svc" 2>/dev/null) || [[ -n $enabled ]] || enabled=not-installed
     active=$(systemctl is-active "$svc" 2>/dev/null) || [[ -n $active ]] || active=unknown
     printf '%s: enabled=%s active=%s\n' "$svc" "$enabled" "$active"
   done
+
+  if command -v inputplumber >/dev/null; then
+    run_section "inputplumber devices list" inputplumber devices list
+  fi
+
+  if [[ -d /etc/inputplumber/devices.d ]]; then
+    printf '\n=== /etc/inputplumber overrides ===\n'
+    ls -la /etc/inputplumber/devices.d /etc/inputplumber/capability_maps.d 2>&1 || true
+  fi
 }
 
 if (( to_stdout )); then

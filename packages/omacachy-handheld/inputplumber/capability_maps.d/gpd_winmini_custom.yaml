@@ -1,0 +1,45 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/capability_map_v1.json
+version: 1
+kind: CapabilityMap
+name: GPD WinMini Custom
+id: gpd_winmini_custom
+
+mapping:
+  - name: Left Paddle (F20)
+    source_events:
+      - keyboard: KeyF20
+    target_event:
+      gamepad:
+        button: LeftPaddle1
+  - name: Left Paddle (SysRq)
+    source_events:
+      - keyboard: KeySysrq
+    target_event:
+      gamepad:
+        button: LeftPaddle1
+  - name: Left Paddle (F14)
+    source_events:
+      - keyboard: KeyF14
+    target_event:
+      gamepad:
+        button: LeftPaddle1
+  - name: Right Paddle (F21)
+    source_events:
+      - keyboard: KeyF21
+    target_event:
+      gamepad:
+        button: QuickAccess
+  - name: Right Paddle (Pause)
+    source_events:
+      - keyboard: KeyPause
+    target_event:
+      gamepad:
+        button: QuickAccess
+  - name: Right Paddle (F15)
+    source_events:
+      - keyboard: KeyF15
+    target_event:
+      gamepad:
+        button: QuickAccess
+
+filtered_events: []

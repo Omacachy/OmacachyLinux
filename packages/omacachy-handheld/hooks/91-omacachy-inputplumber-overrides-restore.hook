@@ -1,0 +1,9 @@
+[Trigger]
+Operation = Remove
+Type = Package
+Target = omacachy-handheld
+
+[Action]
+Description = Restoring upstream InputPlumber device configs...
+When = PostTransaction
+Exec = /usr/lib/omacachy-handheld/apply-inputplumber-overrides --restore

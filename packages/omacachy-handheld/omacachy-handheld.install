@@ -1,6 +1,6 @@
 post_install() {
   echo "==> omacachy-handheld installed."
-  echo "==> Run 'sudo omacachy-apply-handheld --user <name>' to enable hhd@<name> and disable inputplumber."
+  echo "==> Run 'sudo omacachy-apply-handheld --user <name>' to configure InputPlumber services."
   echo "==> Run 'sudo omacachy-handheld-probe' on your handheld to capture input and DMI data."
 }
 

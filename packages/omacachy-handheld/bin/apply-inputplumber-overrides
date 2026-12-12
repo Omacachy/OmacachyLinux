@@ -1,0 +1,41 @@
+#!/bin/bash
+# Suppress upstream InputPlumber device configs replaced by /etc/inputplumber/devices.d/.
+# InputPlumber loads both /usr/share/inputplumber/devices and /etc/inputplumber/devices.d
+# additively, so keeping both creates duplicate CompositeDevice entries.
+#
+# Usage: apply-inputplumber-overrides [--restore]
+#
+# Examples:
+#   /usr/lib/omacachy-handheld/apply-inputplumber-overrides
+#   /usr/lib/omacachy-handheld/apply-inputplumber-overrides --restore
+
+set -euo pipefail
+
+upstream_dir=/usr/share/inputplumber/devices
+backup_dir=/var/lib/omacachy-handheld/upstream-devices
+overrides=(50-gpd_winmini.yaml)
+
+case "${1:-}" in
+  "")
+    mkdir -p "$backup_dir"
+    for f in "${overrides[@]}"; do
+      if [[ -f "$upstream_dir/$f" ]]; then
+        mv -f "$upstream_dir/$f" "$backup_dir/$f"
+      fi
+    done
+    ;;
+  --restore)
+    if [[ -d "$upstream_dir" ]]; then
+      for f in "${overrides[@]}"; do
+        if [[ -f "$backup_dir/$f" && ! -e "$upstream_dir/$f" ]]; then
+          mv "$backup_dir/$f" "$upstream_dir/$f"
+        fi
+      done
+    fi
+    rmdir "$backup_dir" 2>/dev/null || true
+    ;;
+  *)
+    echo "Usage: $0 [--restore]" >&2
+    exit 1
+    ;;
+esac

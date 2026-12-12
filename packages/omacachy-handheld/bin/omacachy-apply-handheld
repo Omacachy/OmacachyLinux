@@ -1,7 +1,8 @@
 #!/bin/bash
-# Configure handheld input daemon (HHD) for one Omacachy user.
-# Disables and masks inputplumber if installed (for example via chwd) so it
-# does not contend with hhd for controller devices. Safe to rerun and safe in chroot.
+# Configure handheld InputPlumber stack for one Omacachy user.
+# Applies Omacachy's InputPlumber overrides, disables any legacy HHD unit,
+# and enables InputPlumber, SteamOS Manager, and SteamOS Powerbuttond.
+# Safe to rerun and safe in chroot.
 #
 # Usage: omacachy-apply-handheld --user <name>
 #
@@ -10,7 +11,7 @@
 
 set -euo pipefail
 
-usage() { sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 user=""
 while (($#)); do
@@ -27,19 +28,26 @@ done
   exit 1
 }
 
-# Prevent chwd-installed InputPlumber from grabbing devices before HHD.
-# Mask unconditionally: in offline installs chwd runs in parallel and may
-# install inputplumber after this script finishes.
-for unit in inputplumber.service inputplumber-suspend.service; do
-  systemctl disable "$unit" 2>/dev/null || true
-  systemctl mask "$unit"
-done
-
-if systemctl list-unit-files --no-legend 'hhd@.service' 2>/dev/null | grep -q .; then
-  systemctl enable "hhd@${user}.service"
-else
-  echo "omacachy-apply-handheld: hhd@.service is missing (is hhd installed?)" >&2
-  exit 1
+if [[ -x /usr/lib/omacachy-handheld/apply-inputplumber-overrides ]]; then
+  /usr/lib/omacachy-handheld/apply-inputplumber-overrides
 fi
 
-echo "Handheld daemon (hhd@${user}.service) enabled for $user."
+# Retire HHD if migrating from an earlier HHD-based handheld install.
+if systemctl list-unit-files --no-legend 'hhd@.service' 2>/dev/null | grep -q .; then
+  systemctl disable "hhd@${user}.service" 2>/dev/null || true
+fi
+
+for unit in inputplumber.service inputplumber-suspend.service; do
+  systemctl unmask "$unit" 2>/dev/null || true
+done
+
+for unit in inputplumber.service steamos-manager.service; do
+  if systemctl list-unit-files --no-legend "$unit" 2>/dev/null | grep -q .; then
+    systemctl enable "$unit"
+  else
+    echo "omacachy-apply-handheld: $unit is missing" >&2
+    exit 1
+  fi
+done
+
+echo "Handheld InputPlumber stack enabled (user context: $user)."
