@@ -4,10 +4,11 @@
 # setup that installs Omacachy only. Layers iso/online/ and artifacts/build/repo/ over
 # upstream/cachyos-live-iso/archiso.
 #
-# Usage: tools/build-iso [--offline] [--stage-only] [--keep-work] [--unpublished] [--out DIR]
+# Usage: tools/build-iso [--offline] [--edition NAME] [--stage-only] [--keep-work] [--unpublished] [--out DIR]
 #
 #   --offline      Build the offline installer ISO instead (text installer that
 #                  unpacks a prebuilt image; see tools/build-offline-iso --help)
+#   --edition NAME Edition to build: desktop (default) or handheld
 #   --stage-only   Stage artifacts/build/iso-profile/ and exit without running mkarchiso
 #   --keep-work    Keep artifacts/build/iso-work/ after building the ISO
 #   --unpublished  Build a test ISO from packages tools/publish-repo hasn't
@@ -16,10 +17,13 @@
 #
 # Examples:
 #   tools/build-iso --stage-only
+#   tools/build-iso --edition handheld --stage-only
 #   sudo tools/build-iso
+#   sudo tools/build-iso --edition handheld --unpublished
 #   sudo tools/build-iso --out artifacts/vm/
 #   sudo tools/build-iso --unpublished      (test ISO for tools/vm-iso-install)
 #   sudo tools/build-iso --offline
+#   sudo tools/build-iso --offline --edition handheld --unpublished
 
 set -euo pipefail
 
@@ -30,15 +34,17 @@ if [[ ${1:-} == --offline ]]; then
   shift
   exec "$root/tools/build-offline-iso" "$@"
 fi
+edition=desktop
 stage_only=0
 keep_work=0
 unpublished=0
 out_dir="$root/artifacts/build/iso-out"
 
-usage() { sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,24p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (($#)); do
   case "$1" in
+    --edition) edition=${2:-}; shift 2 ;;
     --stage-only) stage_only=1; shift ;;
     --keep-work) keep_work=1; shift ;;
     --unpublished) unpublished=1; shift ;;
@@ -50,6 +56,12 @@ done
 
 say() { printf '\e[32m==>\e[0m %s\n' "$*"; }
 die() { printf '\e[31mError:\e[0m %s\n' "$*" >&2; exit 1; }
+
+case "$edition" in
+  desktop) iso_name=omacachy ;;
+  handheld) iso_name=omacachy-handheld ;;
+  *) die "unknown edition '$edition' (expected: desktop or handheld)" ;;
+esac
 
 [[ -f "$root/artifacts/build/repo/omacachy.db" ]] || die "artifacts/build/repo/omacachy.db not found; run tools/build-packages first"
 [[ -d "$root/upstream/cachyos-live-iso/archiso" ]] || die "upstream/cachyos-live-iso/archiso not found; run tools/sync-upstreams"
@@ -75,12 +87,17 @@ rm -rf "$profile_dir"
 mkdir -p "$profile_dir"
 cp -a "$root/upstream/cachyos-live-iso/archiso/." "$profile_dir/"
 
-say "Applying iso/online/ overlay"
+say "Applying iso/online/ overlay ($edition)"
 cp -a "$root/iso/online/profiledef.sh" "$profile_dir/profiledef.sh"
+if [[ $edition != desktop ]]; then
+  sed -i -e "s/^iso_name=.*/iso_name=\"$iso_name\"/" \
+    -e "s/^iso_application=.*/iso_application=\"Omacachy Handheld Live\/Installer ISO (Hyprland)\"/" \
+    "$profile_dir/profiledef.sh"
+fi
 cp -a "$root/iso/online/airootfs/." "$profile_dir/airootfs/"
 
 say "Generating Calamares netinstall.yaml"
-"$root/tools/make-netinstall-yaml" \
+"$root/tools/make-netinstall-yaml" --edition "$edition" \
   -o "$profile_dir/airootfs/usr/share/omacachy-iso/calamares-overlay/etc/calamares/modules/netinstall.yaml"
 
 say "Bundling local [omacachy] repo into airootfs"
@@ -96,7 +113,7 @@ say "Writing the live package list (CachyOS live tools + Omacachy core)"
 {
   grep -vxF -f <(grep -vE '^\s*(#|$)' "$root/iso/online/live-remove.packages") \
     <(grep -vE '^\s*(#|$)' "$profile_dir/packages_desktop.x86_64")
-  "$root/tools/make-netinstall-yaml" --core-packages
+  "$root/tools/make-netinstall-yaml" --edition "$edition" --core-packages
 } | awk '!seen[$0]++' >"$profile_dir/packages.x86_64"
 rm -f "$profile_dir/packages_desktop.x86_64"
 
@@ -134,7 +151,7 @@ fi
 
 iso_ver=$(date +%y%m%d)
 printf '%s\n' "$iso_ver" > "$profile_dir/airootfs/etc/version-tag"
-printf 'desktop\n' > "$profile_dir/airootfs/etc/edition-tag"
+printf '%s\n' "$edition" > "$profile_dir/airootfs/etc/edition-tag"
 printf 'ZPOOL_VDEV_NAME_PATH=1\n' > "$profile_dir/airootfs/etc/environment"
 sed -i "s/CACHYOS_VERSION=\".*\"/CACHYOS_VERSION=\"${iso_ver}\"/" "$profile_dir/grub/grub.cfg"
 
@@ -231,7 +248,7 @@ mkdir -p "$work_dir" "$out_dir"
 
 say "Building ISO with mkarchiso -> $out_dir"
 mkarchiso -v -w "$work_dir" -o "$out_dir" "$profile_dir"
-iso_file=$(ls -t "$out_dir"/omacachy-*.iso | head -1)
+iso_file=$(ls -t "$out_dir/${iso_name}-"[0-9]*.iso | head -1)
 if (( unpublished )) && ! repo_is_published; then
   : >"$iso_file.unpublished"
 else

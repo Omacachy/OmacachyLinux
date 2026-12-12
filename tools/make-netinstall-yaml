@@ -41,6 +41,8 @@ EXTRA_OMACACHY_PKGS = [
     "omacachy-keyring",
 ]
 
+EDITIONS = ("desktop", "handheld")
+
 TOP_GROUP_RE = re.compile(r"^- name:\s*(.+?)\s*$")
 SUBGROUP_RE = re.compile(r"^(\s+)- name:\s*(.+?)\s*$")
 PKG_LINE_RE = re.compile(r"^(\s*)-\s+([^\s#]+)(?:\s*(?:#.*)?)?$")
@@ -62,7 +64,23 @@ def load_remove_packages(path: pathlib.Path) -> set[str]:
     return pkgs
 
 
-def load_omacachy_core_packages(path: pathlib.Path) -> list[str]:
+def load_edition_packages(root: pathlib.Path, edition: str) -> list[str]:
+    if edition == "desktop":
+        return []
+    path = root / "profiles" / "editions" / f"{edition}.packages"
+    if not path.is_file():
+        sys.exit(f"Error: edition package manifest not found at {path}")
+    pkgs: list[str] = []
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if line:
+            pkgs.append(line)
+    return pkgs
+
+
+def load_omacachy_core_packages(
+    path: pathlib.Path, edition_pkgs: list[str] | None = None
+) -> list[str]:
     pkgs: list[str] = []
     seen: set[str] = set()
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -76,7 +94,7 @@ def load_omacachy_core_packages(path: pathlib.Path) -> list[str]:
             if pkg and pkg not in seen:
                 seen.add(pkg)
                 pkgs.append(pkg)
-    for pkg in EXTRA_OMACACHY_PKGS:
+    for pkg in [*EXTRA_OMACACHY_PKGS, *(edition_pkgs or [])]:
         if pkg not in seen:
             seen.add(pkg)
             pkgs.append(pkg)
@@ -193,10 +211,15 @@ def filter_group_lines(group_lines: list[str], remove_pkgs: set[str]) -> list[st
     return header + kept_subs
 
 
-def render_omacachy_group(pkgs: list[str]) -> str:
+def render_omacachy_group(pkgs: list[str], edition: str = "desktop") -> str:
+    desc = (
+        "Omarchy Hyprland desktop on CachyOS"
+        if edition == "desktop"
+        else f"Omarchy Hyprland desktop ({edition}) on CachyOS"
+    )
     lines = [
         '- name: "Omacachy"',
-        '  description: "Omarchy Hyprland desktop on CachyOS"',
+        f'  description: "{desc}"',
         "  hidden: true",
         "  selected: true",
         "  critical: true",
@@ -249,6 +272,12 @@ def main(argv: list[str]) -> int:
         help="Path to upstream netinstall.yaml",
     )
     parser.add_argument(
+        "--edition",
+        choices=EDITIONS,
+        default="desktop",
+        help="Target Omacachy edition (default: desktop)",
+    )
+    parser.add_argument(
         "--core-packages",
         action="store_true",
         help="Print the Omacachy package set, one per line, and exit",
@@ -260,8 +289,10 @@ def main(argv: list[str]) -> int:
     )
     args = parser.parse_args(argv)
 
+    edition_pkgs = load_edition_packages(root, args.edition)
+
     if args.core_packages:
-        pkgs = load_omacachy_core_packages(root / "profiles" / "omarchy-packages.tsv")
+        pkgs = load_omacachy_core_packages(root / "profiles" / "omarchy-packages.tsv", edition_pkgs)
         sys.stdout.write("".join(f"{pkg}\n" for pkg in pkgs))
         return 0
 
@@ -270,7 +301,9 @@ def main(argv: list[str]) -> int:
         sys.exit(f"Error: upstream netinstall.yaml not found at {upstream_path}")
 
     remove_pkgs = load_remove_packages(root / "profiles" / "cachyos-remove.packages")
-    omacachy_pkgs = load_omacachy_core_packages(root / "profiles" / "omarchy-packages.tsv")
+    omacachy_pkgs = load_omacachy_core_packages(
+        root / "profiles" / "omarchy-packages.tsv", edition_pkgs
+    )
 
     upstream_lines = upstream_path.read_text(encoding="utf-8").splitlines()
     kept_blocks: list[str] = []
@@ -279,7 +312,7 @@ def main(argv: list[str]) -> int:
             filtered = filter_group_lines(group_lines, remove_pkgs)
             kept_blocks.append("\n".join(filtered).rstrip() + "\n")
 
-    kept_blocks.append(render_omacachy_group(omacachy_pkgs))
+    kept_blocks.append(render_omacachy_group(omacachy_pkgs, args.edition))
     result = "".join(kept_blocks)
 
     if args.selected_packages:

@@ -68,6 +68,7 @@ declare -A inputs=(
   [omacachy-settings]=$omarchy_inputs
   [omacachy-fish]=$(hash_files packages/omacachy-fish)
   [omacachy-keyring]=$(hash_files packages/omacachy-keyring)
+  [omacachy-handheld]=$(hash_files packages/omacachy-handheld)
 )
 
 # --- What is published ---------------------------------------------------------

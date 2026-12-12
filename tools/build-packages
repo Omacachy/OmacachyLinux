@@ -7,8 +7,8 @@
 #    refusing if any patch fails to apply.
 # 2. Generates packages/omacachy/PKGBUILD (tools/make-omacachy-pkgbuild) and
 #    renders packages/omacachy-settings/PKGBUILD for the same version.
-# 3. Builds omacachy, omacachy-settings, omacachy-fish and omacachy-keyring
-#    with makepkg, adds the curated packages tools/curate-stack verifies
+# 3. Builds omacachy, omacachy-settings, omacachy-fish, omacachy-keyring, and
+#    omacachy-handheld with makepkg, adds the curated packages tools/curate-stack verifies
 #    (profiles/curated-stack.tsv: Omarchy's Hyprland build), and indexes all of
 #    them in artifacts/build/repo/omacachy.db.
 # 4. Signs every package and the database with the repository key when it is
@@ -79,6 +79,7 @@ build_one omacachy "$root/packages/omacachy/PKGBUILD"
 build_one omacachy-settings "$build/omacachy-settings.PKGBUILD"
 build_one omacachy-fish "$root/packages/omacachy-fish/PKGBUILD"
 build_one omacachy-keyring "$root/packages/omacachy-keyring/PKGBUILD"
+build_one omacachy-handheld "$root/packages/omacachy-handheld/PKGBUILD"
 
 echo "==> Adding the curated packages"
 "$root/tools/curate-stack" --into "$repo" ||

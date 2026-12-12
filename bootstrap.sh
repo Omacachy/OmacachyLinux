@@ -2,11 +2,16 @@
 # Turn a fresh CachyOS "No Desktop" install into omacachy: the Omarchy desktop
 # on CachyOS's base. Run as the user who will log in, with sudo rights.
 #
-# Usage: ./bootstrap.sh --repo <dir> [--no-fish] [--yes]
+# Usage: ./bootstrap.sh --repo <dir> [--edition NAME] [--no-fish] [--yes]
 #
-#   --repo DIR   the local repository tools/build-packages made (artifacts/build/repo)
-#   --no-fish    keep bash as the interactive shell (default: fish)
-#   --yes        don't ask before changing the system
+#   --repo DIR     the local repository tools/build-packages made (artifacts/build/repo)
+#   --edition NAME edition to install: desktop (default) or handheld
+#   --no-fish      keep bash as the interactive shell (default: fish)
+#   --yes          don't ask before changing the system
+#
+# Examples:
+#   ./bootstrap.sh --repo artifacts/build/repo
+#   ./bootstrap.sh --repo artifacts/build/repo --edition handheld
 #
 # Steps, each safe to rerun:
 #   1. Add Omarchy's signing key and edge repository (after CachyOS's, so
@@ -22,14 +27,16 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 repo=""
+edition=desktop
 fish=1
 assume_yes=0
 
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (($#)); do
   case "$1" in
     --repo) repo=${2:-}; shift 2 ;;
+    --edition) edition=${2:-}; shift 2 ;;
     --no-fish) fish=0; shift ;;
     --yes) assume_yes=1; shift ;;
     -h|--help) usage; exit 0 ;;
@@ -39,6 +46,11 @@ done
 
 say() { printf '\e[32m==>\e[0m %s\n' "$*"; }
 die() { printf '\e[31mError:\e[0m %s\n' "$*" >&2; exit 1; }
+
+case "$edition" in
+  desktop|handheld) ;;
+  *) die "unknown edition '$edition' (expected: desktop or handheld)" ;;
+esac
 
 # --- Preflight ---------------------------------------------------------------
 
@@ -115,7 +127,13 @@ fi
 mapfile -t core < <(awk -F'\t' '!/^#/ && NF > 1 && $2 == "core" { print $1 }' "$root/profiles/omarchy-packages.tsv")
 # Swaps (PRUNE.md) and omacachy's own packages.
 extra=(strata tealdeer power-profiles-daemon omacachy omacachy-settings omacachy-fish)
-say "Installing ${#core[@]} core packages and omacachy"
+if [[ $edition != desktop ]]; then
+  edition_file="$root/profiles/editions/$edition.packages"
+  [[ -f $edition_file ]] || die "edition manifest missing: $edition_file"
+  mapfile -t edition_pkgs < <(grep -vE '^\s*(#|$)' "$edition_file")
+  extra+=("${edition_pkgs[@]}")
+fi
+say "Installing ${#core[@]} core packages and omacachy ($edition)"
 sudo pacman -S --needed --noconfirm "${core[@]}" "${extra[@]}"
 
 # --- 4. This user's desktop --------------------------------------------------
