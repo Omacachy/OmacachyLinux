@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/ShadowBlip/InputPlumber/main/rootfs/usr/share/inputplumber/schema/capability_map_v1.json
+version: 1
+kind: CapabilityMap
+name: GPD Type 3 (Omacachy)
+id: gpd3
+mapping:
+  - name: Quick Access
+    source_events:
+      - gamepad:
+          button: RightPaddle1
+    target_event:
+      gamepad:
+        button: QuickAccess
+  - name: Workspace Left (L4 + L2)
+    source_events:
+      - gamepad:
+          button: LeftPaddle1
+      - gamepad:
+          trigger:
+            name: LeftTrigger
+    target_event:
+      gamepad:
+        button: LeftPaddle2
+  - name: Workspace Right (L4 + R2)
+    source_events:
+      - gamepad:
+          button: LeftPaddle1
+      - gamepad:
+          trigger:
+            name: RightTrigger
+    target_event:
+      gamepad:
+        button: RightPaddle2
+filtered_events: []

@@ -1,8 +1,8 @@
 # Maintainer: omacachy
 pkgname=omacachy-handheld
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
-pkgdesc='Handheld gaming integration (InputPlumber) and probe tools for Omacachy'
+pkgdesc='Handheld gaming integration (InputPlumber, Gamescope Game Mode) and probe tools for Omacachy'
 arch=('any')
 url='https://github.com/Omacachy/OmacachyLinux'
 license=('MIT')
@@ -10,6 +10,14 @@ depends=(
   'bash'
   'inputplumber>=0.86.0.omacachy1'
   'steamos-manager'
+  'gamescope'
+  'lib32-gamescope'
+  'steam'
+  'mangohud'
+  'proton-cachyos-slr'
+  'python'
+  'glib2'
+  'systemd'
   'evtest'
   'hid-tools'
   'dmidecode'
@@ -17,10 +25,25 @@ depends=(
   'usbutils'
   'libinput'
 )
+backup=(
+  'etc/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml'
+)
 install='omacachy-handheld.install'
 
 package() {
   local here="$startdir"
   install -Dm755 "$here/bin/omacachy-apply-handheld" "$pkgdir/usr/bin/omacachy-apply-handheld"
   install -Dm755 "$here/bin/omacachy-handheld-probe" "$pkgdir/usr/bin/omacachy-handheld-probe"
+  install -Dm755 "$here/bin/omacachy-handheld-gamemode" "$pkgdir/usr/bin/omacachy-handheld-gamemode"
+  install -Dm755 "$here/bin/omacachy-handheld-ws-guard" "$pkgdir/usr/bin/omacachy-handheld-ws-guard"
+
+  install -Dm644 "$here/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml" \
+    "$pkgdir/etc/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml"
+  install -Dm644 "$here/inputplumber/default.yaml" \
+    "$pkgdir/usr/share/omacachy-handheld/inputplumber/default.yaml"
+
+  install -Dm644 "$here/hypr/omacachy-handheld.lua" \
+    "$pkgdir/usr/share/omarchy/default/hypr/apps/omacachy-handheld.lua"
+  install -Dm644 "$here/omacachy-handheld-gamemode.desktop" \
+    "$pkgdir/usr/share/applications/omacachy-handheld-gamemode.desktop"
 }

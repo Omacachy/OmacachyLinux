@@ -1,0 +1,116 @@
+#!/bin/bash
+# Focus or launch Steam Game Mode inside a single Gamescope session pinned to a
+# Hyprland workspace. Detects the active monitor resolution/refresh and avoids
+# duplicate Steam or Gamescope instances.
+#
+# Usage: omacachy-handheld-gamemode [--workspace N] [--dry-run] [--help]
+#
+# Examples:
+#   omacachy-handheld-gamemode
+#   omacachy-handheld-gamemode --workspace 1 --dry-run
+
+set -euo pipefail
+
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+workspace=1
+dry_run=0
+while (($#)); do
+  case "$1" in
+    --workspace) workspace=${2:-}; shift 2 ;;
+    --workspace=*) workspace=${1#*=}; shift ;;
+    --dry-run) dry_run=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 1 ;;
+  esac
+done
+
+[[ $workspace =~ ^[1-9][0-9]*$ ]] || {
+  echo "omacachy-handheld-gamemode: --workspace must be a positive integer (got '$workspace')." >&2
+  exit 1
+}
+
+resolve_hypr_env() {
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+  if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} && -d "$XDG_RUNTIME_DIR/hypr" ]]; then
+    HYPRLAND_INSTANCE_SIGNATURE=$(find "$XDG_RUNTIME_DIR/hypr" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | head -n1 || true)
+    export HYPRLAND_INSTANCE_SIGNATURE
+  fi
+}
+
+gamescope_present() {
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null 2>&1; then
+    if hyprctl clients -j 2>/dev/null | python3 -c 'import json,sys; sys.exit(0 if any(c.get("class") == "gamescope" for c in json.load(sys.stdin)) else 1)'; then
+      return 0
+    fi
+  fi
+  pgrep -u "$(id -u)" -x 'gamescope|gamescope-wl' >/dev/null 2>&1
+}
+
+detect_display_mode() {
+  local fallback="1920 1080 120"
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null 2>&1 || {
+    printf '%s\n' "$fallback"
+    return
+  }
+  hyprctl monitors -j 2>/dev/null | python3 -c '
+import json, sys
+try:
+    mons = json.load(sys.stdin)
+except Exception:
+    print("1920 1080 120")
+    raise SystemExit(0)
+if not mons:
+    print("1920 1080 120")
+    raise SystemExit(0)
+mon = next((m for m in mons if m.get("focused")), mons[0])
+w = int(mon.get("width") or 1920)
+h = int(mon.get("height") or 1080)
+hz = max(30, round(float(mon.get("refreshRate") or 120)))
+print(f"{w} {h} {hz}")
+'
+}
+
+resolve_hypr_env
+
+if (( ! dry_run )) && gamescope_present; then
+  hyprctl eval "hl.dispatch(hl.dsp.focus({ workspace = '$workspace' }))" >/dev/null 2>&1 || true
+  exit 0
+fi
+
+read -r width height refresh <<<"$(detect_display_mode)"
+cmd=(
+  gamescope
+  -W "$width" -H "$height"
+  -w "$width" -h "$height"
+  -r "$refresh"
+  -o 30
+  -f -e
+  --xwayland-count 2
+  --force-grab-cursor
+  --adaptive-sync
+  --mangoapp
+  --
+  steam -gamepadui -steamos3
+)
+
+if (( dry_run )); then
+  printf 'STEAM_MULTIPLE_XWAYLANDS=1 %s\n' "${cmd[*]}"
+  exit 0
+fi
+
+if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
+  steam -shutdown >/dev/null 2>&1 || true
+  for _ in $(seq 1 10); do
+    pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || break
+    sleep 0.5
+  done
+  if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
+    echo "omacachy-handheld-gamemode: desktop Steam did not exit in time; close Steam and retry." >&2
+    exit 1
+  fi
+fi
+
+unset DISPLAY
+export STEAM_MULTIPLE_XWAYLANDS=1
+exec "${cmd[@]}"

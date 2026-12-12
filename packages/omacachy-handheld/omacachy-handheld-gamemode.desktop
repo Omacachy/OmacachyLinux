@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Game Mode
+Comment=Focus or start Steam Game Mode on Workspace 1
+Exec=/usr/bin/omacachy-handheld-gamemode
+Icon=steam
+Terminal=false
+Categories=Game;

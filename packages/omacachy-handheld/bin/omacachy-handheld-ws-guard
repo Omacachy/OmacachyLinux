@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Sync InputPlumber InterceptMode and device profile with Hyprland workspaces.
+
+On the Game Mode workspace (default: 1), sets InterceptMode=0 so gamepad events
+reach Gamescope/Steam. On desktop workspaces, sets InterceptMode=3 (GamepadOnly)
+so gamepad inputs never leak to the background game while keyboard bindings
+from InputPlumber device profiles (such as L4+L2/R2 workspace stepping) work.
+
+Usage: omacachy-handheld-ws-guard [--workspace N] [--profile PATH] [--once] [--help]
+
+Examples:
+  omacachy-handheld-ws-guard
+  omacachy-handheld-ws-guard --workspace 1 --once
+"""
+
+from __future__ import annotations
+
+import argparse
+import fcntl
+import json
+import os
+import socket
+import subprocess
+import sys
+import threading
+
+DEFAULT_PROFILE = "/usr/share/omacachy-handheld/inputplumber/default.yaml"
+DBUS_BUS_NAME = "org.shadowblip.InputPlumber"
+DBUS_DEVICE_PATH = "/org/shadowblip/InputPlumber/CompositeDevice0"
+DBUS_DEVICE_IFACE = "org.shadowblip.Input.CompositeDevice"
+INTERCEPT_NONE = 0
+INTERCEPT_GAMEPAD_ONLY = 3
+
+
+def intercept_mode_for_workspace(workspace_id: int, gamemode_workspace: int = 1) -> int:
+    """Return InputPlumber InterceptMode for the active Hyprland workspace."""
+    return INTERCEPT_NONE if workspace_id == gamemode_workspace else INTERCEPT_GAMEPAD_ONLY
+
+
+def parse_workspace_event(line: str) -> int | None:
+    """Extract numeric workspace ID from a Hyprland socket2 workspacev2 event."""
+    if not line.startswith("workspacev2>>"):
+        return None
+    payload = line.split(">>", 1)[1]
+    ws_part = payload.split(",", 1)[0].strip()
+    try:
+        return int(ws_part)
+    except ValueError:
+        return None
+
+
+def resolve_hypr_socket(env: dict[str, str] | None = None) -> str:
+    """Resolve the active Hyprland event socket path."""
+    env = os.environ if env is None else env
+    xrd = env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    sig = env.get("HYPRLAND_INSTANCE_SIGNATURE")
+    if not sig:
+        hypr_dir = os.path.join(xrd, "hypr")
+        if os.path.isdir(hypr_dir):
+            entries = sorted(
+                d for d in os.listdir(hypr_dir)
+                if os.path.isdir(os.path.join(hypr_dir, d))
+            )
+            if entries:
+                sig = entries[0]
+                env["HYPRLAND_INSTANCE_SIGNATURE"] = sig
+    if not sig:
+        raise RuntimeError(f"HYPRLAND_INSTANCE_SIGNATURE not set and no session under {xrd}/hypr")
+    return os.path.join(xrd, "hypr", sig, ".socket2.sock")
+
+
+def get_active_workspace_id() -> int:
+    """Query the current Hyprland workspace ID."""
+    out = subprocess.check_output(["hyprctl", "activeworkspace", "-j"], text=True)
+    return int(json.loads(out).get("id", 1))
+
+
+def load_profile(profile_path: str) -> bool:
+    """Load the InputPlumber DeviceProfile on CompositeDevice0."""
+    if not profile_path or not os.path.isfile(profile_path):
+        return False
+    res = subprocess.run(
+        [
+            "busctl",
+            "call",
+            DBUS_BUS_NAME,
+            DBUS_DEVICE_PATH,
+            DBUS_DEVICE_IFACE,
+            "LoadProfilePath",
+            "s",
+            profile_path,
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return res.returncode == 0
+
+
+def set_intercept_mode(mode: int) -> bool:
+    """Set InterceptMode property on CompositeDevice0."""
+    res = subprocess.run(
+        [
+            "busctl",
+            "set-property",
+            DBUS_BUS_NAME,
+            DBUS_DEVICE_PATH,
+            DBUS_DEVICE_IFACE,
+            "InterceptMode",
+            "u",
+            str(mode),
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return res.returncode == 0
+
+
+class GuardState:
+    """Thread-safe holder synchronizing InputPlumber profile and intercept state."""
+
+    def __init__(self, gamemode_ws: int, profile_path: str) -> None:
+        self.gamemode_ws = gamemode_ws
+        self.profile_path = profile_path
+        self.lock = threading.Lock()
+        self.current_ws = 1
+        self.profile_loaded = False
+
+    def sync(self, ws_id: int, force_profile: bool = False) -> bool:
+        with self.lock:
+            self.current_ws = ws_id
+            if force_profile or not self.profile_loaded:
+                self.profile_loaded = load_profile(self.profile_path)
+            mode = intercept_mode_for_workspace(ws_id, self.gamemode_ws)
+            return set_intercept_mode(mode)
+
+
+def should_resync_dbus_line(line: str) -> bool:
+    """Trigger only on InputPlumber device registration, never PropertiesChanged."""
+    return "InterfacesAdded" in line and "CompositeDevice" in line
+
+
+def watch_inputplumber_dbus(state: GuardState) -> None:
+    """Re-apply profile and InterceptMode whenever InputPlumber registers a device."""
+    proc = subprocess.Popen(
+        ["gdbus", "monitor", "--system", "--dest", DBUS_BUS_NAME],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        if should_resync_dbus_line(line):
+            with state.lock:
+                ws_id = state.current_ws
+            state.sync(ws_id, force_profile=True)
+
+
+def acquire_lock() -> object | None:
+    """Ensure only one ws-guard instance runs per user runtime session."""
+    xrd = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    lock_path = os.path.join(xrd, "omacachy-handheld-ws-guard.lock")
+    fh = open(lock_path, "w", encoding="utf-8")
+    try:
+        fcntl.flock(fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fh
+    except OSError:
+        fh.close()
+        return None
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Sync InputPlumber InterceptMode and profile with Hyprland workspace.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="Examples:\n  omacachy-handheld-ws-guard\n  omacachy-handheld-ws-guard --workspace 1 --once",
+    )
+    parser.add_argument("--workspace", type=int, default=1, help="Game Mode workspace ID (default: 1)")
+    parser.add_argument("--profile", default=DEFAULT_PROFILE, help=f"InputPlumber DeviceProfile YAML (default: {DEFAULT_PROFILE})")
+    parser.add_argument("--once", action="store_true", help="Sync current workspace state once and exit")
+    args = parser.parse_args(argv)
+
+    if args.workspace < 1:
+        print("omacachy-handheld-ws-guard: --workspace must be >= 1", file=sys.stderr)
+        return 1
+
+    try:
+        sock_path = resolve_hypr_socket()
+        ws_id = get_active_workspace_id()
+    except Exception as exc:
+        print(f"omacachy-handheld-ws-guard: {exc}", file=sys.stderr)
+        return 1
+
+    state = GuardState(args.workspace, args.profile)
+    state.sync(ws_id, force_profile=True)
+
+    if args.once:
+        return 0
+
+    lock_fh = acquire_lock()
+    if lock_fh is None:
+        return 0
+
+    dbus_thread = threading.Thread(target=watch_inputplumber_dbus, args=(state,), daemon=True)
+    dbus_thread.start()
+
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    sock.connect(sock_path)
+    buf = ""
+    while True:
+        chunk = sock.recv(4096)
+        if not chunk:
+            break
+        buf += chunk.decode("utf-8", errors="replace")
+        while "\n" in buf:
+            line, buf = buf.split("\n", 1)
+            wid = parse_workspace_event(line)
+            if wid is not None:
+                state.sync(wid)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

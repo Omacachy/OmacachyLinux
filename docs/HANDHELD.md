@@ -40,6 +40,19 @@ SUBSYSTEMS=="usb", ATTRS{idVendor}=="2f24", ATTRS{idProduct}=="0137", TAG+="uacc
 - **I2C touchpad (`HTIX5288:00 0911:5288`)**: Intentionally left unmanaged by `inputplumber` so Hyprland/libinput keeps native multitouch gestures and two-finger scrolling on desktop.
 - **Suspend recovery**: `omacachy-apply-handheld` enables `inputplumber-suspend.service` so virtual targets tear down cleanly before `sleep.target` and recreate on wake.
 
+## Workspace 1 Game Mode (Prototype Package v0.4.0)
+
+`omacachy-handheld` starts a single-instance Steam Game Mode (`gamescope --xwayland-count 2 -e --steam`) pinned to Hyprland Workspace 1 while keeping the full Omarchy desktop on Workspaces 2+.
+
+- **Launcher**: `/usr/bin/omacachy-handheld-gamemode` (`Game Mode` desktop entry) detects the active display resolution and refresh rate, exits any conflicting standalone desktop Steam instance, focuses Workspace 1 if Gamescope is already running, and passes `STEAM_MULTIPLE_XWAYLANDS=1` with `--xwayland-count 2` so `:1` hosts Steam UI and `:2` hosts Proton games/installers.
+- **Hyprland integration**: `/usr/share/omarchy/default/hypr/apps/omacachy-handheld.lua` enables fullscreen VRR (`misc.vrr = 2`), direct scanout (`render.direct_scanout = 1`), `gamescope` fullscreen `idle_inhibit` (prevents Omarchy screensaver interruption during controller play), hardware mouse-mode tuning (`--mouse-for-windows-1`, `inputplumber-mouse`), `Super+Alt+Left`/`Right` relative workspace binds, and `hyprland.start` startup hooks.
+- **Input isolation & macros**: `/usr/bin/omacachy-handheld-ws-guard` loads `/usr/share/omacachy-handheld/inputplumber/default.yaml` onto `CompositeDevice0` (with `/etc/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml` overriding `gpd3`), switches `InterceptMode` to `0` on Workspace 1 and `3` (`GamepadOnly`) on desktop workspaces, and re-syncs when InputPlumber registers devices on wake.
+  - `R4`: Quick Access Menu (`QuickAccess`).
+  - `L4 + L2` / `L4 + R2`: Step left/right across workspaces (`Super+Alt+Left` / `Right`).
+- **Known follow-ups**:
+  - `L4 + L2` / `L4 + R2` currently requires releasing both inputs before repeating because InputPlumber waits for every chord member to release (`src/input/composite_device/mod.rs`).
+  - Hardware codec compatibility: some titles (such as `MGS3 Master Collection` `2131650`) require `proton-cachyos-slr` instead of stock Proton for `xaudio2_9`/`mfplat` audio (`proton-cachyos-slr` is included in `omacachy-handheld` dependencies).
+
 ## InputPlumber Fork Maintenance
 
 Omacachy tracks `ShadowBlip/InputPlumber` on `main` in `https://github.com/Omacachy/InputPlumber.git`, with Omacachy device/driver patches maintained on the `omacachy` branch and exported as patches under `packages/inputplumber/patches/`.
