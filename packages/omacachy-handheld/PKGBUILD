@@ -1,7 +1,7 @@
 # Maintainer: omacachy
 pkgname=omacachy-handheld
 pkgver=0.4.0
-pkgrel=3
+pkgrel=4
 pkgdesc='Handheld gaming integration (InputPlumber, Gamescope Game Mode) and probe tools for Omacachy'
 arch=('any')
 url='https://github.com/Omacachy/OmacachyLinux'
@@ -24,6 +24,9 @@ depends=(
   'i2c-tools'
   'usbutils'
   'libinput'
+  'xorg-xprop'
+  'zenity'
+  'hyprsunset'
 )
 backup=(
   'etc/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml'
@@ -36,6 +39,10 @@ package() {
   install -Dm755 "$here/bin/omacachy-handheld-probe" "$pkgdir/usr/bin/omacachy-handheld-probe"
   install -Dm755 "$here/bin/omacachy-handheld-gamemode" "$pkgdir/usr/bin/omacachy-handheld-gamemode"
   install -Dm755 "$here/bin/omacachy-handheld-ws-guard" "$pkgdir/usr/bin/omacachy-handheld-ws-guard"
+  install -Dm755 "$here/bin/steamos-priv-write" "$pkgdir/usr/bin/steamos-polkit-helpers/steamos-priv-write"
+
+  install -Dm644 "$here/udev/90-omacachy-backlight.rules" \
+    "$pkgdir/usr/lib/udev/rules.d/90-omacachy-backlight.rules"
 
   install -Dm644 "$here/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml" \
     "$pkgdir/etc/inputplumber/capability_maps.d/50-omacachy-gpd3.yaml"

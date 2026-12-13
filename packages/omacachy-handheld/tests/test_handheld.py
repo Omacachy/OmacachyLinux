@@ -46,6 +46,22 @@ class HandheldPackageTests(unittest.TestCase):
                 "/org/shadowblip/InputPlumber/CompositeDevice0: org.freedesktop.DBus.Properties.PropertiesChanged ('InterceptMode': <uint32 3>)"
             )
         )
+        nm_on = mod.parse_night_mode_state("GAMESCOPE_COLOR_NIGHT_MODE(CARDINAL) = 1065353216, 1032730852, 1064514355")
+        self.assertIsNotNone(nm_on)
+        assert nm_on is not None
+        self.assertTrue(nm_on[0])
+        self.assertAlmostEqual(nm_on[1], 1.0, places=3)
+        kelvin = mod.night_mode_kelvin(nm_on[1], nm_on[2])
+        self.assertGreaterEqual(kelvin, 2700)
+        self.assertLessEqual(kelvin, 4500)
+
+        nm_off = mod.parse_night_mode_state("GAMESCOPE_COLOR_NIGHT_MODE(CARDINAL) = 0, 1032730852, 1064514355")
+        self.assertIsNotNone(nm_off)
+        assert nm_off is not None
+        self.assertFalse(nm_off[0])
+        self.assertIsNone(mod.parse_night_mode_state("GAMESCOPE_COLOR_NIGHT_MODE:  not found."))
+        self.assertEqual(mod.night_mode_kelvin(1.0, 0.0), 2700)
+        self.assertEqual(mod.night_mode_kelvin(0.0, 0.0), 6000)
 
     def test_cli_help_and_validation(self) -> None:
         for script in ("omacachy-handheld-gamemode", "omacachy-handheld-ws-guard"):
@@ -149,6 +165,19 @@ class HandheldPackageTests(unittest.TestCase):
             mock_bin / "gamescope",
             f'#!/bin/sh\necho "WAYLAND_DISPLAY=$WAYLAND_DISPLAY ARGS=$*" >> "{gamescope_log}"\n',
         )
+        self._write_exec(
+            mock_bin / "steam",
+            f"""#!/bin/sh
+mkdir -p "{data_dir}/Steam/logs" "{data_dir}/Steam/ubuntu12_32" "{data_dir}/Steam/package"
+cat > "{data_dir}/Steam/logs/updateui_child.txt" <<'EOF'
+[2026-12-13 21:26:39] Set status message: Downloading update (50,699 of 504,927 KB)...
+[2026-12-13 21:26:39] Set percent complete: 42
+EOF
+sleep 1.3
+echo ELF > "{data_dir}/Steam/ubuntu12_32/steamui.so"
+touch "{data_dir}/Steam/package/steam_client_steamdeck_stable_ubuntu12.installed"
+""",
+        )
         self._write_exec(mock_bin / "pgrep", "#!/bin/sh\nexit 1\n")
 
         env = os.environ.copy()
@@ -166,6 +195,7 @@ class HandheldPackageTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             gamescope_log = pathlib.Path(tmp) / "gamescope.log"
             notify_log = pathlib.Path(tmp) / "notify.log"
+            zenity_log = pathlib.Path(tmp) / "zenity.log"
             count_file = pathlib.Path(tmp) / "nmcli.count"
             nmcli_script = f"""#!/bin/sh
 n=0
@@ -181,6 +211,10 @@ fi
             env = self._setup_gamemode_mocks(
                 tmp, nmcli_script=nmcli_script, gamescope_log=gamescope_log, notify_log=notify_log
             )
+            self._write_exec(
+                pathlib.Path(tmp) / "bin" / "zenity",
+                f'#!/bin/sh\ncat >> "{zenity_log}"\n',
+            )
             env["OMACACHY_GAMEMODE_POLL_INTERVAL"] = "1"
             env["OMACACHY_GAMEMODE_NET_TIMEOUT"] = "5"
 
@@ -188,8 +222,13 @@ fi
             self.assertEqual(res.returncode, 0, res.stderr)
             self.assertIn("Steam Game Mode waiting for Wi-Fi", notify_log.read_text(encoding="utf-8"))
             self.assertIn("WAYLAND_DISPLAY=wayland-7", gamescope_log.read_text(encoding="utf-8"))
+            ztext = zenity_log.read_text(encoding="utf-8")
+            self.assertIn("Downloading update (50,699 of 504,927 KB)...", ztext)
+            self.assertIn("42", ztext)
+            self.assertIn("100", ztext)
             log_text = (pathlib.Path(tmp) / "state" / "omacachy-handheld" / "gamemode.log").read_text(encoding="utf-8")
             self.assertIn("waiting for connectivity", log_text)
+            self.assertIn("bootstrap complete", log_text)
             self.assertIn("Launching Game Mode", log_text)
 
     def test_gamemode_times_out_when_offline_prebootstrap(self) -> None:
@@ -231,9 +270,31 @@ fi
             self.assertIn("bootstrapped=yes", (pathlib.Path(tmp) / "state" / "omacachy-handheld" / "gamemode.log").read_text(encoding="utf-8"))
             self.assertIn("steam -gamepadui -steamos3", gamescope_log.read_text(encoding="utf-8"))
 
+    def test_steamos_priv_write_and_backlight_rule(self) -> None:
+        priv = BIN_DIR / "steamos-priv-write"
+        for args in (
+            [],
+            ["/etc/passwd", "10"],
+            ["/sys/class/backlight/../power/brightness", "10"],
+            ["/sys/class/backlight/amdgpu_bl1/brightness", "notanint"],
+        ):
+            res = subprocess.run([str(priv), *args], capture_output=True, text=True)
+            self.assertNotEqual(res.returncode, 0)
+
+        rule = (ROOT / "udev" / "90-omacachy-backlight.rules").read_text(encoding="utf-8")
+        self.assertIn('SUBSYSTEM=="backlight"', rule)
+        self.assertIn("chgrp video", rule)
+        self.assertIn("chmod g+w", rule)
+
     def test_yaml_and_shell_configs_valid(self) -> None:
         bash_res = subprocess.run(
-            ["bash", "-n", str(BIN_DIR / "omacachy-handheld-gamemode"), str(BIN_DIR / "omacachy-apply-handheld")],
+            [
+                "bash",
+                "-n",
+                str(BIN_DIR / "omacachy-handheld-gamemode"),
+                str(BIN_DIR / "omacachy-apply-handheld"),
+                str(BIN_DIR / "steamos-priv-write"),
+            ],
             capture_output=True,
             text=True,
         )

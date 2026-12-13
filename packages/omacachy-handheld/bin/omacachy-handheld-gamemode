@@ -137,6 +137,130 @@ wait_for_bootstrap_network() {
   return 0
 }
 
+read_bootstrap_progress() {
+  local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  local log_path="" candidate
+  for candidate in "$data_home/Steam/logs/updateui_child.txt" "$HOME/.steam/steam/logs/updateui_child.txt"; do
+    if [[ -r $candidate ]]; then
+      log_path=$candidate
+      break
+    fi
+  done
+  [[ -n $log_path ]] || return 0
+  awk '
+    { gsub(/\r/, "") }
+    /Set percent complete:/ {
+      val = $NF + 0
+      if (val >= 0 && val < 100) pct = val
+    }
+    /Set status message:/ {
+      sub(/.*Set status message:[[:space:]]*/, "")
+      msg = $0
+    }
+    END {
+      if (pct != "" || msg != "") {
+        printf "%s\t%s\n", (pct == "" ? 0 : pct), (msg == "" ? "Downloading Steam..." : msg)
+      }
+    }
+  ' "$log_path" 2>/dev/null || true
+}
+
+bootstrap_steam_with_progress() {
+  steam_bootstrapped && return 0
+  command -v steam >/dev/null 2>&1 || return 0
+
+  local poll_interval="${OMACACHY_GAMEMODE_POLL_INTERVAL:-1}"
+  local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  local fifo="" zenity_pid="" boot_pid="" zen_fd_open=""
+  local ui_line pct msg settled=0
+
+  log_msg "Running visible first-time Steam runtime download before opening Game Mode."
+  env -u DISPLAY -u WAYLAND_DISPLAY steam -gamepadui -steamos3 >/dev/null 2>&1 &
+  boot_pid=$!
+
+  if command -v zenity >/dev/null 2>&1 && [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]]; then
+    fifo="${XDG_RUNTIME_DIR:-/tmp}/omacachy-bootstrap-$$.fifo"
+    rm -f "$fifo"
+    mkfifo "$fifo"
+    zenity --progress --title="Omacachy Game Mode Setup" \
+      --text="Preparing Steam Game Mode..." --percentage=0 --auto-close <"$fifo" >/dev/null 2>&1 &
+    zenity_pid=$!
+    exec 3>"$fifo"
+    zen_fd_open=1
+  fi
+
+  cleanup_bootstrap() {
+    if [[ -n ${zen_fd_open:-} ]]; then
+      exec 3>&-
+      zen_fd_open=""
+    fi
+    if [[ -n ${fifo:-} ]]; then
+      rm -f "$fifo"
+    fi
+  }
+
+  while kill -0 "$boot_pid" 2>/dev/null; do
+    if ! hypr_session_alive; then
+      kill "$boot_pid" 2>/dev/null || true
+      [[ -n $zenity_pid ]] && kill "$zenity_pid" 2>/dev/null || true
+      cleanup_bootstrap
+      return 3
+    fi
+
+    if [[ -n $zenity_pid ]] && ! kill -0 "$zenity_pid" 2>/dev/null; then
+      local zrc=0
+      wait "$zenity_pid" || zrc=$?
+      zenity_pid=""
+      if (( zrc != 0 )) && ! steam_bootstrapped; then
+        log_msg "Steam first-time setup canceled by user."
+        kill "$boot_pid" 2>/dev/null || true
+        wait "$boot_pid" 2>/dev/null || true
+        cleanup_bootstrap
+        return 2
+      fi
+    fi
+
+    if steam_bootstrapped; then
+      if compgen -G "$data_home/Steam/package/steam_client_*.installed" >/dev/null || (( settled >= 3 )); then
+        break
+      fi
+      settled=$((settled + poll_interval))
+    fi
+
+    if [[ -n $zenity_pid ]] && kill -0 "$zenity_pid" 2>/dev/null; then
+      ui_line=$(read_bootstrap_progress)
+      if [[ -n $ui_line ]]; then
+        pct=${ui_line%%$'\t'*}
+        msg=${ui_line#*$'\t'}
+        (printf '# %s\n%s\n' "$msg" "$pct" >&3) 2>/dev/null || true
+      fi
+    fi
+    sleep "$poll_interval"
+  done
+
+  if [[ -n $zenity_pid ]] && kill -0 "$zenity_pid" 2>/dev/null; then
+    (printf '# Launching Game Mode...\n100\n' >&3) 2>/dev/null || true
+  fi
+  cleanup_bootstrap
+
+  if steam_bootstrapped; then
+    if kill -0 "$boot_pid" 2>/dev/null; then
+      env -u DISPLAY -u WAYLAND_DISPLAY steam -shutdown >/dev/null 2>&1 || true
+      for _ in $(seq 1 6); do
+        kill -0 "$boot_pid" 2>/dev/null || break
+        sleep 0.5
+      done
+      kill "$boot_pid" 2>/dev/null || true
+    fi
+    wait "$boot_pid" 2>/dev/null || true
+    log_msg "Steam first-time bootstrap complete; launching Game Mode."
+  else
+    wait "$boot_pid" 2>/dev/null || true
+    log_msg "Steam bootstrap exited before creating steamui.so; continuing Game Mode launch."
+  fi
+  return 0
+}
+
 gamescope_present() {
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && command -v hyprctl >/dev/null 2>&1; then
     if hyprctl clients -j 2>/dev/null | python3 -c 'import json,sys; sys.exit(0 if any(c.get("class") == "gamescope" for c in json.load(sys.stdin)) else 1)'; then
@@ -188,6 +312,14 @@ if (( ! dry_run )); then
     0) ;;
     2|3) exit 0 ;;
     *) exit "$wait_rc" ;;
+  esac
+
+  boot_rc=0
+  bootstrap_steam_with_progress || boot_rc=$?
+  case "$boot_rc" in
+    0) ;;
+    2|3) exit 0 ;;
+    *) exit "$boot_rc" ;;
   esac
 fi
 

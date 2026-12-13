@@ -1,0 +1,2 @@
+# Allow active video-group users to adjust display brightness from Steam Game Mode.
+ACTION=="add|change", SUBSYSTEM=="backlight", RUN+="/usr/bin/chgrp video /sys/class/backlight/%k/brightness", RUN+="/usr/bin/chmod g+w /sys/class/backlight/%k/brightness"

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Minimal backlight helper for Steam's /usr/bin/steamos-polkit-helpers/steamos-priv-write
+# call path. Writes only numeric values to /sys/class/backlight/*/brightness using
+# the caller's video-group permissions granted by 90-omacachy-backlight.rules.
+set -euo pipefail
+
+if [[ $# -ne 2 ]]; then
+  exit 1
+fi
+
+target=$1
+value=$2
+
+[[ $target =~ ^/sys/class/backlight/[A-Za-z0-9_.:-]+/brightness$ ]] || exit 1
+[[ $value =~ ^[0-9]+$ ]] || exit 1
+[[ -w $target ]] || exit 1
+
+printf '%s\n' "$value" >"$target"

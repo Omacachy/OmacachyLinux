@@ -17,12 +17,16 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import glob
 import json
 import os
+import re
 import socket
+import struct
 import subprocess
 import sys
 import threading
+import time
 
 DEFAULT_PROFILE = "/usr/share/omacachy-handheld/inputplumber/default.yaml"
 DBUS_BUS_NAME = "org.shadowblip.InputPlumber"
@@ -157,6 +161,173 @@ def watch_inputplumber_dbus(state: GuardState) -> None:
             state.sync(ws_id, force_profile=True)
 
 
+def _u32_to_f32(raw: int) -> float:
+    return struct.unpack("f", struct.pack("I", raw & 0xFFFFFFFF))[0]
+
+
+def parse_night_mode_state(line: str) -> tuple[bool, float, float] | None:
+    """Parse GAMESCOPE_COLOR_NIGHT_MODE(CARDINAL) = amount, hue, sat into (enabled, amount, hue)."""
+    if not line.startswith("GAMESCOPE_COLOR_NIGHT_MODE") or "=" not in line:
+        return None
+    rhs = line.split("=", 1)[1].strip()
+    parts = re.findall(r"-?\d+|0x[0-9a-fA-F]+", rhs)
+    if len(parts) < 2:
+        return None
+    amount = _u32_to_f32(int(parts[0], 0))
+    hue = _u32_to_f32(int(parts[1], 0))
+    return (amount > 0.001, amount, hue)
+
+
+def night_mode_kelvin(amount: float, hue: float) -> int:
+    """Map Gamescope Night Mode (amount, hue) floats to a Hyprland hyprsunset Kelvin temperature."""
+    clamped_hue = min(max(hue, 0.0), 0.25)
+    warm_k = 2700.0 + (clamped_hue / 0.25) * 2300.0
+    clamped_amt = min(max(amount, 0.0), 1.0)
+    kelvin = round(6000.0 - (6000.0 - warm_k) * clamped_amt)
+    return max(2500, min(6000, kelvin))
+
+
+def find_gamescope_x11_display() -> str | None:
+    """Find the active Gamescope Xwayland display (e.g. ':1') hosting GAMESCOPE_PID."""
+    displays: list[str] = []
+    for path in sorted(glob.glob("/tmp/.X11-unix/X*")):
+        name = os.path.basename(path)[1:]
+        if name.isdigit() and name != "0":
+            displays.append(f":{name}")
+    for path in sorted(glob.glob("/tmp/.X11-unix/X*")):
+        name = os.path.basename(path)[1:]
+        if name == "0":
+            displays.append(":0")
+    for disp in displays:
+        res = subprocess.run(
+            ["xprop", "-display", disp, "-root", "GAMESCOPE_PID"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if res.returncode == 0 and "= " in res.stdout and "not found" not in res.stdout:
+            return disp
+    return None
+
+
+def _ensure_hyprsunset_running() -> None:
+    """Start hyprsunset under Hyprland/uwsm if not already running."""
+    chk = subprocess.run(
+        ["pgrep", "-u", str(os.getuid()), "-x", "hyprsunset"],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if chk.returncode == 0:
+        return
+    try:
+        subprocess.Popen(
+            ["uwsm-app", "--", "hyprsunset"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+    except OSError:
+        subprocess.Popen(
+            ["hyprsunset"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+        )
+
+
+def sync_hyprsunset_night_mode(kelvin: int | None) -> bool:
+    """Apply Kelvin color temperature via hyprsunset or reset to identity when None."""
+    if kelvin is None:
+        subprocess.run(
+            ["hyprctl", "hyprsunset", "temperature", "6500"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        res = subprocess.run(
+            ["hyprctl", "hyprsunset", "identity"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode == 0:
+            subprocess.run(
+                ["omarchy-shell", "-q", "nightlight", "refresh"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            return True
+        return False
+
+    _ensure_hyprsunset_running()
+    for _ in range(12):
+        res = subprocess.run(
+            ["hyprctl", "hyprsunset", "temperature", str(kelvin)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if res.returncode == 0:
+            subprocess.run(
+                ["omarchy-shell", "-q", "nightlight", "refresh"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                check=False,
+            )
+            return True
+        time.sleep(0.2)
+    return False
+
+
+def watch_gamescope_color() -> None:
+    """Mirror Steam Night Mode property changes to Hyprland hyprsunset instead of Gamescope XB30 scanout."""
+    applied_kelvin: int | None = None
+    while True:
+        disp = find_gamescope_x11_display()
+        if disp is None:
+            time.sleep(2.0)
+            continue
+
+        def apply_line(line: str) -> None:
+            nonlocal applied_kelvin
+            parsed = parse_night_mode_state(line)
+            if parsed is None:
+                return
+            enabled, amount, hue = parsed
+            target: int | None = night_mode_kelvin(amount, hue) if enabled else None
+            if target is None:
+                if applied_kelvin is not None and sync_hyprsunset_night_mode(None):
+                    applied_kelvin = None
+                return
+            if applied_kelvin is None or abs(target - applied_kelvin) >= 50:
+                if sync_hyprsunset_night_mode(target):
+                    applied_kelvin = target
+
+        init = subprocess.run(
+            ["xprop", "-display", disp, "-root", "GAMESCOPE_COLOR_NIGHT_MODE"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if init.returncode == 0:
+            for line in init.stdout.splitlines():
+                apply_line(line)
+
+        proc = subprocess.Popen(
+            ["xprop", "-display", disp, "-root", "-spy", "GAMESCOPE_COLOR_NIGHT_MODE"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+        )
+        assert proc.stdout is not None
+        for line in proc.stdout:
+            apply_line(line)
+        proc.wait()
+        time.sleep(1.0)
+
+
 def acquire_lock() -> object | None:
     """Ensure only one ws-guard instance runs per user runtime session."""
     xrd = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
@@ -206,6 +377,8 @@ def main(argv: list[str] | None = None) -> int:
     # cannot slip between a failed sync and monitor attachment.
     dbus_thread = threading.Thread(target=watch_inputplumber_dbus, args=(state,), daemon=True)
     dbus_thread.start()
+    color_thread = threading.Thread(target=watch_gamescope_color, daemon=True)
+    color_thread.start()
     state.sync(ws_id, force_profile=True)
 
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
