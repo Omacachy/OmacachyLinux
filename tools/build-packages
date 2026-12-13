@@ -95,6 +95,9 @@ build_one omacachy-fish "$root/packages/omacachy-fish/PKGBUILD"
 build_one omacachy-keyring "$root/packages/omacachy-keyring/PKGBUILD"
 build_one omacachy-handheld "$root/packages/omacachy-handheld/PKGBUILD"
 build_one inputplumber "$root/packages/inputplumber/PKGBUILD"
+build_one ryzenadj "$root/packages/ryzenadj/PKGBUILD"
+build_one decky-loader "$root/packages/decky-loader/PKGBUILD"
+build_one simple-decky-tdp "$root/packages/simple-decky-tdp/PKGBUILD"
 
 echo "==> Adding the curated packages"
 "$root/tools/curate-stack" --into "$repo" ||

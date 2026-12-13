@@ -70,6 +70,12 @@ steam_bootstrapped() {
   [[ -s "$data_home/Steam/ubuntu12_32/steamui.so" || -s "$HOME/.steam/steam/ubuntu12_32/steamui.so" ]]
 }
 
+ensure_steam_cef_debug() {
+  local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  mkdir -p "$data_home/Steam" 2>/dev/null || return 0
+  : > "$data_home/Steam/.cef-enable-remote-debugging"
+}
+
 network_online() {
   if command -v nmcli >/dev/null 2>&1; then
     local state_conn
@@ -306,6 +312,7 @@ if (( ! dry_run )) && gamescope_present; then
 fi
 
 if (( ! dry_run )); then
+  ensure_steam_cef_debug
   wait_rc=0
   wait_for_bootstrap_network || wait_rc=$?
   case "$wait_rc" in

@@ -4,7 +4,7 @@ post_install() {
     udevadm trigger --subsystem-match=backlight --action=change >/dev/null 2>&1 || true
   fi
   echo "==> omacachy-handheld installed."
-  echo "==> Run 'sudo omacachy-apply-handheld --user <name>' to configure InputPlumber services."
+  echo "==> Run 'sudo omacachy-apply-handheld --user <name>' to configure InputPlumber and Decky Loader services."
   echo "==> Run 'sudo omacachy-handheld-probe' on your handheld to capture input and DMI data."
 }
 

@@ -1,0 +1,22 @@
+# Maintainer: omacachy
+pkgname=simple-decky-tdp
+pkgver=1.0.8
+pkgrel=1
+pkgdesc='SimpleDeckyTDP Decky Loader plugin for handheld TDP and GPU controls'
+arch=('x86_64')
+url='https://github.com/aarron-lee/SimpleDeckyTDP'
+license=('BSD-3-Clause')
+depends=('decky-loader' 'ryzenadj')
+options=('!strip')
+install='simple-decky-tdp.install'
+source=("$pkgname-$pkgver.zip::https://github.com/aarron-lee/SimpleDeckyTDP/releases/download/v$pkgver/SimpleDeckyTDP.zip")
+sha256sums=('54987c580a1ae93b92cf6be65bf9a10d9dc2ea31bd04c43483dc8e50a9bbc75b')
+
+package() {
+  local plugin_dest="$pkgdir/usr/share/decky-loader/plugins/SimpleDeckyTDP"
+  install -d "$plugin_dest"
+  cp -a "$srcdir/SimpleDeckyTDP/." "$plugin_dest/"
+  chmod -R u=rwX,go=rX "$plugin_dest"
+  install -Dm644 "$srcdir/SimpleDeckyTDP/LICENSE" \
+    "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

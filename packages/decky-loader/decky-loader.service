@@ -1,0 +1,18 @@
+[Unit]
+Description=SteamDeck Plugin Loader
+After=network.target
+ConditionPathExists=/etc/omacachy-handheld/decky.conf
+
+[Service]
+Type=simple
+User=root
+Restart=always
+KillMode=process
+TimeoutStopSec=15
+EnvironmentFile=/etc/omacachy-handheld/decky.conf
+ExecStart=/usr/lib/decky-loader/PluginLoader
+WorkingDirectory=/var/lib/decky-loader
+StateDirectory=decky-loader
+
+[Install]
+WantedBy=multi-user.target

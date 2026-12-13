@@ -70,6 +70,9 @@ declare -A inputs=(
   [omacachy-keyring]=$(hash_files packages/omacachy-keyring)
   [omacachy-handheld]=$(hash_files packages/omacachy-handheld)
   [inputplumber]=$( { grep '^upstream/inputplumber[[:space:]]' "$root/profiles/upstreams.tsv"; hash_files packages/inputplumber; } | sha256sum | cut -c1-16 )
+  [ryzenadj]=$(hash_files packages/ryzenadj)
+  [decky-loader]=$(hash_files packages/decky-loader)
+  [simple-decky-tdp]=$(hash_files packages/simple-decky-tdp)
 )
 
 # --- What is published ---------------------------------------------------------

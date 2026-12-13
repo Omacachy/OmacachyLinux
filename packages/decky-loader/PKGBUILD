@@ -1,0 +1,19 @@
+# Maintainer: omacachy
+pkgname=decky-loader
+pkgver=3.3.1
+pkgrel=1
+pkgdesc='Plugin loader for Steam Big Picture Game Mode'
+arch=('x86_64')
+url='https://github.com/SteamDeckHomebrew/decky-loader'
+license=('GPL-2.0-only')
+depends=('glibc' 'lsof' 'psmisc' 'systemd')
+options=('!strip')
+source=("$pkgname-$pkgver-PluginLoader::https://github.com/SteamDeckHomebrew/decky-loader/releases/download/v$pkgver/PluginLoader")
+sha256sums=('7bb73b0502c49e7194f34f9ce4ddb6777764e9277d7a5e54665f66460d50c315')
+
+package() {
+  install -Dm755 "$srcdir/$pkgname-$pkgver-PluginLoader" \
+    "$pkgdir/usr/lib/decky-loader/PluginLoader"
+  install -Dm644 "$startdir/decky-loader.service" \
+    "$pkgdir/usr/lib/systemd/system/decky-loader.service"
+}

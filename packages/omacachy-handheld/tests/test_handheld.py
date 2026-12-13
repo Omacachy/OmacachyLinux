@@ -269,6 +269,7 @@ fi
             self.assertFalse(notify_log.exists())
             self.assertIn("bootstrapped=yes", (pathlib.Path(tmp) / "state" / "omacachy-handheld" / "gamemode.log").read_text(encoding="utf-8"))
             self.assertIn("steam -gamepadui -steamos3", gamescope_log.read_text(encoding="utf-8"))
+            self.assertTrue((pathlib.Path(env["XDG_DATA_HOME"]) / "Steam" / ".cef-enable-remote-debugging").exists())
 
     def test_steamos_priv_write_and_backlight_rule(self) -> None:
         priv = BIN_DIR / "steamos-priv-write"
@@ -286,7 +287,90 @@ fi
         self.assertIn("chgrp video", rule)
         self.assertIn("chmod g+w", rule)
 
+    def test_apply_handheld_provisions_decky_and_preserves_settings(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            mock_bin = root / "bin"
+            mock_bin.mkdir()
+            sysroot = root / "sysroot"
+            user_home = root / "home" / "decktest"
+            settings_file = user_home / "homebrew" / "settings" / "SimpleDeckyTDP" / "settings.json"
+            settings_file.parent.mkdir(parents=True)
+            settings_file.write_text('{"tdp": 15}', encoding="utf-8")
+
+            staged_plugin = sysroot / "usr" / "share" / "decky-loader" / "plugins" / "SimpleDeckyTDP"
+            staged_plugin.mkdir(parents=True)
+            (staged_plugin / "plugin.json").write_text('{"name":"SimpleDeckyTDP"}', encoding="utf-8")
+
+            systemctl_log = root / "systemctl.log"
+            self._write_exec(
+                mock_bin / "getent",
+                f'#!/bin/sh\nif [ "$1" = "passwd" ] && [ "$2" = "decktest" ]; then echo "decktest:x:1000:1000::{user_home}:/bin/bash"; exit 0; fi\nexit 2\n',
+            )
+            self._write_exec(
+                mock_bin / "id",
+                '#!/bin/sh\nif [ "$1" = "-gn" ] && [ "$2" = "decktest" ]; then echo "decktest"; exit 0; fi\nexec /usr/bin/id "$@"\n',
+            )
+            self._write_exec(
+                mock_bin / "systemctl",
+                f'#!/bin/sh\necho "$*" >> "{systemctl_log}"\nif [ "$1" = "list-unit-files" ]; then echo "unit.service enabled"; fi\nexit 0\n',
+            )
+            # fakeroot intercepts chown syscall cleanly, and stubbing /bin/chown avoids unknown fake username lookups.
+            self._write_exec(mock_bin / "chown", "#!/bin/sh\nexit 0\n")
+            self._write_exec(
+                mock_bin / "install",
+                """#!/bin/bash
+# Drop -o/-g user/group args for non-passwd test user while preserving real install behavior.
+args=""
+skip=0
+for a in "$@"; do
+  if [ "$skip" = "1" ]; then skip=0; continue; fi
+  case "$a" in
+    -o|-g) skip=1 ;;
+    *) args="$args $(printf '%q' "$a")" ;;
+  esac
+done
+eval "exec /usr/bin/install $args"
+""",
+            )
+
+            env = os.environ.copy()
+            env["PATH"] = f"{mock_bin}:{env['PATH']}"
+            env["OMACACHY_HANDHELD_SYSROOT"] = str(sysroot)
+
+            res = subprocess.run(
+                ["fakeroot", str(BIN_DIR / "omacachy-apply-handheld"), "--user", "decktest"],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(res.returncode, 0, res.stderr)
+
+            decky_conf = (sysroot / "etc" / "omacachy-handheld" / "decky.conf").read_text(encoding="utf-8")
+            self.assertIn("UNPRIVILEGED_USER=decktest\n", decky_conf)
+            self.assertIn(f"UNPRIVILEGED_PATH={user_home}/homebrew\n", decky_conf)
+            self.assertIn(f"PRIVILEGED_PATH={user_home}/homebrew\n", decky_conf)
+            self.assertIn("LOG_LEVEL=INFO\n", decky_conf)
+
+            for sub in ("plugins", "services", "settings", "logs", "data"):
+                self.assertTrue((user_home / "homebrew" / sub).is_dir())
+            self.assertTrue((user_home / "homebrew" / "plugins" / "SimpleDeckyTDP" / "plugin.json").is_file())
+            self.assertEqual(settings_file.read_text(encoding="utf-8"), '{"tdp": 15}')
+            self.assertTrue((user_home / ".local" / "share" / "Steam" / ".cef-enable-remote-debugging").exists())
+
+            sys_log = systemctl_log.read_text(encoding="utf-8")
+            for unit in (
+                "inputplumber.service",
+                "inputplumber-suspend.service",
+                "steamos-manager.service",
+                "decky-loader.service",
+            ):
+                self.assertIn(f"enable {unit}", sys_log)
+            self.assertIn("disable hhd@decktest.service", sys_log)
+
     def test_yaml_and_shell_configs_valid(self) -> None:
+        pkgs_root = ROOT.parent
+        repo_root = pkgs_root.parent
         bash_res = subprocess.run(
             [
                 "bash",
@@ -294,11 +378,26 @@ fi
                 str(BIN_DIR / "omacachy-handheld-gamemode"),
                 str(BIN_DIR / "omacachy-apply-handheld"),
                 str(BIN_DIR / "steamos-priv-write"),
+                str(ROOT / "PKGBUILD"),
+                str(ROOT / "omacachy-handheld.install"),
+                str(pkgs_root / "ryzenadj" / "PKGBUILD"),
+                str(pkgs_root / "decky-loader" / "PKGBUILD"),
+                str(pkgs_root / "simple-decky-tdp" / "PKGBUILD"),
+                str(pkgs_root / "simple-decky-tdp" / "simple-decky-tdp.install"),
+                str(repo_root / "tools" / "build-packages"),
+                str(repo_root / "tools" / "publish-repo"),
             ],
             capture_output=True,
             text=True,
         )
         self.assertEqual(bash_res.returncode, 0, bash_res.stderr)
+
+        service = (pkgs_root / "decky-loader" / "decky-loader.service").read_text(encoding="utf-8")
+        self.assertIn("ConditionPathExists=/etc/omacachy-handheld/decky.conf", service)
+        self.assertIn("EnvironmentFile=/etc/omacachy-handheld/decky.conf", service)
+        self.assertIn("ExecStart=/usr/lib/decky-loader/PluginLoader", service)
+        for pkg in ("decky-loader", "simple-decky-tdp"):
+            self.assertIn("options=('!strip')", (pkgs_root / pkg / "PKGBUILD").read_text(encoding="utf-8"))
 
         try:
             import yaml

@@ -1,7 +1,7 @@
 #!/bin/bash
-# Configure handheld InputPlumber stack for one Omacachy user.
-# Disables any legacy HHD unit and enables InputPlumber, its suspend hook,
-# and SteamOS Manager.
+# Configure handheld InputPlumber and Decky Loader stack for one Omacachy user.
+# Disables any legacy HHD unit, enables InputPlumber, its suspend hook, SteamOS
+# Manager, and Decky Loader, and provisions Decky + staged plugins for the user.
 # Safe to rerun and safe in chroot.
 #
 # Usage: omacachy-apply-handheld --user <name>
@@ -28,12 +28,57 @@ done
   exit 1
 }
 
+sysroot="${OMACACHY_HANDHELD_SYSROOT:-}"
+user_home=$(getent passwd "$user" | cut -d: -f6)
+user_group=$(id -gn "$user")
+[[ -n $user_home && -d $user_home ]] || {
+  echo "omacachy-apply-handheld: home directory missing for user '$user'." >&2
+  exit 1
+}
+
+homebrew_dir="$user_home/homebrew"
+decky_conf_dir="$sysroot/etc/omacachy-handheld"
+staged_plugins_dir="$sysroot/usr/share/decky-loader/plugins"
+
+install -d -m 0755 "$decky_conf_dir"
+cat > "$decky_conf_dir/decky.conf" <<EOF
+UNPRIVILEGED_USER=$user
+UNPRIVILEGED_PATH=$homebrew_dir
+PRIVILEGED_PATH=$homebrew_dir
+LOG_LEVEL=INFO
+EOF
+chmod 0644 "$decky_conf_dir/decky.conf"
+
+install -d -m 0755 -o "$user" -g "$user_group" \
+  "$homebrew_dir" \
+  "$homebrew_dir/plugins" \
+  "$homebrew_dir/services" \
+  "$homebrew_dir/settings" \
+  "$homebrew_dir/logs" \
+  "$homebrew_dir/data"
+
+if [[ -d $staged_plugins_dir ]]; then
+  for plugin_src in "$staged_plugins_dir"/*; do
+    [[ -d $plugin_src ]] || continue
+    plugin_name=$(basename "$plugin_src")
+    rm -rf "$homebrew_dir/plugins/$plugin_name"
+    cp -a "$plugin_src" "$homebrew_dir/plugins/$plugin_name"
+    chown -R root:root "$homebrew_dir/plugins/$plugin_name"
+    chmod -R u=rwX,go=rX "$homebrew_dir/plugins/$plugin_name"
+  done
+fi
+
+steam_data_dir="$user_home/.local/share/Steam"
+[[ -d $steam_data_dir ]] || install -d -m 0755 -o "$user" -g "$user_group" "$steam_data_dir"
+[[ -e "$steam_data_dir/.cef-enable-remote-debugging" ]] || \
+  install -m 0644 -o "$user" -g "$user_group" /dev/null "$steam_data_dir/.cef-enable-remote-debugging"
+
 # Retire HHD if migrating from an earlier HHD-based handheld install.
 if systemctl list-unit-files --no-legend 'hhd@.service' 2>/dev/null | grep -q .; then
   systemctl disable "hhd@${user}.service" 2>/dev/null || true
 fi
 
-for unit in inputplumber.service inputplumber-suspend.service steamos-manager.service; do
+for unit in inputplumber.service inputplumber-suspend.service steamos-manager.service decky-loader.service; do
   systemctl unmask "$unit" 2>/dev/null || true
   if systemctl list-unit-files --no-legend "$unit" 2>/dev/null | grep -q .; then
     systemctl enable "$unit"
@@ -43,4 +88,8 @@ for unit in inputplumber.service inputplumber-suspend.service steamos-manager.se
   fi
 done
 
-echo "Handheld InputPlumber stack enabled (user context: $user)."
+if [[ -z $sysroot && -d /run/systemd/system ]] && ! systemd-detect-virt --chroot >/dev/null 2>&1; then
+  systemctl restart decky-loader.service >/dev/null 2>&1 || true
+fi
+
+echo "Handheld InputPlumber and Decky Loader stack enabled (user context: $user)."

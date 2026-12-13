@@ -1,0 +1,32 @@
+sync_staged_plugin() {
+  local conf='/etc/omacachy-handheld/decky.conf'
+  [ -r "$conf" ] || return 0
+  local unprivileged_path=''
+  unprivileged_path=$(sed -n 's/^UNPRIVILEGED_PATH=//p' "$conf" | head -n 1)
+  [ -n "$unprivileged_path" ] || return 0
+  mkdir -p "$unprivileged_path/plugins"
+  rm -rf "$unprivileged_path/plugins/SimpleDeckyTDP"
+  cp -a /usr/share/decky-loader/plugins/SimpleDeckyTDP "$unprivileged_path/plugins/SimpleDeckyTDP"
+  chown -R root:root "$unprivileged_path/plugins/SimpleDeckyTDP"
+  chmod -R u=rwX,go=rX "$unprivileged_path/plugins/SimpleDeckyTDP"
+}
+
+post_install() {
+  sync_staged_plugin
+}
+
+post_upgrade() {
+  sync_staged_plugin
+  if [ -d /run/systemd/system ] && systemctl is-active -q decky-loader.service 2>/dev/null; then
+    systemctl restart decky-loader.service 2>/dev/null || true
+  fi
+}
+
+post_remove() {
+  local conf='/etc/omacachy-handheld/decky.conf'
+  [ -r "$conf" ] || return 0
+  local unprivileged_path=''
+  unprivileged_path=$(sed -n 's/^UNPRIVILEGED_PATH=//p' "$conf" | head -n 1)
+  [ -n "$unprivileged_path" ] || return 0
+  rm -rf "$unprivileged_path/plugins/SimpleDeckyTDP"
+}
