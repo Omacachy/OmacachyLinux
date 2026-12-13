@@ -36,6 +36,105 @@ resolve_hypr_env() {
     HYPRLAND_INSTANCE_SIGNATURE=$(find "$XDG_RUNTIME_DIR/hypr" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' 2>/dev/null | head -n1 || true)
     export HYPRLAND_INSTANCE_SIGNATURE
   fi
+  if [[ -z ${WAYLAND_DISPLAY:-} || ! -S "$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-}" ]]; then
+    local sock
+    sock=$(find "$XDG_RUNTIME_DIR" -maxdepth 1 -type s -name 'wayland-*' ! -name '*.lock' -printf '%f\n' 2>/dev/null | head -n1 || true)
+    if [[ -n $sock ]]; then
+      WAYLAND_DISPLAY=$sock
+      export WAYLAND_DISPLAY
+    fi
+  fi
+}
+
+log_file="${XDG_STATE_HOME:-$HOME/.local/state}/omacachy-handheld/gamemode.log"
+init_logging() {
+  mkdir -p "$(dirname "$log_file")" 2>/dev/null || return 0
+  if [[ ! -t 1 && -w $(dirname "$log_file") ]]; then
+    exec >>"$log_file" 2>&1
+  fi
+}
+
+log_msg() {
+  local line
+  printf -v line '%(%Y-%m-%dT%H:%M:%S%z)T omacachy-handheld-gamemode: %s' -1 "$*"
+  if [[ -t 1 ]]; then
+    printf '%s\n' "$line" >&2
+    printf '%s\n' "$line" >>"$log_file" 2>/dev/null || true
+  else
+    printf '%s\n' "$line" >&2
+  fi
+}
+
+steam_bootstrapped() {
+  local data_home="${XDG_DATA_HOME:-$HOME/.local/share}"
+  [[ -s "$data_home/Steam/ubuntu12_32/steamui.so" || -s "$HOME/.steam/steam/ubuntu12_32/steamui.so" ]]
+}
+
+network_online() {
+  if command -v nmcli >/dev/null 2>&1; then
+    local state_conn
+    if state_conn=$(nmcli -t -f STATE,CONNECTIVITY general 2>/dev/null); then
+      case "$state_conn" in
+        connected:full) return 0 ;;
+        connected:limited|connected:unknown)
+          if command -v getent >/dev/null 2>&1; then
+            getent hosts client-update.steamstatic.com >/dev/null 2>&1 && return 0
+            return 1
+          fi
+          return 0
+          ;;
+        *) return 1 ;;
+      esac
+    fi
+  fi
+  command -v ip >/dev/null 2>&1 || return 1
+  ip -o route show default 2>/dev/null | grep -q .
+}
+
+hypr_session_alive() {
+  if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -d "$XDG_RUNTIME_DIR/hypr" ]]; then
+    [[ -S "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket.sock" ]] || return 1
+  fi
+  return 0
+}
+
+wait_for_bootstrap_network() {
+  steam_bootstrapped && return 0
+  network_online && return 0
+
+  local poll_interval="${OMACACHY_GAMEMODE_POLL_INTERVAL:-2}"
+  local timeout="${OMACACHY_GAMEMODE_NET_TIMEOUT:-0}"
+  local waited=0
+
+  log_msg "Steam bootstrap incomplete (steamui.so missing) and network offline; waiting for connectivity."
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "Omacachy Handheld" "Steam Game Mode waiting for Wi-Fi" \
+      "Connect to a network for first-time Steam setup. Game Mode will launch once online." >/dev/null 2>&1 || true
+  fi
+
+  while ! network_online; do
+    if ! hypr_session_alive; then
+      log_msg "Hyprland session ended while waiting for network; exiting."
+      return 3
+    fi
+    if gamescope_present || steam_bootstrapped; then
+      break
+    fi
+    if (( timeout > 0 && waited >= timeout )); then
+      log_msg "Timed out waiting for network after ${timeout}s."
+      return 1
+    fi
+    sleep "$poll_interval"
+    waited=$((waited + poll_interval))
+  done
+
+  if gamescope_present; then
+    hyprctl eval "hl.dispatch(hl.dsp.focus({ workspace = '$workspace' }))" >/dev/null 2>&1 || true
+    return 2
+  fi
+
+  log_msg "Network online; proceeding with Steam Game Mode launch."
+  return 0
 }
 
 gamescope_present() {
@@ -73,9 +172,23 @@ print(f"{w} {h} {hz}")
 
 resolve_hypr_env
 
+if (( ! dry_run )); then
+  init_logging
+fi
+
 if (( ! dry_run )) && gamescope_present; then
   hyprctl eval "hl.dispatch(hl.dsp.focus({ workspace = '$workspace' }))" >/dev/null 2>&1 || true
   exit 0
+fi
+
+if (( ! dry_run )); then
+  wait_rc=0
+  wait_for_bootstrap_network || wait_rc=$?
+  case "$wait_rc" in
+    0) ;;
+    2|3) exit 0 ;;
+    *) exit "$wait_rc" ;;
+  esac
 fi
 
 read -r width height refresh <<<"$(detect_display_mode)"
@@ -100,17 +213,19 @@ if (( dry_run )); then
 fi
 
 if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
+  log_msg "Shutting down existing desktop Steam instance before launching Game Mode."
   steam -shutdown >/dev/null 2>&1 || true
   for _ in $(seq 1 10); do
     pgrep -u "$(id -u)" -x steam >/dev/null 2>&1 || break
     sleep 0.5
   done
   if pgrep -u "$(id -u)" -x steam >/dev/null 2>&1; then
-    echo "omacachy-handheld-gamemode: desktop Steam did not exit in time; close Steam and retry." >&2
+    log_msg "Desktop Steam did not exit in time; close Steam and retry."
     exit 1
   fi
 fi
 
 unset DISPLAY
 export STEAM_MULTIPLE_XWAYLANDS=1
+log_msg "Launching Game Mode (${width}x${height}@${refresh}, WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-unset}, bootstrapped=$(steam_bootstrapped && echo yes || echo no))."
 exec "${cmd[@]}"

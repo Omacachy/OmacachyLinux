@@ -5,6 +5,7 @@ import importlib.machinery
 import importlib.util
 import os
 import pathlib
+import socket
 import stat
 import subprocess
 import tempfile
@@ -117,6 +118,118 @@ class HandheldPackageTests(unittest.TestCase):
             )
             log = calls.read_text(encoding="utf-8")
             self.assertIn("eval hl.dispatch(hl.dsp.focus({ workspace = '1' }))", log)
+
+    def _write_exec(self, path: pathlib.Path, content: str) -> None:
+        path.write_text(content, encoding="utf-8")
+        path.chmod(path.stat().st_mode | stat.S_IEXEC)
+
+    def _setup_gamemode_mocks(
+        self, tmp: str, *, nmcli_script: str, gamescope_log: pathlib.Path, notify_log: pathlib.Path
+    ) -> dict[str, str]:
+        root = pathlib.Path(tmp)
+        mock_bin = root / "bin"
+        mock_bin.mkdir()
+        runtime_dir = root / "run"
+        runtime_dir.mkdir()
+        state_dir = root / "state"
+        data_dir = root / "data"
+        home_dir = root / "home"
+        home_dir.mkdir()
+
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        sock.bind(str(runtime_dir / "wayland-7"))
+
+        self._write_exec(
+            mock_bin / "hyprctl",
+            '#!/bin/sh\nif [ "$1" = "monitors" ]; then echo \'[{"width":1920,"height":1080,"refreshRate":120,"focused":true}]\'; else echo "[]"; fi\n',
+        )
+        self._write_exec(mock_bin / "nmcli", nmcli_script)
+        self._write_exec(mock_bin / "notify-send", f'#!/bin/sh\necho "$*" >> "{notify_log}"\n')
+        self._write_exec(
+            mock_bin / "gamescope",
+            f'#!/bin/sh\necho "WAYLAND_DISPLAY=$WAYLAND_DISPLAY ARGS=$*" >> "{gamescope_log}"\n',
+        )
+        self._write_exec(mock_bin / "pgrep", "#!/bin/sh\nexit 1\n")
+
+        env = os.environ.copy()
+        env["PATH"] = f"{mock_bin}:{env['PATH']}"
+        env["HOME"] = str(home_dir)
+        env["XDG_RUNTIME_DIR"] = str(runtime_dir)
+        env["XDG_STATE_HOME"] = str(state_dir)
+        env["XDG_DATA_HOME"] = str(data_dir)
+        env["HYPRLAND_INSTANCE_SIGNATURE"] = "test-sig"
+        env.pop("WAYLAND_DISPLAY", None)
+        sock.close()
+        return env
+
+    def test_gamemode_waits_for_network_before_bootstrap_and_resolves_wayland(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gamescope_log = pathlib.Path(tmp) / "gamescope.log"
+            notify_log = pathlib.Path(tmp) / "notify.log"
+            count_file = pathlib.Path(tmp) / "nmcli.count"
+            nmcli_script = f"""#!/bin/sh
+n=0
+[ -f "{count_file}" ] && n=$(cat "{count_file}")
+n=$((n + 1))
+echo "$n" > "{count_file}"
+if [ "$n" -lt 2 ]; then
+  echo "disconnected:none"
+else
+  echo "connected:full"
+fi
+"""
+            env = self._setup_gamemode_mocks(
+                tmp, nmcli_script=nmcli_script, gamescope_log=gamescope_log, notify_log=notify_log
+            )
+            env["OMACACHY_GAMEMODE_POLL_INTERVAL"] = "1"
+            env["OMACACHY_GAMEMODE_NET_TIMEOUT"] = "5"
+
+            res = subprocess.run([str(BIN_DIR / "omacachy-handheld-gamemode")], capture_output=True, text=True, env=env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertIn("Steam Game Mode waiting for Wi-Fi", notify_log.read_text(encoding="utf-8"))
+            self.assertIn("WAYLAND_DISPLAY=wayland-7", gamescope_log.read_text(encoding="utf-8"))
+            log_text = (pathlib.Path(tmp) / "state" / "omacachy-handheld" / "gamemode.log").read_text(encoding="utf-8")
+            self.assertIn("waiting for connectivity", log_text)
+            self.assertIn("Launching Game Mode", log_text)
+
+    def test_gamemode_times_out_when_offline_prebootstrap(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gamescope_log = pathlib.Path(tmp) / "gamescope.log"
+            notify_log = pathlib.Path(tmp) / "notify.log"
+            env = self._setup_gamemode_mocks(
+                tmp,
+                nmcli_script="#!/bin/sh\necho disconnected:none\n",
+                gamescope_log=gamescope_log,
+                notify_log=notify_log,
+            )
+            env["OMACACHY_GAMEMODE_POLL_INTERVAL"] = "1"
+            env["OMACACHY_GAMEMODE_NET_TIMEOUT"] = "1"
+
+            res = subprocess.run([str(BIN_DIR / "omacachy-handheld-gamemode")], capture_output=True, text=True, env=env)
+            self.assertEqual(res.returncode, 1)
+            self.assertFalse(gamescope_log.exists())
+            log_text = (pathlib.Path(tmp) / "state" / "omacachy-handheld" / "gamemode.log").read_text(encoding="utf-8")
+            self.assertIn("Timed out waiting for network after 1s", log_text)
+
+    def test_gamemode_launches_offline_once_steam_bootstrapped(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            gamescope_log = pathlib.Path(tmp) / "gamescope.log"
+            notify_log = pathlib.Path(tmp) / "notify.log"
+            env = self._setup_gamemode_mocks(
+                tmp,
+                nmcli_script="#!/bin/sh\necho disconnected:none\n",
+                gamescope_log=gamescope_log,
+                notify_log=notify_log,
+            )
+            steamui = pathlib.Path(env["XDG_DATA_HOME"]) / "Steam" / "ubuntu12_32" / "steamui.so"
+            steamui.parent.mkdir(parents=True)
+            steamui.write_bytes(b"ELF")
+
+            res = subprocess.run([str(BIN_DIR / "omacachy-handheld-gamemode")], capture_output=True, text=True, env=env)
+            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertFalse(notify_log.exists())
+            self.assertIn("bootstrapped=yes", (pathlib.Path(tmp) / "state" / "omacachy-handheld" / "gamemode.log").read_text(encoding="utf-8"))
+            self.assertIn("steam -gamepadui -steamos3", gamescope_log.read_text(encoding="utf-8"))
 
     def test_yaml_and_shell_configs_valid(self) -> None:
         bash_res = subprocess.run(
