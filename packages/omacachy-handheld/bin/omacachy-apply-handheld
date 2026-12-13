@@ -73,6 +73,52 @@ steam_data_dir="$user_home/.local/share/Steam"
 [[ -e "$steam_data_dir/.cef-enable-remote-debugging" ]] || \
   install -m 0644 -o "$user" -g "$user_group" /dev/null "$steam_data_dir/.cef-enable-remote-debugging"
 
+ws_plugin_src="$sysroot/usr/share/omacachy-handheld/omarchy/plugins/omacachy.workspaces"
+if [[ -d $ws_plugin_src ]]; then
+  omarchy_cfg_dir="$user_home/.config/omarchy"
+  omarchy_plugins_dir="$omarchy_cfg_dir/plugins"
+  [[ -d $user_home/.config ]] || install -d -m 0755 -o "$user" -g "$user_group" "$user_home/.config"
+  [[ -d $omarchy_cfg_dir ]] || install -d -m 0755 -o "$user" -g "$user_group" "$omarchy_cfg_dir"
+  [[ -d $omarchy_plugins_dir ]] || install -d -m 0755 -o "$user" -g "$user_group" "$omarchy_plugins_dir"
+  rm -rf "$omarchy_plugins_dir/omacachy.workspaces"
+  cp -a "$ws_plugin_src" "$omarchy_plugins_dir/omacachy.workspaces"
+  chown -R "$user:$user_group" "$omarchy_plugins_dir/omacachy.workspaces"
+  chmod 0755 "$omarchy_plugins_dir/omacachy.workspaces"
+  chmod 0644 "$omarchy_plugins_dir/omacachy.workspaces"/*
+
+  shell_json="$omarchy_cfg_dir/shell.json"
+  default_shell_json="$sysroot/usr/share/omarchy/config/omarchy/shell.json"
+  if [[ ! -f $shell_json && -f $default_shell_json ]]; then
+    install -m 0644 -o "$user" -g "$user_group" "$default_shell_json" "$shell_json"
+  fi
+  if [[ -f $shell_json ]]; then
+    python3 - "$shell_json" <<'PY'
+import json
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as fh:
+    data = json.load(fh)
+
+layout = (data.get("bar") or {}).get("layout") or {}
+changed = False
+if isinstance(layout, dict):
+    for section in layout.values():
+        if isinstance(section, list):
+            for entry in section:
+                if isinstance(entry, dict) and entry.get("id") == "omarchy.workspaces":
+                    entry["id"] = "omacachy.workspaces"
+                    changed = True
+
+if changed:
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
+PY
+    chown "$user:$user_group" "$shell_json"
+  fi
+fi
+
 # Retire HHD if migrating from an earlier HHD-based handheld install.
 if systemctl list-unit-files --no-legend 'hhd@.service' 2>/dev/null | grep -q .; then
   systemctl disable "hhd@${user}.service" 2>/dev/null || true

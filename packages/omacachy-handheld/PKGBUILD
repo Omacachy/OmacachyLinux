@@ -1,7 +1,7 @@
 # Maintainer: omacachy
 pkgname=omacachy-handheld
 pkgver=0.4.0
-pkgrel=7
+pkgrel=8
 pkgdesc='Handheld gaming integration (InputPlumber, Gamescope Game Mode) and probe tools for Omacachy'
 arch=('any')
 url='https://github.com/Omacachy/OmacachyLinux'
@@ -56,4 +56,8 @@ package() {
     "$pkgdir/usr/share/omarchy/default/hypr/apps/omacachy-handheld.lua"
   install -Dm644 "$here/omacachy-handheld-gamemode.desktop" \
     "$pkgdir/usr/share/applications/omacachy-handheld-gamemode.desktop"
+  install -Dm644 "$here/omarchy/plugins/omacachy.workspaces/manifest.json" \
+    "$pkgdir/usr/share/omacachy-handheld/omarchy/plugins/omacachy.workspaces/manifest.json"
+  install -Dm644 "$here/omarchy/plugins/omacachy.workspaces/Workspaces.qml" \
+    "$pkgdir/usr/share/omacachy-handheld/omarchy/plugins/omacachy.workspaces/Workspaces.qml"
 }

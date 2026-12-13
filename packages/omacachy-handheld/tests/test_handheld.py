@@ -3,8 +3,10 @@
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import pathlib
+import shutil
 import socket
 import stat
 import subprocess
@@ -305,6 +307,16 @@ fi
             staged_plugin.mkdir(parents=True)
             (staged_plugin / "plugin.json").write_text('{"name":"SimpleDeckyTDP"}', encoding="utf-8")
 
+            ws_plugin_src = ROOT / "omarchy" / "plugins" / "omacachy.workspaces"
+            ws_plugin_dest = sysroot / "usr" / "share" / "omacachy-handheld" / "omarchy" / "plugins" / "omacachy.workspaces"
+            shutil.copytree(ws_plugin_src, ws_plugin_dest)
+            default_shell_json = sysroot / "usr" / "share" / "omarchy" / "config" / "omarchy" / "shell.json"
+            default_shell_json.parent.mkdir(parents=True)
+            default_shell_json.write_text(
+                '{"version":1,"idle":{"lock":300},"bar":{"layout":{"left":[{"id":"omarchy.menu"},{"id":"omarchy.workspaces"}]}}}\n',
+                encoding="utf-8",
+            )
+
             systemctl_log = root / "systemctl.log"
             self._write_exec(
                 mock_bin / "getent",
@@ -371,6 +383,29 @@ eval "exec /usr/bin/install $args"
                 self.assertIn(f"enable {unit}", sys_log)
             self.assertIn("disable hhd@decktest.service", sys_log)
 
+            installed_ws_qml = user_home / ".config" / "omarchy" / "plugins" / "omacachy.workspaces" / "Workspaces.qml"
+            self.assertTrue(installed_ws_qml.is_file())
+            self.assertIn("base + 10", installed_ws_qml.read_text(encoding="utf-8"))
+            shell_cfg_path = user_home / ".config" / "omarchy" / "shell.json"
+            shell_cfg = json.loads(shell_cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(shell_cfg["bar"]["layout"]["left"][1]["id"], "omacachy.workspaces")
+            self.assertEqual(shell_cfg["idle"]["lock"], 300)
+
+            # Re-running with customized shell.json swaps omarchy.workspaces while keeping other settings intact.
+            shell_cfg["idle"]["lock"] = 999
+            shell_cfg["bar"]["layout"]["left"][1]["id"] = "omarchy.workspaces"
+            shell_cfg_path.write_text(json.dumps(shell_cfg), encoding="utf-8")
+            res2 = subprocess.run(
+                ["fakeroot", str(BIN_DIR / "omacachy-apply-handheld"), "--user", "decktest"],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(res2.returncode, 0, res2.stderr)
+            shell_cfg2 = json.loads(shell_cfg_path.read_text(encoding="utf-8"))
+            self.assertEqual(shell_cfg2["bar"]["layout"]["left"][1]["id"], "omacachy.workspaces")
+            self.assertEqual(shell_cfg2["idle"]["lock"], 999)
+
     def test_yaml_and_shell_configs_valid(self) -> None:
         pkgs_root = ROOT.parent
         repo_root = pkgs_root.parent
@@ -408,6 +443,12 @@ eval "exec /usr/bin/install $args"
         self.assertIn('workspace = "m+1"', hypr_lua)
         self.assertIn("persistent = true", hypr_lua)
         self.assertIn('"1", "10"', hypr_lua)
+
+        ws_manifest = json.loads((ROOT / "omarchy" / "plugins" / "omacachy.workspaces" / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(ws_manifest["id"], "omacachy.workspaces")
+        self.assertEqual(ws_manifest["omarchy"]["clonedFrom"], "omarchy.workspaces")
+        ws_qml = (ROOT / "omarchy" / "plugins" / "omacachy.workspaces" / "Workspaces.qml").read_text(encoding="utf-8")
+        self.assertIn("base + 6, base + 7, base + 8, base + 9, base + 10", ws_qml)
 
         try:
             import yaml

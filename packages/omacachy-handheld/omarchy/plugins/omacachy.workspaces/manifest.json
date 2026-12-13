@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "id": "omacachy.workspaces",
+  "name": "Handheld Workspaces",
+  "version": "1.0.0",
+  "author": "Omacachy",
+  "description": "Workspace number indicators (1-9 and 0)",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Workspaces.qml"
+  },
+  "barWidget": {
+    "displayName": "Handheld Workspaces",
+    "description": "Workspace number indicators (1-9 and 0)",
+    "category": "Compositor",
+    "allowMultiple": false
+  },
+  "omarchy": {
+    "clonedFrom": "omarchy.workspaces"
+  }
+}
