@@ -7,13 +7,13 @@
 #
 # Examples:
 #   omacachy-handheld-gamemode
-#   omacachy-handheld-gamemode --workspace 1 --dry-run
+#   omacachy-handheld-gamemode --workspace 10 --dry-run
 
 set -euo pipefail
 
 usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
-workspace=1
+workspace=10
 dry_run=0
 while (($#)); do
   case "$1" in

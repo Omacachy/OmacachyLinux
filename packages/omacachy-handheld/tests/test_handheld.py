@@ -27,6 +27,9 @@ def load_ws_guard():
 class HandheldPackageTests(unittest.TestCase):
     def test_ws_guard_pure_helpers(self) -> None:
         mod = load_ws_guard()
+        self.assertEqual(mod.intercept_mode_for_workspace(10), 0)
+        self.assertEqual(mod.intercept_mode_for_workspace(1), 3)
+        self.assertEqual(mod.intercept_mode_for_workspace(9), 3)
         self.assertEqual(mod.intercept_mode_for_workspace(1, 1), 0)
         self.assertEqual(mod.intercept_mode_for_workspace(2, 1), 3)
         self.assertEqual(mod.intercept_mode_for_workspace(5, 1), 3)
@@ -126,14 +129,14 @@ class HandheldPackageTests(unittest.TestCase):
             env["PATH"] = f"{mock_bin}:{env['PATH']}"
             env["HYPRLAND_INSTANCE_SIGNATURE"] = "test-sig"
             subprocess.run(
-                [str(BIN_DIR / "omacachy-handheld-gamemode"), "--workspace", "1"],
+                [str(BIN_DIR / "omacachy-handheld-gamemode")],
                 capture_output=True,
                 text=True,
                 env=env,
                 check=True,
             )
             log = calls.read_text(encoding="utf-8")
-            self.assertIn("eval hl.dispatch(hl.dsp.focus({ workspace = '1' }))", log)
+            self.assertIn("eval hl.dispatch(hl.dsp.focus({ workspace = '10' }))", log)
 
     def _write_exec(self, path: pathlib.Path, content: str) -> None:
         path.write_text(content, encoding="utf-8")
@@ -398,6 +401,13 @@ eval "exec /usr/bin/install $args"
         self.assertIn("ExecStart=/usr/lib/decky-loader/PluginLoader", service)
         for pkg in ("decky-loader", "simple-decky-tdp"):
             self.assertIn("options=('!strip')", (pkgs_root / pkg / "PKGBUILD").read_text(encoding="utf-8"))
+
+        hypr_lua = (ROOT / "hypr" / "omacachy-handheld.lua").read_text(encoding="utf-8")
+        self.assertIn('workspace = "10"', hypr_lua)
+        self.assertIn('workspace = "m-1"', hypr_lua)
+        self.assertIn('workspace = "m+1"', hypr_lua)
+        self.assertIn("persistent = true", hypr_lua)
+        self.assertIn('"1", "10"', hypr_lua)
 
         try:
             import yaml
