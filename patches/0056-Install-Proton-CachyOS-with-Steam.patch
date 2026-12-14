@@ -1,0 +1,148 @@
+From d9d652290689fa66621ff9e6ac2ef0fe450999a3 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Tue, 15 Dec 2026 00:32:37 +0900
+Subject: [PATCH] Install Proton-CachyOS with Steam
+
+---
+ bin/omarchy-install-gaming-steam          |  2 +-
+ bin/omarchy-remove-gaming-steam           |  4 ++
+ test/shell.d/platform-app-hooks-test.sh   |  5 +-
+ test/shell.d/steam-proton-cachyos-test.sh | 68 +++++++++++++++++++++++
+ 4 files changed, 76 insertions(+), 3 deletions(-)
+ create mode 100755 test/shell.d/steam-proton-cachyos-test.sh
+
+diff --git a/bin/omarchy-install-gaming-steam b/bin/omarchy-install-gaming-steam
+index 6837878b9..42af139fb 100755
+--- a/bin/omarchy-install-gaming-steam
++++ b/bin/omarchy-install-gaming-steam
+@@ -14,7 +14,7 @@ echo "Installing Steam..."
+ # ahead of the drivers pulls the NVIDIA stack onto machines that have no NVIDIA
+ # GPU.
+ omarchy-install-gaming-gpu-lib32
+-omarchy-pkg-add steam
++omarchy-pkg-add steam proton-cachyos-slr
+ omarchy-lifecycle-dispatch post-install steam
+ 
+ echo ""
+diff --git a/bin/omarchy-remove-gaming-steam b/bin/omarchy-remove-gaming-steam
+index 16a2570a8..c5d532362 100755
+--- a/bin/omarchy-remove-gaming-steam
++++ b/bin/omarchy-remove-gaming-steam
+@@ -7,6 +7,10 @@ set -e
+ 
+ omarchy-lifecycle-dispatch pre-remove steam
+ omarchy-pkg-drop steam
++if pacman -Q proton-cachyos-slr &>/dev/null &&
++   LC_ALL=C pacman -Qi proton-cachyos-slr | grep -q '^Required By[[:space:]]*:[[:space:]]*None$'; then
++  omarchy-pkg-drop proton-cachyos-slr
++fi
+ 
+ rm -rf \
+   "$HOME/.steam" \
+diff --git a/test/shell.d/platform-app-hooks-test.sh b/test/shell.d/platform-app-hooks-test.sh
+index 44bee2094..13d4e2894 100644
+--- a/test/shell.d/platform-app-hooks-test.sh
++++ b/test/shell.d/platform-app-hooks-test.sh
+@@ -44,6 +44,7 @@ done
+ for command in omarchy-install-chromium-copy-url omarchy-theme-set-browser setsid; do
+   printf '#!/bin/bash\nexit 0\n' >"$stub_bin/$command"
+ done
++printf '#!/bin/bash\nexit 1\n' >"$stub_bin/pacman"
+ chmod +x "$stub_bin"/*
+ 
+ run() {
+@@ -106,7 +107,7 @@ pass "x86: browser installs run no hook, even with Mac entrypoints on disk"
+ # ── Steam ────────────────────────────────────────────────────────────────────
+ 
+ run apple "$ROOT/bin/omarchy-install-gaming-steam" || fail "apple: Steam installs" "$(cat "$tmp/output")"
+-[[ $(cat "$tmp/calls") == $'omarchy-install-gaming-gpu-lib32 \nomarchy-pkg-add steam\npost-install steam' ]] ||
++[[ $(cat "$tmp/calls") == $'omarchy-install-gaming-gpu-lib32 \nomarchy-pkg-add steam proton-cachyos-slr\npost-install steam' ]] ||
+   fail "apple: Steam's hook runs after the 32-bit drivers and the package" "$(cat "$tmp/calls")"
+ run apple "$ROOT/bin/omarchy-remove-gaming-steam" || fail "apple: Steam is removed" "$(cat "$tmp/output")"
+ [[ $(head -n 2 "$tmp/calls") == $'pre-remove steam\nomarchy-pkg-drop steam' ]] ||
+@@ -122,7 +123,7 @@ fi
+ pass "apple: Steam's install and removal run their hooks in order, and fail with them"
+ 
+ run x86 "$ROOT/bin/omarchy-install-gaming-steam" || fail "x86: Steam installs" "$(cat "$tmp/output")"
+-[[ $(cat "$tmp/calls") == $'omarchy-install-gaming-gpu-lib32 \nomarchy-pkg-add steam' ]] ||
++[[ $(cat "$tmp/calls") == $'omarchy-install-gaming-gpu-lib32 \nomarchy-pkg-add steam proton-cachyos-slr' ]] ||
+   fail "x86: Steam installs as before" "$(cat "$tmp/calls")"
+ run x86 "$ROOT/bin/omarchy-remove-gaming-steam" || fail "x86: Steam is removed" "$(cat "$tmp/output")"
+ [[ $(cat "$tmp/calls") == "omarchy-pkg-drop steam" ]] || fail "x86: Steam is removed as before" "$(cat "$tmp/calls")"
+diff --git a/test/shell.d/steam-proton-cachyos-test.sh b/test/shell.d/steam-proton-cachyos-test.sh
+new file mode 100755
+index 000000000..fde67f02c
+--- /dev/null
++++ b/test/shell.d/steam-proton-cachyos-test.sh
+@@ -0,0 +1,68 @@
++#!/bin/bash
++
++set -euo pipefail
++
++source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/base-test.sh"
++
++tmp=$(mktemp -d)
++trap 'rm -rf "$tmp"' EXIT
++
++stub_bin=$tmp/bin
++mkdir -p "$stub_bin"
++
++for command in omarchy-install-gaming-gpu-lib32 omarchy-pkg-add omarchy-pkg-drop omarchy-lifecycle-dispatch; do
++  printf '#!/bin/bash\nprintf "%%s %%s\\n" "%s" "$*" >>"%s"\n' "$command" "$tmp/calls" >"$stub_bin/$command"
++done
++printf '#!/bin/bash\nexit 0\n' >"$stub_bin/setsid"
++
++cat >"$stub_bin/pacman" <<'SH'
++#!/bin/bash
++case "${1:-}" in
++  -Q)
++    [[ ${FAKE_PROTON_INSTALLED:-0} == 1 ]]
++    ;;
++  -Qi)
++    [[ ${FAKE_PROTON_INSTALLED:-0} == 1 ]] || exit 1
++    printf 'Name            : proton-cachyos-slr\nRequired By     : %s\n' "${FAKE_PROTON_REQUIRED_BY:-None}"
++    ;;
++  *)
++    exit 1
++    ;;
++esac
++SH
++chmod +x "$stub_bin"/*
++
++run_script() {
++  local script=$1
++  rm -f "$tmp/calls"
++  rm -rf "$tmp/home"
++  mkdir -p "$tmp/home"
++  HOME="$tmp/home" PATH="$stub_bin:$ROOT/bin:$PATH" bash "$ROOT/bin/$script" >"$tmp/output" 2>&1
++}
++
++# 1. Install adds both steam and proton-cachyos-slr after lib32 GPU drivers.
++run_script omarchy-install-gaming-steam || fail "Steam install succeeded" "$(cat "$tmp/output")"
++[[ $(cat "$tmp/calls") == $'omarchy-install-gaming-gpu-lib32 \nomarchy-pkg-add steam proton-cachyos-slr\nomarchy-lifecycle-dispatch post-install steam' ]] ||
++  fail "Steam install installs steam and proton-cachyos-slr after lib32 drivers" "$(cat "$tmp/calls")"
++pass "omarchy-install-gaming-steam installs steam and proton-cachyos-slr"
++
++# 2. Remove drops proton-cachyos-slr when installed and not required by another package.
++FAKE_PROTON_INSTALLED=1 FAKE_PROTON_REQUIRED_BY="None" run_script omarchy-remove-gaming-steam ||
++  fail "Steam remove succeeded when proton-cachyos-slr is unrequired" "$(cat "$tmp/output")"
++[[ $(cat "$tmp/calls") == $'omarchy-lifecycle-dispatch pre-remove steam\nomarchy-pkg-drop steam\nomarchy-pkg-drop proton-cachyos-slr' ]] ||
++  fail "Steam remove drops unrequired proton-cachyos-slr" "$(cat "$tmp/calls")"
++pass "omarchy-remove-gaming-steam drops unrequired proton-cachyos-slr"
++
++# 3. Remove keeps proton-cachyos-slr when required by cachyos-gaming-meta or omacachy-handheld.
++FAKE_PROTON_INSTALLED=1 FAKE_PROTON_REQUIRED_BY="cachyos-gaming-meta" run_script omarchy-remove-gaming-steam ||
++  fail "Steam remove succeeded when proton-cachyos-slr is required" "$(cat "$tmp/output")"
++[[ $(cat "$tmp/calls") == $'omarchy-lifecycle-dispatch pre-remove steam\nomarchy-pkg-drop steam' ]] ||
++  fail "Steam remove preserves required proton-cachyos-slr" "$(cat "$tmp/calls")"
++pass "omarchy-remove-gaming-steam preserves proton-cachyos-slr when required"
++
++# 4. Remove succeeds when proton-cachyos-slr is not installed.
++FAKE_PROTON_INSTALLED=0 run_script omarchy-remove-gaming-steam ||
++  fail "Steam remove succeeded when proton-cachyos-slr is absent" "$(cat "$tmp/output")"
++[[ $(cat "$tmp/calls") == $'omarchy-lifecycle-dispatch pre-remove steam\nomarchy-pkg-drop steam' ]] ||
++  fail "Steam remove only drops steam when proton-cachyos-slr is absent" "$(cat "$tmp/calls")"
++pass "omarchy-remove-gaming-steam succeeds when proton-cachyos-slr is absent"
+-- 
+2.56.1
+
