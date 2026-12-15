@@ -1,0 +1,775 @@
+From 4616e341933fb6c6a9c3cf05300122c4a571ad44 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Wed, 16 Dec 2026 04:31:07 +0900
+Subject: [PATCH] Prevent screensaver during controller gameplay
+
+---
+ default/hypr/apps/gaming.lua                  |   7 +
+ shell/plugins/services/idle/IdleModel.js      |  17 +-
+ shell/plugins/services/idle/Service.qml       |  97 +++-
+ .../services/idle/controller-activity.py      | 434 ++++++++++++++++++
+ test/shell.d/idle-test.sh                     |  94 ++++
+ 5 files changed, 644 insertions(+), 5 deletions(-)
+ create mode 100644 default/hypr/apps/gaming.lua
+ create mode 100755 shell/plugins/services/idle/controller-activity.py
+
+diff --git a/default/hypr/apps/gaming.lua b/default/hypr/apps/gaming.lua
+new file mode 100644
+index 000000000..b91744028
+--- /dev/null
++++ b/default/hypr/apps/gaming.lua
+@@ -0,0 +1,7 @@
++-- Inhibit idle when fullscreen games or Wine/Proton/Gamescope windows are
++-- visible: gamepad input does not wake libinput, and cutscenes can outlast the
++-- idle timeout even with controller activity tracking.
++o.window("^steam_app_.*$", { idle_inhibit = "fullscreen" })
++o.window("^gamescope$", { idle_inhibit = "fullscreen" })
++o.window(".*\\.[eE][xX][eE]$", { idle_inhibit = "fullscreen" })
++o.window({ content = "game" }, { idle_inhibit = "fullscreen" })
+diff --git a/shell/plugins/services/idle/IdleModel.js b/shell/plugins/services/idle/IdleModel.js
+index bf33d6617..8e2d6b3db 100644
+--- a/shell/plugins/services/idle/IdleModel.js
++++ b/shell/plugins/services/idle/IdleModel.js
+@@ -24,10 +24,25 @@ function delayAfterFirstIdle(timeoutSeconds, firstIdleSeconds) {
+   return delay > 0 ? delay : 0
+ }
+ 
++function remainingControllerIdleMs(nowMs, lastActivityMs, firstIdleSeconds) {
++  var now = Number(nowMs)
++  var last = Number(lastActivityMs)
++  var timeout = Number(firstIdleSeconds)
++  if (!isFinite(now) || !isFinite(last) || !isFinite(timeout)) return 0
++  if (last <= 0 || timeout <= 0) return 0
++
++  var elapsed = now - last
++  if (elapsed < 0) elapsed = 0
++
++  var remaining = Math.ceil(Math.floor(timeout) * 1000 - elapsed)
++  return remaining > 0 ? remaining : 0
++}
++
+ if (typeof module !== "undefined") {
+   module.exports = {
+     secondsFromConfig: secondsFromConfig,
+     firstIdleTimeout: firstIdleTimeout,
+-    delayAfterFirstIdle: delayAfterFirstIdle
++    delayAfterFirstIdle: delayAfterFirstIdle,
++    remainingControllerIdleMs: remainingControllerIdleMs
+   }
+ }
+diff --git a/shell/plugins/services/idle/Service.qml b/shell/plugins/services/idle/Service.qml
+index 3327aa5bf..34beb9faf 100644
+--- a/shell/plugins/services/idle/Service.qml
++++ b/shell/plugins/services/idle/Service.qml
+@@ -27,6 +27,7 @@ Item {
+   readonly property int screensaverDelaySeconds: IdleModel.delayAfterFirstIdle(screensaverTimeoutSeconds, firstIdleTimeoutSeconds)
+   readonly property int lockDelaySeconds: IdleModel.delayAfterFirstIdle(lockTimeoutSeconds, firstIdleTimeoutSeconds)
+   readonly property bool idleEnabled: stayAwakeStateLoaded && !stayAwake
++  readonly property bool controllerMonitorEnabled: root.idleEnabled && root.idleTimersEnabled
+ 
+   // A retimed IdleMonitor can reuse its notification's address and never rebind isIdle; pulsing it off sends the pointer through null.
+   // While idle that pulse would read as the user coming back, so retiming waits until they have.
+@@ -41,7 +42,10 @@ Item {
+     }
+   }
+ 
+-  onFirstIdleTimeoutSecondsChanged: retimeIdleMonitor()
++  onFirstIdleTimeoutSecondsChanged: {
++    retimeIdleMonitor()
++    if (idleMonitor.isIdle && controllerIdleTimer.running) scheduleControllerIdleCheck()
++  }
+ 
+   property bool stayAwake: false
+   property bool stayAwakeStateLoaded: false
+@@ -49,6 +53,7 @@ Item {
+   property bool pendingStayAwakePersist: false
+   property bool idledThisCycle: false
+   property bool screensaverStartedThisCycle: false
++  property double lastControllerActivityAt: 0
+   property string lastEvent: "starting"
+   property string lastEventAt: ""
+ 
+@@ -128,6 +133,7 @@ Item {
+     screensaverTimer.stop()
+     lockTimer.stop()
+     screensaverLaunchGraceTimer.stop()
++    controllerIdleTimer.stop()
+ 
+     if (root.idledThisCycle) runProcess(wakeProcess, "wake", "omarchy-system-wake")
+ 
+@@ -135,6 +141,38 @@ Item {
+     root.screensaverStartedThisCycle = false
+   }
+ 
++  function scheduleControllerIdleCheck() {
++    if (!root.idleEnabled || !root.idleTimersEnabled || !idleMonitor.isIdle) {
++      controllerIdleTimer.stop()
++      return false
++    }
++
++    var remaining = IdleModel.remainingControllerIdleMs(Date.now(), root.lastControllerActivityAt, root.firstIdleTimeoutSeconds)
++    if (remaining <= 0) {
++      controllerIdleTimer.stop()
++      return false
++    }
++
++    controllerIdleTimer.interval = remaining
++    controllerIdleTimer.restart()
++    return true
++  }
++
++  function handleControllerActivity() {
++    root.lastControllerActivityAt = Date.now()
++    if (!root.idleEnabled || !root.idleTimersEnabled) return
++
++    if (root.idledThisCycle) {
++      logEvent("controller-activity", "cancelling idle cycle")
++      userReturned()
++    }
++
++    if (idleMonitor.isIdle) {
++      if (!controllerIdleTimer.running) logEvent("controller-activity", "deferring idle cycle")
++      scheduleControllerIdleCheck()
++    }
++  }
++
+   function handleActiveSignal() {
+     if (!root.idledThisCycle) return
+ 
+@@ -165,8 +203,16 @@ Item {
+     logEvent("idle-monitor", idleMonitor.isIdle ? "idle" : "active")
+     if (!root.idleEnabled || !root.idleTimersEnabled) return
+ 
+-    if (idleMonitor.isIdle) startIdleCycle()
+-    else handleActiveSignal()
++    if (idleMonitor.isIdle) {
++      if (scheduleControllerIdleCheck()) {
++        logEvent("idle-cycle-deferred", "recent-controller-activity")
++        return
++      }
++      startIdleCycle()
++    } else {
++      controllerIdleTimer.stop()
++      handleActiveSignal()
++    }
+   }
+ 
+   function statusJson() {
+@@ -178,6 +224,8 @@ Item {
+       idle: idleMonitor.isIdle,
+       inIdleCycle: root.idledThisCycle,
+       screensaverStarted: root.screensaverStartedThisCycle,
++      controllerActive: controllerIdleTimer.running,
++      lastControllerActivityAt: root.lastControllerActivityAt,
+       screensaver: root.screensaverTimeoutSeconds,
+       lock: root.lockTimeoutSeconds,
+       screensaverDelay: root.screensaverDelaySeconds,
+@@ -186,7 +234,8 @@ Item {
+         idleMonitorRearm: idleMonitorRearmTimer.running,
+         screensaver: screensaverTimer.running,
+         lock: lockTimer.running,
+-        screensaverLaunchGrace: screensaverLaunchGraceTimer.running
++        screensaverLaunchGrace: screensaverLaunchGraceTimer.running,
++        controllerIdle: controllerIdleTimer.running
+       },
+       processes: {
+         screensaver: screensaverProcess.running,
+@@ -284,6 +333,46 @@ Item {
+     }
+   }
+ 
++  Timer {
++    id: controllerIdleTimer
++    repeat: false
++    onTriggered: {
++      if (!root.idleEnabled || !root.idleTimersEnabled || !idleMonitor.isIdle) return
++      var remaining = IdleModel.remainingControllerIdleMs(Date.now(), root.lastControllerActivityAt, root.firstIdleTimeoutSeconds)
++      if (remaining > 0) {
++        interval = remaining
++        restart()
++        return
++      }
++      root.logEvent("idle-monitor", "controller-idle-expired")
++      root.startIdleCycle()
++    }
++  }
++
++  Timer {
++    id: controllerMonitorRestartTimer
++    interval: 5000
++    repeat: false
++    onTriggered: if (root.controllerMonitorEnabled && !controllerActivityMonitor.running) controllerActivityMonitor.running = true
++  }
++
++  Process {
++    id: controllerActivityMonitor
++    running: root.controllerMonitorEnabled
++    command: ["python3", (Quickshell.env("OMARCHY_PATH") || "/usr/share/omarchy") + "/shell/plugins/services/idle/controller-activity.py"]
++    stdout: SplitParser {
++      onRead: function(line) {
++        if (String(line).trim() === "active") root.handleControllerActivity()
++      }
++    }
++    onExited: function(exitCode, exitStatus) {
++      if (root.controllerMonitorEnabled) {
++        root.logEvent("controller-monitor-exit", "code=" + exitCode + " status=" + exitStatus)
++        controllerMonitorRestartTimer.restart()
++      }
++    }
++  }
++
+   Process {
+     id: screensaverProcess
+     onExited: function(exitCode, exitStatus) {
+diff --git a/shell/plugins/services/idle/controller-activity.py b/shell/plugins/services/idle/controller-activity.py
+new file mode 100755
+index 000000000..f264bf179
+--- /dev/null
++++ b/shell/plugins/services/idle/controller-activity.py
+@@ -0,0 +1,434 @@
++#!/usr/bin/env python3
++"""Watch Linux controller/gamepad input and emit throttled 'active' lines.
++
++Wayland compositors reset seat idle timers only on libinput events (keyboard,
++pointer, touch), so controller input over joydev/evdev never resets ext-idle-notify.
++This helper blocks in the kernel selector with zero polling when idle, watches
++/dev/input and /run/udev/data via inotify for controller hotplug, and emits a
++rate-limited 'active' line when buttons or significant axis movements occur.
++"""
++
++import argparse
++import ctypes
++import errno
++import fcntl
++import os
++import re
++import selectors
++import signal
++import stat
++import struct
++import sys
++import time
++
++JS_EVENT_FMT = "<IhBB"
++JS_EVENT_SIZE = struct.calcsize(JS_EVENT_FMT)
++JS_EVENT_BUTTON = 0x01
++JS_EVENT_AXIS = 0x02
++JS_EVENT_INIT = 0x80
++
++INPUT_EVENT_FMT = "<llHHi"
++INPUT_EVENT_SIZE = struct.calcsize(INPUT_EVENT_FMT)
++EV_KEY = 0x01
++EV_ABS = 0x03
++
++IN_CREATE = 0x00000100
++IN_DELETE = 0x00000200
++IN_DELETE_SELF = 0x00000400
++IN_MOVED_TO = 0x00000080
++INOTIFY_HEADER_FMT = "<iIII"
++INOTIFY_HEADER_SIZE = struct.calcsize(INOTIFY_HEADER_FMT)
++
++JS_NAME_RE = re.compile(r"^js(\d+)$")
++UDEV_C13_RE = re.compile(r"^c13:(\d+)$")
++
++DEFAULT_AXIS_THRESHOLD = 4096
++DEFAULT_COOLDOWN_SEC = 2.0
++EACCES_RETRY_SEC = 0.5
++MAX_EACCES_RETRIES = 6
++
++
++def eviocgabs(axis):
++    # _IOR('E', 0x40 + axis, struct input_absinfo[24 bytes]) on Linux
++    return 0x80184540 + axis
++
++
++class Inotify:
++    """Minimal libc inotify wrapper using ctypes so zero subprocesses run."""
++
++    def __init__(self):
++        libc = ctypes.CDLL(None, use_errno=True)
++        self._libc = libc
++        libc.inotify_init1.argtypes = [ctypes.c_int]
++        libc.inotify_init1.restype = ctypes.c_int
++        libc.inotify_add_watch.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_uint32]
++        libc.inotify_add_watch.restype = ctypes.c_int
++        libc.inotify_rm_watch.argtypes = [ctypes.c_int, ctypes.c_int]
++        libc.inotify_rm_watch.restype = ctypes.c_int
++
++        flags = os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0o2000000)
++        fd = libc.inotify_init1(flags)
++        if fd < 0:
++            err = ctypes.get_errno()
++            raise OSError(err, os.strerror(err))
++        self.fd = fd
++        self.watches = {}
++
++    def sync_watches(self, paths):
++        mask = IN_CREATE | IN_DELETE | IN_MOVED_TO | IN_DELETE_SELF
++        desired = {p for p in paths if os.path.isdir(p)}
++        for path in list(self.watches):
++            if path not in desired:
++                wd = self.watches.pop(path)
++                self._libc.inotify_rm_watch(self.fd, wd)
++        for path in sorted(desired):
++            if path in self.watches:
++                continue
++            wd = self._libc.inotify_add_watch(self.fd, os.fsencode(path), mask)
++            if wd >= 0:
++                self.watches[path] = wd
++
++    def drain(self):
++        needs_rewatch = False
++        while True:
++            try:
++                data = os.read(self.fd, 4096)
++            except BlockingIOError:
++                break
++            if not data:
++                break
++            offset = 0
++            while offset + INOTIFY_HEADER_SIZE <= len(data):
++                wd, mask, _cookie, name_len = struct.unpack_from(INOTIFY_HEADER_FMT, data, offset)
++                offset += INOTIFY_HEADER_SIZE + name_len
++                if mask & IN_DELETE_SELF:
++                    for path, watch_wd in list(self.watches.items()):
++                        if watch_wd == wd:
++                            self.watches.pop(path, None)
++                    needs_rewatch = True
++        return needs_rewatch
++
++    def close(self):
++        if self.fd >= 0:
++            os.close(self.fd)
++            self.fd = -1
++
++
++def parse_udev_properties(path):
++    props = {}
++    try:
++        with open(path, "r", encoding="utf-8", errors="ignore") as f:
++            for line in f:
++                if line.startswith("E:"):
++                    key, _, val = line[2:].rstrip("\n").partition("=")
++                    props[key] = val
++    except OSError:
++        return None
++    return props
++
++
++def event_has_js_sibling(event_num, sys_input_dir):
++    device_dir = os.path.join(sys_input_dir, f"event{event_num}", "device")
++    try:
++        for entry in os.listdir(device_dir):
++            if JS_NAME_RE.match(entry):
++                return True
++    except OSError:
++        return False
++    return False
++
++
++def discover_devices(input_dir, udev_dir, sys_input_dir):
++    """Return ordered list of (path, kind) tuples for active joystick nodes."""
++    devices = []
++    if not os.path.isdir(input_dir):
++        return devices
++
++    js_entries = []
++    for entry in os.listdir(input_dir):
++        m = JS_NAME_RE.match(entry)
++        if m:
++            js_entries.append((int(m.group(1)), os.path.join(input_dir, entry)))
++    for _, path in sorted(js_entries):
++        devices.append((path, "js"))
++
++    if os.path.isdir(udev_dir):
++        ev_entries = []
++        for entry in os.listdir(udev_dir):
++            m = UDEV_C13_RE.match(entry)
++            if not m:
++                continue
++            minor = int(m.group(1))
++            if minor < 64:
++                continue
++            props = parse_udev_properties(os.path.join(udev_dir, entry))
++            if not props:
++                continue
++            if props.get("ID_INPUT_JOYSTICK") != "1":
++                continue
++            if props.get("ID_INPUT_ACCELEROMETER") == "1":
++                continue
++            event_num = minor - 64
++            event_path = os.path.join(input_dir, f"event{event_num}")
++            if not os.path.exists(event_path):
++                continue
++            if event_has_js_sibling(event_num, sys_input_dir):
++                continue
++            ev_entries.append((event_num, event_path))
++        for _, path in sorted(ev_entries):
++            devices.append((path, "evdev"))
++
++    return devices
++
++
++class ControllerDevice:
++    """Non-blocking packet parser for one joydev or evdev controller fd."""
++
++    def __init__(self, path, kind, fd, axis_threshold):
++        self.path = path
++        self.kind = kind
++        self.fd = fd
++        self.axis_threshold = axis_threshold
++        self.buf = bytearray()
++        self.axis_baseline = {}
++        self.ev_thresholds = {}
++        st = os.fstat(fd)
++        self.dev_key = (st.st_dev, st.st_ino)
++        if kind == "evdev" and stat.S_ISCHR(st.st_mode):
++            self._init_evdev_axes()
++
++    def _init_evdev_axes(self):
++        for code in range(0x40):
++            try:
++                raw = fcntl.ioctl(self.fd, eviocgabs(code), b"\x00" * 24)
++            except OSError:
++                continue
++            val, minimum, maximum, _fuzz, _flat, _res = struct.unpack("<6i", raw)
++            self.axis_baseline[code] = val
++            span = maximum - minimum
++            self.ev_thresholds[code] = max(1, span // 16) if span > 16 else 1
++
++    def read_activity(self):
++        """Drain available events. Returns (had_activity, still_alive)."""
++        had_activity = False
++        while True:
++            try:
++                chunk = os.read(self.fd, 4096)
++            except BlockingIOError:
++                break
++            except OSError as exc:
++                if exc.errno in (errno.EAGAIN, errno.EWOULDBLOCK):
++                    break
++                return had_activity, False
++            if not chunk:
++                return had_activity, False
++            self.buf.extend(chunk)
++            if self.kind == "js":
++                if self._parse_js():
++                    had_activity = True
++            else:
++                if self._parse_evdev():
++                    had_activity = True
++        return had_activity, True
++
++    def _parse_js(self):
++        active = False
++        offset = 0
++        limit = len(self.buf) - (len(self.buf) % JS_EVENT_SIZE)
++        while offset < limit:
++            _t, value, ev_type, number = struct.unpack_from(JS_EVENT_FMT, self.buf, offset)
++            offset += JS_EVENT_SIZE
++            if ev_type & JS_EVENT_INIT:
++                if (ev_type & ~JS_EVENT_INIT) == JS_EVENT_AXIS:
++                    self.axis_baseline[number] = value
++                continue
++            if ev_type == JS_EVENT_BUTTON:
++                active = True
++            elif ev_type == JS_EVENT_AXIS:
++                prev = self.axis_baseline.get(number)
++                if prev is None:
++                    self.axis_baseline[number] = value
++                elif abs(value - prev) >= self.axis_threshold:
++                    self.axis_baseline[number] = value
++                    active = True
++        if offset:
++            del self.buf[:offset]
++        return active
++
++    def _parse_evdev(self):
++        active = False
++        offset = 0
++        limit = len(self.buf) - (len(self.buf) % INPUT_EVENT_SIZE)
++        while offset < limit:
++            _sec, _usec, ev_type, code, value = struct.unpack_from(INPUT_EVENT_FMT, self.buf, offset)
++            offset += INPUT_EVENT_SIZE
++            if ev_type == EV_KEY and value in (0, 1):
++                active = True
++            elif ev_type == EV_ABS:
++                prev = self.axis_baseline.get(code)
++                if prev is None:
++                    self.axis_baseline[code] = value
++                elif abs(value - prev) >= self.ev_thresholds.get(code, 1):
++                    self.axis_baseline[code] = value
++                    active = True
++        if offset:
++            del self.buf[:offset]
++        return active
++
++
++def run_monitor(args):
++    root_prefix = os.environ.get("OMARCHY_INPUT_ROOT", "")
++    sys_prefix = os.environ.get("OMARCHY_SYS_ROOT", "")
++    dev_dir = args.dev_dir or (root_prefix + "/dev")
++    input_dir = args.input_dir or (dev_dir + "/input")
++    udev_dir = args.udev_dir or (root_prefix + "/run/udev/data")
++    sys_input_dir = sys_prefix + "/sys/class/input"
++
++    sel = selectors.DefaultSelector()
++    inotify = Inotify()
++    inotify.sync_watches([dev_dir, input_dir, udev_dir])
++    sel.register(inotify.fd, selectors.EVENT_READ, data=None)
++
++    open_devices = {}  # path -> ControllerDevice
++    eacces_retries = {}  # path -> (attempts, retry_at_monotonic)
++    last_emit = 0.0
++    stop = False
++
++    def handle_signal(_signum, _frame):
++        nonlocal stop
++        stop = True
++
++    signal.signal(signal.SIGTERM, handle_signal)
++    signal.signal(signal.SIGINT, handle_signal)
++
++    def close_device(path):
++        dev = open_devices.pop(path, None)
++        if dev is not None:
++            try:
++                sel.unregister(dev.fd)
++            except (KeyError, ValueError):
++                pass
++            try:
++                os.close(dev.fd)
++            except OSError:
++                pass
++
++    def sync_devices():
++        discovered = discover_devices(input_dir, udev_dir, sys_input_dir)
++        desired = dict(discovered)
++        now = time.monotonic()
++
++        for path in list(open_devices):
++            if path not in desired:
++                close_device(path)
++                continue
++            try:
++                st = os.stat(path)
++                if (st.st_dev, st.st_ino) != open_devices[path].dev_key:
++                    close_device(path)
++            except OSError:
++                close_device(path)
++
++        for path in list(eacces_retries):
++            if path not in desired:
++                eacces_retries.pop(path, None)
++
++        for path, kind in discovered:
++            if path in open_devices:
++                continue
++            retry_info = eacces_retries.get(path)
++            if retry_info is not None:
++                attempts, retry_at = retry_info
++                if attempts >= MAX_EACCES_RETRIES or now < retry_at:
++                    continue
++            try:
++                flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_CLOEXEC", 0o2000000)
++                fd = os.open(path, flags)
++            except PermissionError:
++                attempts = eacces_retries.get(path, (0, 0.0))[0] + 1
++                eacces_retries[path] = (attempts, now + EACCES_RETRY_SEC)
++                continue
++            except OSError:
++                continue
++
++            eacces_retries.pop(path, None)
++            dev = ControllerDevice(path, kind, fd, args.axis_threshold)
++            # Drain initial kernel queue (e.g. JS_EVENT_INIT) without emitting activity.
++            _, alive = dev.read_activity()
++            if not alive:
++                try:
++                    os.close(fd)
++                except OSError:
++                    pass
++                continue
++            open_devices[path] = dev
++            sel.register(fd, selectors.EVENT_READ, data=dev)
++
++    sync_devices()
++
++    try:
++        while not stop:
++            timeout = None
++            now = time.monotonic()
++            for attempts, retry_at in eacces_retries.values():
++                if attempts < MAX_EACCES_RETRIES:
++                    wait = max(0.0, retry_at - now)
++                    timeout = wait if timeout is None else min(timeout, wait)
++
++            events = sel.select(timeout=timeout)
++            rescan = False
++            emit_now = False
++
++            for key, _mask in events:
++                if key.fd == inotify.fd:
++                    if inotify.drain():
++                        inotify.sync_watches([dev_dir, input_dir, udev_dir])
++                    rescan = True
++                else:
++                    dev = key.data
++                    active, alive = dev.read_activity()
++                    if active:
++                        emit_now = True
++                    if not alive:
++                        close_device(dev.path)
++                        rescan = True
++
++            if timeout is not None:
++                rescan = True
++
++            if rescan:
++                inotify.sync_watches([dev_dir, input_dir, udev_dir])
++                sync_devices()
++
++            if emit_now:
++                now = time.monotonic()
++                if last_emit == 0.0 or (now - last_emit) >= args.cooldown:
++                    last_emit = now
++                    try:
++                        sys.stdout.write("active\n")
++                        sys.stdout.flush()
++                    except BrokenPipeError:
++                        break
++                    if args.once:
++                        break
++    finally:
++        for path in list(open_devices):
++            close_device(path)
++        sel.close()
++        inotify.close()
++
++
++def main():
++    parser = argparse.ArgumentParser(description=__doc__)
++    parser.add_argument("--dev-dir", default=None)
++    parser.add_argument("--input-dir", default=None)
++    parser.add_argument("--udev-dir", default=None)
++    parser.add_argument("--cooldown", type=float, default=DEFAULT_COOLDOWN_SEC)
++    parser.add_argument("--axis-threshold", type=int, default=DEFAULT_AXIS_THRESHOLD)
++    parser.add_argument("--once", action="store_true")
++    args = parser.parse_args()
++    run_monitor(args)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/test/shell.d/idle-test.sh b/test/shell.d/idle-test.sh
+index 651eaaa27..b3407b8f0 100644
+--- a/test/shell.d/idle-test.sh
++++ b/test/shell.d/idle-test.sh
+@@ -18,6 +18,11 @@ assertEqual(idle.firstIdleTimeout(0, 0), 0, 'idle has no first-idle timeout when
+ assertEqual(idle.delayAfterFirstIdle(300, 150), 150, 'idle delays lock until its own timeout')
+ assertEqual(idle.delayAfterFirstIdle(150, 150), 0, 'idle fires an action immediately when it is the first timeout')
+ assertEqual(idle.delayAfterFirstIdle(0, 150), 0, 'idle does not schedule a disabled action')
++assertEqual(idle.remainingControllerIdleMs(10000, 7000, 10), 7000, 'idle defers cycle by remaining controller activity window')
++assertEqual(idle.remainingControllerIdleMs(17000, 7000, 10), 0, 'idle expires controller deferral once full timeout passes')
++assertEqual(idle.remainingControllerIdleMs(5000, 7000, 10), 10000, 'idle clamps negative elapsed clock skew to full timeout')
++assertEqual(idle.remainingControllerIdleMs(10000, 0, 10), 0, 'idle ignores missing controller activity timestamp')
++assertEqual(idle.remainingControllerIdleMs(10000, 9000, 0), 0, 'idle disables controller deferral when timeout is zero')
+ JS
+ 
+ test_tmp=$(mktemp -d)
+@@ -33,3 +38,92 @@ HOME="$test_home" "$ROOT/bin/omarchy-toggle-idle" allow-idle >/dev/null
+ [[ ! -f $test_home/.local/state/omarchy/indicators/stay-awake ]] || fail "Stay Awake toggle persists disabled state"
+ 
+ pass "Stay Awake toggle persists state"
++
++# Gaming Hyprland rules inhibit idle in fullscreen for Steam/Proton, Gamescope, Wine, and Wayland game windows.
++for pattern in 'steam_app_' 'gamescope' '[eE][xX][eE]' 'content = "game"'; do
++  grep -Fq "$pattern" "$ROOT/default/hypr/apps/gaming.lua" || fail "gaming.lua covers $pattern"
++done
++pass "gaming.lua defines fullscreen idle inhibitors for games"
++
++if command -v python3 >/dev/null 2>&1; then
++  ROOT="$ROOT" python3 - <<'PY'
++import os, struct, subprocess, tempfile, time, select
++
++root = os.environ["ROOT"]
++script = os.path.join(root, "shell/plugins/services/idle/controller-activity.py")
++
++with tempfile.TemporaryDirectory() as td:
++    input_dir = os.path.join(td, "dev/input")
++    udev_dir = os.path.join(td, "run/udev/data")
++    sys_dir = os.path.join(td, "sys/class/input")
++    os.makedirs(input_dir)
++    os.makedirs(udev_dir)
++    os.makedirs(sys_dir)
++
++    js0 = os.path.join(input_dir, "js0")
++    os.mkfifo(js0)
++    w0 = os.open(js0, os.O_RDWR | os.O_NONBLOCK)
++
++    env = os.environ.copy()
++    env["OMARCHY_INPUT_ROOT"] = td
++    env["OMARCHY_SYS_ROOT"] = td
++
++    proc = subprocess.Popen(
++        ["python3", script, "--cooldown", "0.1", "--axis-threshold", "4096"],
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        text=True,
++        env=env,
++    )
++    try:
++        def read_line(timeout=0.35):
++            r, _, _ = select.select([proc.stdout], [], [], timeout)
++            return proc.stdout.readline().strip() if r else None
++
++        # Give monitor a moment to open js0 cleanly.
++        time.sleep(0.15)
++
++        # JS_EVENT_INIT on trigger at -32767 and small drift (< 4096) must not emit activity.
++        os.write(w0, struct.pack("<IhBB", 1, -32767, 0x82, 2))
++        os.write(w0, struct.pack("<IhBB", 2, -31500, 0x02, 2))
++        os.write(w0, struct.pack("<IhBB", 3, 1500, 0x02, 0))
++        assert read_line(0.25) is None, "init and sub-threshold drift must not trigger active"
++
++        # Real axis deflection (> 4096) and button press must trigger active.
++        os.write(w0, struct.pack("<IhBB", 4, 12000, 0x02, 0))
++        assert read_line(1.0) == "active", "significant axis movement must trigger active"
++
++        time.sleep(0.15)
++        os.write(w0, struct.pack("<IhBB", 5, 1, 0x01, 0))
++        assert read_line(1.0) == "active", "button press must trigger active"
++
++        # Hotplug: add js1 atomically via rename (IN_MOVED_TO) and trigger via button press.
++        js1_tmp = os.path.join(td, "js1.tmp")
++        js1 = os.path.join(input_dir, "js1")
++        os.mkfifo(js1_tmp)
++        w1 = os.open(js1_tmp, os.O_RDWR | os.O_NONBLOCK)
++        os.replace(js1_tmp, js1)
++        time.sleep(0.15)
++        os.write(w1, struct.pack("<IhBB", 6, 1, 0x01, 1))
++        assert read_line(1.0) == "active", "hotplugged js1 button press must trigger active"
++        os.close(w1)
++
++        # Evdev fallback without js sibling (and skipping accelerometer).
++        ev0_tmp = os.path.join(td, "event0.tmp")
++        ev0 = os.path.join(input_dir, "event0")
++        os.mkfifo(ev0_tmp)
++        wev = os.open(ev0_tmp, os.O_RDWR | os.O_NONBLOCK)
++        with open(os.path.join(udev_dir, "c13:64"), "w") as f:
++            f.write("E:ID_INPUT_JOYSTICK=1\n")
++        os.replace(ev0_tmp, ev0)
++        time.sleep(0.15)
++        os.write(wev, struct.pack("<llHHi", 0, 0, 0x01, 304, 1))
++        assert read_line(1.0) == "active", "evdev joystick fallback must trigger active"
++        os.close(wev)
++    finally:
++        proc.terminate()
++        proc.wait(timeout=3)
++        os.close(w0)
++PY
++  pass "controller activity monitor handles init, deadzone, buttons, hotplug, and evdev fallback"
++fi
+-- 
+2.56.1
+
