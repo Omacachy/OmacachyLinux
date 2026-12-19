@@ -66,6 +66,8 @@ Boot-related files shipped under `/usr/share` (the `default/limine`, `default/sn
 
 **Exception, the boot splash (user's request, 2026-11-25):** the boot screen is black. `omacachy-settings` ships a Plymouth theme of its own, `omacachy-black` (a black screen, plus a password prompt if a disk is encrypted), and `omacachy-apply-desktop` selects it only when `plymouthd.conf` names no theme, rebuilding the initramfs when it does. The offline image selects it at build time. Omarchy's Plymouth tree and `omarchy-plymouth-*` stay out. The SDDM theme's logo is Omacachy's (`branding/omacachy-mockup-transparent-01.png`).
 
+**Exception, OS display branding (user's request, 2026-12-19):** `omacachy-settings` ships `zz-omacachy-branding.hook` and `/usr/share/libalpm/scripts/omacachy-branding` to run after CachyOS's branding hooks and set only the display names (`NAME`, `PRETTY_NAME`, and `DISTRIB_DESCRIPTION`) to `"Omacachy"`. `ID=cachyos`, `ID_LIKE=arch`, and `DISTRIB_ID=cachyos` remain untouched. `post_remove()` restores CachyOS branding if `cachyos-branding` is present. `etc/fastfetch/config.jsonc` is likewise patched to print `Omacachy $version` on its `OS` line.
+
 ## 4. Commands that reach into the system
 
 These stay installed, but they assume Omarchy owns the boot stack, so they need guards or hiding:

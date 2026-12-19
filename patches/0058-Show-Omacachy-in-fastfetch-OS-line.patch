@@ -1,0 +1,25 @@
+From d2721ee17443c8a0d50f51092233756fa11a1036 Mon Sep 17 00:00:00 2001
+From: omacachy <omacachy@localhost>
+Date: Sat, 19 Dec 2026 13:12:36 +0900
+Subject: [PATCH] Show Omacachy in fastfetch OS line
+
+---
+ etc/fastfetch/config.jsonc | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/etc/fastfetch/config.jsonc b/etc/fastfetch/config.jsonc
+index e892352..4ed8831 100644
+--- a/etc/fastfetch/config.jsonc
++++ b/etc/fastfetch/config.jsonc
+@@ -77,7 +77,7 @@
+       "type": "command",
+       "key": "\ue900 OS",
+       "keyColor": "blue",
+-      "text": "version=$(omarchy-version) && echo \"Omarchy $version\""
++      "text": "version=$(omarchy-version) && echo \"Omacachy $version\""
+     },
+     {
+       "type": "command",
+-- 
+2.56.1
+

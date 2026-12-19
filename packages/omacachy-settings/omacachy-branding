@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+update_os_release() {
+  local os_release="${1:-/etc/os-release}"
+  [[ -f "$os_release" ]] || return 0
+  sed -i \
+    -e 's|^NAME=.*$|NAME="Omacachy"|' \
+    -e 's|^PRETTY_NAME=.*$|PRETTY_NAME="Omacachy"|' \
+    "$os_release"
+}
+
+update_lsb_release() {
+  local lsb_release="${1:-/etc/lsb-release}"
+  [[ -f "$lsb_release" ]] || return 0
+  sed -i \
+    -e 's|^DISTRIB_DESCRIPTION=.*$|DISTRIB_DESCRIPTION="Omacachy"|' \
+    "$lsb_release"
+}
+
+update_os_release "${OMACACHY_OS_RELEASE:-/etc/os-release}"
+update_lsb_release "${OMACACHY_LSB_RELEASE:-/etc/lsb-release}"

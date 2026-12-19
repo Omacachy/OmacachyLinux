@@ -1,9 +1,9 @@
 # Maintainer: omacachy
 # Omarchy's user defaults and desktop integration for a CachyOS host: the
 # allow-list in BOUNDARY.md. Unlike omarchy-settings it ships no boot,
-# initramfs, Snapper, sysctl, I/O, networking, PAM-policy or
-# os-release files, and its install script overwrites nothing CachyOS owns.
-# Its one boot-screen file is its own black Plymouth theme (BOUNDARY.md).
+# initramfs, Snapper, sysctl, I/O, networking or PAM-policy files, and its
+# install script overwrites nothing CachyOS owns. Its two exceptions are its
+# own black Plymouth theme and a display-only OS branding hook (BOUNDARY.md).
 # Build with tools/build-packages, which sets OMARCHY_SRC to the patched tree.
 pkgname=omacachy-settings
 _commit='@COMMIT@'
@@ -162,7 +162,10 @@ KEYRINGS
 
   install -Dm644 default/fonts/omarchy/omarchy.ttf "$pkgdir/usr/share/fonts/omarchy/omarchy.ttf"
 
-  # Branding assets (no os-release: the system stays CachyOS).
+  # Branding assets (display-only OS branding: NAME, PRETTY_NAME and
+  # DISTRIB_DESCRIPTION become Omacachy; ID stays cachyos).
+  install -Dm755 "$here/omacachy-branding" "$pkgdir/usr/share/libalpm/scripts/omacachy-branding"
+  install -Dm644 "$here/zz-omacachy-branding.hook" "$pkgdir/usr/share/libalpm/hooks/zz-omacachy-branding.hook"
   install -Dm644 logo.txt "$pkgdir/usr/share/omarchy/logo.txt"
   install -Dm644 logo.svg "$pkgdir/usr/share/omarchy/logo.svg"
   install -Dm644 icon.txt "$pkgdir/usr/share/omarchy/icon.txt"

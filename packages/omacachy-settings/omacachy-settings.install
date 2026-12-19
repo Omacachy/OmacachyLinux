@@ -1,5 +1,7 @@
 # Unlike omarchy-settings, nothing here overwrites a file CachyOS owns: no
-# os-release, nsswitch.conf, faillock.conf, plymouthd.conf or CUPS config.
+# nsswitch.conf, faillock.conf, plymouthd.conf or CUPS config. The one
+# branding exception is zz-omacachy-branding.hook, which sets display-only
+# fields (NAME, PRETTY_NAME, DISTRIB_DESCRIPTION) and leaves ID as cachyos.
 # The one shared path is /etc/skel/.bashrc, which seeds new users only.
 
 # This lock and removal marker are shared with omarchy-sudo-passwordless.
@@ -85,4 +87,5 @@ post_remove() {
     echo "ERROR: Temporary Omarchy sudo grants could not be removed. Administrator cleanup is required." >&2
     return 1
   }
+  [[ -x /usr/share/libalpm/scripts/cachyos-branding ]] && /usr/share/libalpm/scripts/cachyos-branding || true
 }

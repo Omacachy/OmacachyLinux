@@ -1,0 +1,13 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = filesystem
+Target = lsb-release
+Target = cachyos-hooks
+Target = omacachy-settings
+
+[Action]
+Description = Updating Omacachy OS display branding...
+When = PostTransaction
+Exec = /usr/share/libalpm/scripts/omacachy-branding
